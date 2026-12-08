@@ -55,6 +55,14 @@ The repository's `.gitattributes` keeps Unix line endings for `gradlew` and the 
 
 ## 3. Start the database
 
+With Docker Compose (also what the VS Code setup uses):
+
+```powershell
+docker compose -f deploy/docker-compose.dev.yml up -d --wait
+```
+
+or with a plain container:
+
 ```powershell
 docker run -d --name of360db --restart unless-stopped `
   -e POSTGRES_DB=openfinance360 -e POSTGRES_USER=openfinance360 -e POSTGRES_PASSWORD=openfinance360 `
@@ -122,11 +130,34 @@ Debugging the frontend:
 
 - **In the browser**: F12 › **Sources**, press Ctrl+P and type a file name such as `Dashboard.tsx`; breakpoints work on the original TypeScript.
   The **Network** tab shows each API call and its answer.
-- **In VS Code**: open the `frontend` folder, then **Run and Debug › create a launch.json › Web App (Chrome or Edge)** with
-  `"url": "http://localhost:5173"` and `"webRoot": "${workspaceFolder}"`. Start `npm run dev` first, then F5.
+- **In VS Code**: see [§5b](#5b-debug-everything-from-vs-code).
 - **In IntelliJ IDEA Ultimate**: open the repository root, then a **JavaScript Debug** configuration on `http://localhost:5173`.
 
 If the backend runs on another port or machine: `$env:BACKEND_URL="http://localhost:8081"; npm run dev`.
+
+## 5b. Debug everything from VS Code
+
+The repository ships a ready VS Code setup in `.vscode/` (`launch.json`, `tasks.json`, recommended extensions).
+
+1. Install VS Code (step 1), open the **repository root** folder (not `backend` or `frontend`), trust it, and accept the
+   recommended extensions: *Extension Pack for Java* (Java debugger), *Gradle for Java*, *Container Tools*.
+2. Once: `cd frontend` then `npm install` in the VS Code terminal.
+3. Change `SERVER_ADMIN_EMAILS` in `.vscode/tasks.json` (task `backend: run (debug)`) to your e-mail, or keep `you@example.org` and type that in the dev login.
+4. **Run and Debug** (Ctrl+Shift+D), choose **Full stack (backend + frontend in Edge)** and press F5. VS Code then:
+   - starts PostgreSQL in Docker (`deploy/docker-compose.dev.yml`, task `db: start`);
+   - runs `gradlew bootRun --debug-jvm` with the `debug` profile and the dev login (task `backend: run (debug)`) and attaches the Java debugger on port 5005;
+   - starts Vite (task `frontend: dev server`) and opens Edge on http://localhost:5173 with the TypeScript debugger.
+5. Set breakpoints in `.kt` files (backend) and `.ts` / `.tsx` files (frontend). Shift+F5 stops everything.
+
+Notes:
+
+- The backend JVM waits for the debugger before starting: the first run downloads Gradle dependencies and takes a few minutes.
+- `"debug.allowBreakpointsEverywhere": true` in `.vscode/settings.json` lets the Java debugger stop in Kotlin classes. VS Code's Kotlin
+  support is lighter than IntelliJ's (completion and refactoring): for heavy backend work, IntelliJ IDEA (step 4) remains more comfortable,
+  and both can be used together (VS Code for the frontend, IntelliJ for the backend).
+- Single parts: **Backend (Spring Boot, debug)**, **Frontend (Edge)** or **Frontend (Chrome)**, and **Backend (attach to a running JVM on 5005)**
+  to attach to a backend started elsewhere with `--debug-jvm`.
+- Other tasks (Terminal › Run Task…): `db: stop`, `backend: test`, `frontend: test`.
 
 ## 6. Call the API with Swagger
 
