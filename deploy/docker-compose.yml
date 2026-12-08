@@ -1,0 +1,66 @@
+# OpenFinance360 on-premise deployment. See deploy/INSTALL.md.
+name: openfinance360
+
+services:
+  database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openfinance360
+      POSTGRES_USER: openfinance360
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      TZ: ${TZ:-Europe/Paris}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfinance360 -d openfinance360"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-backend:${IMAGE_TAG:-latest}
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://database:5432/openfinance360
+      DB_USER: openfinance360
+      DB_PASSWORD: ${DB_PASSWORD}
+      FRONTEND_URL: ${PUBLIC_URL:?PUBLIC_URL is required}
+      SERVER_ADMIN_EMAILS: ${SERVER_ADMIN_EMAILS:?SERVER_ADMIN_EMAILS is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?ENCRYPTION_KEY is required}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      DEV_LOGIN_ENABLED: ${DEV_LOGIN_ENABLED:-false}
+      TZ: ${TZ:-Europe/Paris}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT: ${MICROSOFT_TENANT:-common}
+      FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-}
+      FACEBOOK_CLIENT_SECRET: ${FACEBOOK_CLIENT_SECRET:-}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI:-}
+      OIDC_NAME: ${OIDC_NAME:-OpenID Connect}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+
+  frontend:
+    image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-frontend:${IMAGE_TAG:-latest}
+    build: ../frontend
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+
+volumes:
+  db-data:
