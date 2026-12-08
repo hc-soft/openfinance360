@@ -122,13 +122,13 @@ You are a Kotlin/Bootspring / React developper and you create following React We
         -	Manual Adjustment
 
 -	Daily history
-  -	Store for each day values of each Account/Support to use in Dashboard 
-  -	Calculate Daily from python script after update of price
-  -	Use price and rates
-  -	For 
-  -	Update when change or add an operation
+   -	Store for each day values of each Account/Support to use in Dashboard 
+   -	Calculate Daily from python script after update of price
+   -	Use price and rates
+   -	For 
+   -	Update when change or add an operation
 - Dashboard data
-  - provide needed info to display Frontend dashboard
+   - provide needed info to display Frontend dashboard
 - All other data needed by frontend
 - Authorisation/Permission info to let know to frontend what user can access or not
   
@@ -172,4 +172,15 @@ You are a Kotlin/Bootspring / React developper and you create following React We
     - A screen for each list to manage it
       - Assets
       - Account Types
+      - Users
+        - User added once connected for the first time or allow to add him in this screen
+        - List users
+        - Add/Update
+            -user_id
+            - email
+            - name
+            - profile
+            - Account access is defined in account, use user_id to link with user
+      - ...
   - Parameters
+    -   All needed info to configure
