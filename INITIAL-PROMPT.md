@@ -82,7 +82,7 @@ You are a Kotlin/Bootspring / React developper and you create following React We
   - Account info are :
     - Name
     - Owner
-    - People permission : Admin can do All, People with 
+    - People permission : Admin can do All, People with write permission on account  can do change, read only read
     - Bank
     - Type (see account types)
     - Connection info (to get data from bank (optional - to see how to connect and if possible)
@@ -125,7 +125,6 @@ You are a Kotlin/Bootspring / React developper and you create following React We
    -	Store for each day values of each Account/Support to use in Dashboard 
    -	Calculate Daily from python script after update of price
    -	Use price and rates
-   -	For 
    -	Update when change or add an operation
 - Dashboard data
    - provide needed info to display Frontend dashboard
@@ -164,7 +163,7 @@ You are a Kotlin/Bootspring / React developper and you create following React We
     - Default Detailled Dashboard
       - Select Time : - YTD, 1d, 1w, 1m, 3m, 6m, 1y, 3y, 5y, 10y, all (by default YTD) - Will change display of all other in this dashboard
       - Select Asset to see (Multiselect - Ex Amundi MSCI World, Stoxx600, IShare MSCI World)
-      - Table with for each 
+      - Table with gain/loss for YTD, 1d, 1w, 1m, 3m, 6m, 1y, 3y, 5y, 10y, all for each 
       - A global area chart with each familly of asset is stacked (familly is Index define in associated asset - see Assets)
       - Provide for each kind of asset (same asset on multiple account are grouped) value and gain/loss for selected period of time
 
