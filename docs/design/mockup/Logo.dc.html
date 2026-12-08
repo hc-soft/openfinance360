@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Pistes de logo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 1600px; box-sizing: border-box; padding: 56px 64px 64px; background: #F6F6F3; font-family: Inter, system-ui, sans-serif; color: #15171A; display: flex; flex-direction: column; gap: 32px">
+<header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+<div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', Inter, sans-serif; font-size: 40px; font-weight: 600; letter-spacing: -0.02em">Logo · quatre pistes</h1>
+<p style="margin: 8px 0 0; font-size: 16px; color: #5E636B">Mouvement, finance, bourse et open source, en bleus. Wordmark en Space Grotesk.</p>
+</div>
+<div style="display: flex; gap: 10px; align-items: center">
+<span style="width: 40px; height: 40px; border-radius: 8px; background: #0B2545"></span>
+<span style="width: 40px; height: 40px; border-radius: 8px; background: #1D5FD8"></span>
+<span style="width: 40px; height: 40px; border-radius: 8px; background: #5AA9F0"></span>
+<span style="width: 40px; height: 40px; border-radius: 8px; background: #DCEBFB"></span>
+<span style="font-size: 13px; color: #5E636B; margin-left: 6px">Marine · Cobalt · Ciel · Glace</span>
+</div>
+</header>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px">
+<sc-for list="{{concepts}}" as="c" hint-placeholder-count="4">
+<section style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div>
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">{{c.title}}</h2>
+<p style="margin: 6px 0 0; font-size: 14px; line-height: 1.45; color: #3F444B">{{c.text}}</p>
+</div>
+<div style="display: flex; gap: 14px">
+<div style="flex: 1 1 0; height: 200px; border-radius: 10px; background: #F4F8FD; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+<dc-import name="Mark" kind="{{c.kind}}" size="{{ 88 }}" dark="{{ false }}" hint-size="88px,88px"></dc-import>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 26px; letter-spacing: -0.02em; color: #0B2545"><span style="font-weight: 400">Open</span><span style="font-weight: 700">Finance</span><span style="font-weight: 700; color: #1D5FD8">360</span></span>
+</div>
+<div style="flex: 1 1 0; height: 200px; border-radius: 10px; background: #0B2545; display: flex; align-items: center; justify-content: center; gap: 14px">
+<dc-import name="Mark" kind="{{c.kind}}" size="{{ 48 }}" dark="{{ true }}" hint-size="48px,48px"></dc-import>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 21px; letter-spacing: -0.02em; color: #FFFFFF"><span style="font-weight: 400">Open</span><span style="font-weight: 700">Finance</span><span style="font-weight: 700; color: #5AA9F0">360</span></span>
+</div>
+<div style="width: 96px; height: 200px; border-radius: 10px; border: 1px solid #E4E4DF; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+<dc-import name="Mark" kind="{{c.kind}}" size="{{ 48 }}" dark="{{ false }}" hint-size="48px,48px"></dc-import>
+<dc-import name="Mark" kind="{{c.kind}}" size="{{ 32 }}" dark="{{ false }}" hint-size="32px,32px"></dc-import>
+<dc-import name="Mark" kind="{{c.kind}}" size="{{ 16 }}" dark="{{ false }}" hint-size="16px,16px"></dc-import>
+</div>
+</div>
+</section>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { concepts: [
+      { kind: 'a', title: 'A · Orbite ouverte', text: 'Un anneau 360° laissé ouvert, traversé par une courbe boursière qui s’en échappe vers le haut. L’ouverture évoque l’open source, la flèche le mouvement.' },
+      { kind: 'b', title: 'B · Chandeliers en élan', text: 'Trois chandeliers de bourse qui montent, inclinés vers l’avant avec deux traînées de vitesse. Le plus directement « marchés ».' },
+      { kind: 'c', title: 'C · Cercle collaboratif', text: 'Un 360° fait de trois segments qui tournent, comme une communauté qui contribue, autour d’une tendance montante.' },
+      { kind: 'd', title: 'D · Code et tendance', text: 'Les chevrons du code ouvert encadrent une flèche de tendance. Le plus lisible pour « open source + finance », à la manière d’un </>.' }
+    ] };
+  }
+}
+</script>
+</body>
+</html>

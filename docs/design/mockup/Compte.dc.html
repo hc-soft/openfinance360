@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Détail d'un compte</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@500;600&amp;family=Space+Grotesk:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F6F3}
+a{color:inherit;text-decoration:none}a:hover{color:#15171A}
+.num{font-variant-numeric:tabular-nums}
+.nav a:hover{background:#ECECE7}
+button,input,select{font:inherit}
+button{cursor:pointer}
+th{font-weight:500}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #15171A; font-size: 14px; background: #F6F6F3">
+
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 232px; max-width: 260px; box-sizing: border-box; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid #E4E4DF">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 20px">
+<dc-import name="Mark" kind="b" size="{{ 28 }}" dark="{{ false }}" hint-size="28px,28px"></dc-import>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 17px; letter-spacing: -0.02em; color: #0B2545"><span style="font-weight: 400">Open</span><span style="font-weight: 700">Finance</span><span style="font-weight: 700; color: #1D5FD8">360</span></span>
+</div>
+<button style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; margin-bottom: 16px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A; text-align: left">
+<span><span style="display: block; font-size: 11px; color: #5E636B">Espace</span><span style="font-weight: 500">Foyer principal</span></span>
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 5.5l3 3 3-3" fill="none" stroke="#5E636B" stroke-width="1.5"></path></svg>
+</button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Tableau de bord</a>
+<a href="Compte.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; background: #FFFFFF; font-weight: 600; box-shadow: inset 0 0 0 1px #E4E4DF">Comptes</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Actifs et cours</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Opérations</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Listes</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Paramètres</a>
+<div style="flex-grow: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px; border-top: 1px solid #E4E4DF">
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">HC</span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Hervé</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 22px; max-width: 1200px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div>
+<p style="margin: 0 0 6px; font-size: 13px; color: #5E636B"><a href="Main.dc.html" style="color: #5E636B">Comptes</a> › Assurance vie</p>
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">BoursoVie · Hervé</h1>
+<p style="margin: 6px 0 0; font-size: 13px; color: #5E636B">BoursoBank / Generali · Titulaire : Hervé · Ouvert le 9 juin 2026 · EUR</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button style="min-height: 40px; padding: 0 14px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A">Modifier</button>
+<button style="min-height: 40px; padding: 0 14px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A">Transfert</button>
+<button style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">Nouvelle opération</button>
+</div>
+</header>
+
+<section aria-label="Chiffres du compte" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: #E4E4DF; border: 1px solid #E4E4DF; border-radius: 12px; overflow: hidden">
+<div style="background: #FFFFFF; padding: 18px 20px"><p style="margin: 0; font-size: 13px; color: #5E636B">Valeur</p><p class="num" style="margin: 6px 0 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">98 830 €</p></div>
+<div style="background: #FFFFFF; padding: 18px 20px"><p style="margin: 0; font-size: 13px; color: #5E636B">Versements nets</p><p class="num" style="margin: 6px 0 0; font-size: 20px; font-weight: 500">98 050 €</p></div>
+<div style="background: #FFFFFF; padding: 18px 20px"><p style="margin: 0; font-size: 13px; color: #5E636B">Gain total</p><p class="num" style="margin: 6px 0 0; font-size: 20px; font-weight: 500; color: #13724A">▲ +780 €</p><p class="num" style="margin: 2px 0 0; font-size: 13px; color: #13724A">+0,80 %</p></div>
+<div style="background: #FFFFFF; padding: 18px 20px"><p style="margin: 0; font-size: 13px; color: #5E636B">TWR depuis l’ouverture</p><p class="num" style="margin: 6px 0 0; font-size: 20px; font-weight: 500; color: #13724A">+0,92 %</p></div>
+<div style="background: #FFFFFF; padding: 18px 20px"><p style="margin: 0; font-size: 13px; color: #5E636B">Intérêts estimés 2026</p><p class="num" style="margin: 6px 0 0; font-size: 20px; font-weight: 500">332 €</p><p class="num" style="margin: 2px 0 0; font-size: 13px; color: #5E636B">275 € nets de PS (17,2 %)</p></div>
+</section>
+
+<div role="tablist" aria-label="Sections du compte" style="display: flex; gap: 24px; border-bottom: 1px solid #E4E4DF">
+<button role="tab" aria-selected="true" style="min-height: 40px; padding: 0; border: 0; border-bottom: 2px solid #15171A; background: transparent; font-weight: 600; color: #15171A">Positions</button>
+<button role="tab" aria-selected="false" style="min-height: 40px; padding: 0; border: 0; background: transparent; color: #5E636B">Opérations</button>
+<button role="tab" aria-selected="false" style="min-height: 40px; padding: 0; border: 0; background: transparent; color: #5E636B">Taux</button>
+<button role="tab" aria-selected="false" style="min-height: 40px; padding: 0; border: 0; background: transparent; color: #5E636B">Accès</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+
+<section style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; overflow-x: auto">
+<table class="num" style="width: 100%; min-width: 640px; border-collapse: collapse">
+<thead><tr style="font-size: 12px; color: #5E636B; text-align: right">
+<th style="text-align: left; padding: 14px 20px">Support</th><th style="padding: 14px 12px">Quantité · cours</th><th style="padding: 14px 12px">Valeur</th><th style="padding: 14px 12px">Versements</th><th style="padding: 14px 12px">Gain</th><th style="padding: 14px 20px 14px 12px">Poids</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+<tr style="border-top: 1px solid #F0F0EC; text-align: right">
+<td style="text-align: left; padding: 12px 20px"><p style="margin: 0; font-weight: 500">{{r.name}}</p><p style="margin: 2px 0 0; font-size: 12px; color: #5E636B">{{r.meta}}</p></td>
+<td style="padding: 12px; color: #3F444B">{{r.qty}}</td>
+<td style="padding: 12px; font-weight: 500">{{r.value}}</td>
+<td style="padding: 12px; color: #3F444B">{{r.dep}}</td>
+<td style="padding: 12px; color: {{r.color}}">{{r.gain}}<span style="display: block; font-size: 12px">{{r.pct}}</span></td>
+<td style="padding: 12px 20px 12px 12px; color: #3F444B">{{r.weight}}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px 22px">
+<div style="display: flex; justify-content: space-between; margin-bottom: 8px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Dernières opérations</h2><a href="#" style="font-size: 13px; color: {{accent}}">Tout voir</a></div>
+<sc-for list="{{ops}}" as="o" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 11px 0; border-top: 1px solid #F0F0EC">
+<span class="num" style="font-size: 13px; color: #5E636B">{{o.date}}</span>
+<div style="min-width: 0"><p style="margin: 0"><span style="font-weight: 500">{{o.type}}</span> · {{o.label}}</p><p style="margin: 2px 0 0; font-size: 12px; color: #5E636B">{{o.note}}</p></div>
+<span class="num" style="font-weight: 500; color: {{o.color}}">{{o.amount}}</span>
+</div>
+</sc-for>
+</section>
+</div>
+
+<section aria-label="Nouvelle opération" style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Nouvelle opération</h2>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Type
+<select style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; background: #FFFFFF; color: #15171A"><option>Versement</option><option>Retrait</option><option>Transfert</option><option>Achat</option><option>Vente</option><option>Revenu vers une autre ligne</option><option>Frais</option><option>Relevé (valorisation)</option></select></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Position
+<select style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; background: #FFFFFF; color: #15171A"><option>Amundi STOXX Europe 600</option><option>Fonds euros Euro Exclusif</option></select></label>
+<div style="display: flex; gap: 10px">
+<label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Date d’opération<input value="08/12/2026" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; min-width: 0"></label>
+<label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Date de valeur<input value="10/12/2026" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; min-width: 0"></label>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Sens
+<div role="group" aria-label="Sens du montant" style="display: flex; padding: 3px; border-radius: 9px; background: #ECECE7">
+<sc-if value="{{isIn}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{setIn}}" aria-pressed="true" style="flex: 1; min-height: 34px; border: 0; border-radius: 7px; background: #FFFFFF; color: #13724A; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">▲ Entrée</button>
+<button onClick="{{setOut}}" aria-pressed="false" style="flex: 1; min-height: 34px; border: 0; border-radius: 7px; background: transparent; color: #3F444B">▼ Sortie</button>
+</sc-if>
+<sc-if value="{{isOut}}" hint-placeholder-val="{{ false }}">
+<button onClick="{{setIn}}" aria-pressed="false" style="flex: 1; min-height: 34px; border: 0; border-radius: 7px; background: transparent; color: #3F444B">▲ Entrée</button>
+<button onClick="{{setOut}}" aria-pressed="true" style="flex: 1; min-height: 34px; border: 0; border-radius: 7px; background: #FFFFFF; color: #B4410F; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">▼ Sortie</button>
+</sc-if>
+</div></div>
+<div style="display: flex; gap: 10px">
+<label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Montant (€)<input class="num" value="1 000,00" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; text-align: right; min-width: 0"></label>
+<label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Quantité<input class="num" value="6,0379" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; text-align: right; min-width: 0"></label>
+</div>
+<p class="num" style="margin: 0; font-size: 12px; color: #5E636B">Cours déduit : 165,62 € · enregistré comme {{signed}}</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Commentaire<input value="Versement programmé décembre" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px"></label>
+<button style="min-height: 44px; border: 0; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">Enregistrer</button>
+</section>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1D5FD8","options":["#1D5FD8","#0B2545","#0E5E6F","#15171A"]},"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#1D5FD8';
+    const up = '#13724A', down = '#B4410F';
+    const fmt = (n) => n.toLocaleString('fr-FR').replace(/ /g, ' ') + ' €';
+    const total = 98830;
+    const rows = [
+      ['Fonds euros Bonus 5 %', 'Fonds euros · taux 5,00 % jusqu’au 31/03/2027', '—', 40180, 40000],
+      ['Fonds euros Euro Exclusif', 'Fonds euros · taux 3,00 % · au jour', '—', 29160, 28750],
+      ['Amundi Smart Overnight', 'ETF monétaire · LU1190417599', '182,48 × 110,70 €', 20200, 20100],
+      ['Amundi STOXX Europe 600', 'ETF actions · LU1681040223', '25,49 × 165,62 €', 4220, 4150],
+      ['Amundi MSCI World Swap II', 'ETF actions · FR0010315770', '11,87 × 427,22 €', 5070, 5050]
+    ].map(([name, meta, qty, v, d]) => {
+      const g = v - d;
+      return { name, meta, qty, value: fmt(v), dep: fmt(d), gain: (g < 0 ? '▼ −' : '▲ +') + fmt(Math.abs(g)), pct: (g / d * 100).toFixed(2).replace('.', ',') + ' %',
+        color: g < 0 ? down : up, weight: (v / total * 100).toFixed(1).replace('.', ',') + ' %' };
+    });
+    const ops = [
+      ['04/12', 'Versement', 'Fonds euros Bonus 5 %', 'Versement reliquat', '+40 000,00 €', up],
+      ['02/12', 'Versement', 'Amundi Smart Overnight', '181,57 parts', '+20 000,00 €', up],
+      ['26/11', 'Versement', 'Amundi STOXX Europe 600', '20,12 parts · versement anticipé', '+3 250,00 €', up],
+      ['21/09', 'Frais', 'Amundi MSCI World Swap II', 'Frais de gestion UC', '−9,62 €', down],
+      ['21/08', 'Transfert', 'iShares MSCI World SRI → Amundi MSCI World', 'Arbitrage · 2 opérations liées', '5 054,54 €', '#3F444B']
+    ].map(([date, type, label, note, amount, color]) => ({ date, type, label, note, amount, color }));
+    const isOut = this.state.out === true;
+    return {
+      accent, rows, ops, isIn: !isOut, isOut,
+      setIn: () => this.setState({ out: false }), setOut: () => this.setState({ out: true }),
+      signed: isOut ? '−1 000,00 €' : '+1 000,00 €'
+    };
+  }
+}
+</script>
+</body>
+</html>

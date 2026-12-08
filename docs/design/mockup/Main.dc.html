@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tableau de bord global</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Inter+Tight:wght@500;600&amp;family=Space+Grotesk:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F6F3}
+a{color:inherit;text-decoration:none}a:hover{color:#15171A}
+.num{font-variant-numeric:tabular-nums}
+.nav a:hover{background:#ECECE7}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #15171A; font-size: 14px; background: #F6F6F3">
+
+<nav class="nav" aria-label="Navigation principale" style="flex: 1 1 232px; max-width: 260px; box-sizing: border-box; padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid #E4E4DF">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 20px">
+<dc-import name="Mark" kind="b" size="{{ 28 }}" dark="{{ false }}" hint-size="28px,28px"></dc-import>
+<span style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 17px; letter-spacing: -0.02em; color: #0B2545"><span style="font-weight: 400">Open</span><span style="font-weight: 700">Finance</span><span style="font-weight: 700; color: #1D5FD8">360</span></span>
+</div>
+<button style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 12px; margin-bottom: 16px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A; text-align: left">
+<span><span style="display: block; font-size: 11px; color: #5E636B">Espace</span><span style="font-weight: 500">Foyer principal</span></span>
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 5.5l3 3 3-3" fill="none" stroke="#5E636B" stroke-width="1.5"></path></svg>
+</button>
+<a href="Main.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; background: #FFFFFF; font-weight: 600; box-shadow: inset 0 0 0 1px #E4E4DF">Tableau de bord</a>
+<a href="Compte.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Comptes</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Actifs et cours</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Opérations</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Listes</a>
+<a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Paramètres</a>
+<div style="flex-grow: 1; min-height: 24px"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px; border-top: 1px solid #E4E4DF">
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">HC</span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Hervé</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1200px">
+
+<header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div>
+<p style="margin: 0 0 4px; font-size: 13px; color: #5E636B">Mardi 8 décembre 2026 · cours à 17:35</p>
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Tableau de bord</h1>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<div role="group" aria-label="Période" style="display: flex; padding: 3px; border-radius: 9px; background: #ECECE7">
+<sc-for list="{{periods}}" as="p" hint-placeholder-count="11">
+<sc-if value="{{p.on}}" hint-placeholder-val="{{ false }}"><button onClick="{{p.pick}}" aria-pressed="true" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: #FFFFFF; color: #15171A; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08)">{{p.label}}</button></sc-if>
+<sc-if value="{{p.off}}" hint-placeholder-val="{{ true }}"><button onClick="{{p.pick}}" aria-pressed="false" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: transparent; color: #3F444B">{{p.label}}</button></sc-if>
+</sc-for>
+</div>
+<button style="min-height: 36px; padding: 0 14px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A">Tous les comptes ▾</button>
+<button aria-label="Masquer les montants" style="width: 36px; height: 36px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" fill="none" stroke="#3F444B" stroke-width="1.4"></path><circle cx="9" cy="9" r="2.2" fill="none" stroke="#3F444B" stroke-width="1.4"></circle></svg></button>
+</div>
+</header>
+
+<section aria-label="Chiffres clés" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1px; background: #E4E4DF; border: 1px solid #E4E4DF; border-radius: 12px; overflow: hidden">
+<div style="background: #FFFFFF; padding: 20px 22px">
+<p style="margin: 0; font-size: 13px; color: #5E636B">Valeur totale</p>
+<p class="num" style="margin: 8px 0 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">248 310 €</p>
+</div>
+<div style="background: #FFFFFF; padding: 20px 22px">
+<p style="margin: 0; font-size: 13px; color: #5E636B">Versements nets</p>
+<p class="num" style="margin: 8px 0 0; font-size: 22px; font-weight: 500">243 950 €</p>
+</div>
+<div style="background: #FFFFFF; padding: 20px 22px">
+<p style="margin: 0; font-size: 13px; color: #5E636B">Gain · {{periodLabel}}</p>
+<p class="num" style="margin: 8px 0 0; font-size: 22px; font-weight: 500; color: {{gainColor}}">{{gain}}</p>
+<p class="num" style="margin: 4px 0 0; font-size: 13px; color: {{gainColor}}">{{gainPct}}</p>
+</div>
+<div style="background: #FFFFFF; padding: 20px 22px">
+<p style="margin: 0; font-size: 13px; color: #5E636B">Performance pondérée (TWR) · {{periodLabel}}</p>
+<p class="num" style="margin: 8px 0 0; font-size: 22px; font-weight: 500; color: {{gainColor}}">{{twr}}</p>
+<p style="margin: 4px 0 0; font-size: 13px; color: #5E636B">Hors effet des versements</p>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 22px 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 16px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Évolution du patrimoine financier</h2>
+<div style="display: flex; gap: 18px; font-size: 13px; color: #3F444B">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: {{accent}}"></span>Valeur</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 0; border-top: 2px dashed #8A8F96"></span>Versements nets</span>
+</div>
+</div>
+<div style="display: flex; gap: 12px">
+<div class="num" style="display: flex; flex-direction: column; justify-content: space-between; font-size: 12px; color: #5E636B; padding-bottom: 22px; text-align: right; min-width: 48px"><span>260 k</span><span>230 k</span><span>200 k</span></div>
+<div style="flex-grow: 1; min-width: 0">
+<svg viewBox="0 0 800 240" preserveAspectRatio="none" role="img" aria-label="Valeur passée de 196 k€ à 248 k€ depuis janvier, versements nets de 195 k€ à 244 k€" style="display: block; width: 100%; height: 240px">
+<line x1="0" y1="30" x2="800" y2="30" stroke="#EFEFEA"></line><line x1="0" y1="113" x2="800" y2="113" stroke="#EFEFEA"></line><line x1="0" y1="196" x2="800" y2="196" stroke="#EFEFEA"></line>
+<path d="M0 186 L73 172 L145 156 L218 161 L291 142 L364 123 L436 109 L509 95 L582 76 L655 71 L727 51 L800 42 L800 240 L0 240 Z" fill="{{accent}}" fill-opacity="0.07"></path>
+<path d="M0 189 H145 V161 H364 V134 H582 V93 H727 V54 H800" fill="none" stroke="#8A8F96" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"></path>
+<path d="M0 186 L73 172 L145 156 L218 161 L291 142 L364 123 L436 109 L509 95 L582 76 L655 71 L727 51 L800 42" fill="none" stroke="{{accent}}" stroke-width="2" vector-effect="non-scaling-stroke"></path>
+</svg>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5E636B; padding-top: 8px"><span>janv.</span><span>mars</span><span>mai</span><span>juil.</span><span>sept.</span><span>déc.</span></div>
+</div>
+</div>
+</section>
+
+<section aria-label="Gains par période" style="background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; overflow-x: auto">
+<div style="display: grid; grid-template-columns: repeat(9, minmax(88px, 1fr))">
+<sc-for list="{{gains}}" as="g" hint-placeholder-count="9">
+<div style="padding: 14px 16px; border-right: 1px solid #EFEFEA">
+<p style="margin: 0; font-size: 12px; color: #5E636B">{{g.label}}</p>
+<p class="num" style="margin: 6px 0 0; font-weight: 600; color: {{g.color}}">{{g.value}}</p>
+</div>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<section style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 22px 24px">
+<h2 style="margin: 0 0 18px; font-size: 15px; font-weight: 600">Répartition par classe</h2>
+<div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-bottom: 18px">
+<sc-for list="{{classes}}" as="c" hint-placeholder-count="6"><span style="width: {{c.pct}}; background: {{c.color}}"></span></sc-for>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{classes}}" as="c" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #F0F0EC">
+<span style="width: 10px; height: 10px; border-radius: 2px; background: {{c.color}}"></span>
+<span style="flex-grow: 1">{{c.name}}</span>
+<span class="num" style="color: #5E636B; width: 56px; text-align: right">{{c.pctLabel}}</span>
+<span class="num" style="width: 96px; text-align: right; font-weight: 500">{{c.value}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="flex: 2 1 480px; min-width: 0; background: #FFFFFF; border: 1px solid #E4E4DF; border-radius: 12px; padding: 22px 24px">
+<div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 18px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Positions · valeur et gain</h2>
+<span style="font-size: 13px; color: #5E636B">Situation actuelle</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<sc-for list="{{positions}}" as="p" hint-placeholder-count="7">
+<div style="display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(120px, 2fr) 84px; align-items: center; gap: 16px; padding: 8px 0">
+<div style="min-width: 0"><p style="margin: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{p.name}}</p><p style="margin: 2px 0 0; font-size: 12px; color: #5E636B">{{p.account}}</p></div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="height: 8px; border-radius: 4px; background: {{accent}}; width: {{p.valueW}}"></span>
+<span style="height: 4px; border-radius: 2px; background: #C9CBC5; width: {{p.depW}}"></span>
+</div>
+<div class="num" style="text-align: right"><p style="margin: 0; font-weight: 500">{{p.value}}</p><p style="margin: 2px 0 0; font-size: 12px; color: {{p.color}}">{{p.gain}}</p></div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 14px 0 0; font-size: 12px; color: #5E636B">Barre pleine : valeur · barre fine : versements nets</p>
+</section>
+</div>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1D5FD8","options":["#1D5FD8","#0B2545","#0E5E6F","#15171A"]},"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#1D5FD8';
+    const up = '#13724A', down = '#B4410F';
+    const data = {
+      '1J': ['+86 €', '+0,03 %', '+0,03 %'], '1S': ['−212 €', '−0,09 %', '−0,09 %'], '1M': ['+1 194 €', '+0,48 %', '+0,51 %'],
+      '3M': ['+1 584 €', '+0,64 %', '+0,72 %'], '6M': ['+2 119 €', '+0,87 %', '+1,04 %'], 'YTD': ['+3 310 €', '+1,36 %', '+1,52 %'],
+      '1A': ['+3 870 €', '+1,61 %', '+1,83 %'], '3A': ['+9 420 €', '+4,02 %', '+6,10 %'], '5A': ['+12 300 €', '+5,31 %', '+9,40 %'],
+      '10A': ['+14 980 €', '+6,54 %', '+12,8 %'], 'Tout': ['+4 360 €', '+1,79 %', '+15,1 %']
+    };
+    const names = { '1J': '1 jour', '1S': '1 semaine', '1M': '1 mois', '3M': '3 mois', '6M': '6 mois', 'YTD': 'depuis le 1er janvier', '1A': '1 an', '3A': '3 ans', '5A': '5 ans', '10A': '10 ans', 'Tout': 'depuis l’origine' };
+    const sel = this.state.period ?? 'YTD';
+    const periods = Object.keys(data).map((k) => ({
+      label: k, on: k === sel, off: k !== sel,
+      pick: () => this.setState({ period: k })
+    }));
+    const [gain, gainPct, twr] = data[sel];
+    const neg = gain.startsWith('−');
+    const gains = ['1J', '1S', '1M', '3M', '6M', 'YTD', '1A', '3A', 'Tout'].map((k) => ({
+      label: k === 'Tout' ? 'Depuis l’origine' : names[k].replace(/^./, (c) => c.toUpperCase()),
+      value: (data[k][0].startsWith('−') ? '▼ ' : '▲ ') + data[k][0], color: data[k][0].startsWith('−') ? down : up
+    }));
+    const classes = [
+      ['Fonds euros', 132400, '53,3 %', accent], ['Livrets', 51200, '20,6 %', '#5AA9F0'], ['ETF actions', 31600, '12,7 %', '#0B2545'],
+      ['ETF monétaire', 22100, '8,9 %', '#8A8F96'], ['SCPI', 8700, '3,5 %', '#C28A3A'], ['Actions', 2310, '0,9 %', '#D6D3C9']
+    ].map(([name, v, pct, color]) => ({ name, pctLabel: pct, pct: pct.replace(',', '.').replace(' ', ''), color, value: v.toLocaleString('fr-FR').replace(/ /g, ' ') + ' €' }));
+    const max = 92150;
+    const positions = [
+      ['Fonds euros Euro Exclusif', 'BoursoVie · Hervé', 92150, 91000], ['Fonds euros Nouvelle Génération', 'Linxea · Patricia', 40250, 40000],
+      ['Livret A', 'Crédit Agricole · Hervé', 23010, 22860], ['Amundi Smart Overnight', 'BoursoVie · Patricia', 22100, 22000],
+      ['Amundi MSCI World Acc', 'Linxea · Hervé', 20570, 20000], ['Amundi STOXX Europe 600', 'BoursoVie · Hervé', 11030, 10650],
+      ['SCPI Efimmo', 'Linxea · Patricia', 2880, 3500]
+    ].map(([name, account, v, d]) => {
+      const g = v - d;
+      return { name, account, value: v.toLocaleString('fr-FR').replace(/ /g, ' ') + ' €', valueW: (v / max * 100).toFixed(1) + '%', depW: (d / max * 100).toFixed(1) + '%',
+        gain: (g < 0 ? '▼ −' : '▲ +') + Math.abs(g).toLocaleString('fr-FR').replace(/ /g, ' ') + ' €', color: g < 0 ? down : up };
+    });
+    return { accent, periods, periodLabel: names[sel], gain, gainPct, twr, gainColor: neg ? down : up, gains, classes, positions };
+  }
+}
+</script>
+</body>
+</html>
