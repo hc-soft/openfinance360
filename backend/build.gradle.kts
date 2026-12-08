@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.openfinance360"
-version = "0.1.0"
+version = "0.0.1"
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }

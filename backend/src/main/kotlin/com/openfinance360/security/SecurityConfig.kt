@@ -105,7 +105,8 @@ class SecurityConfig(private val props: AppProperties) {
             .csrf { it.disable() }
             .sessionManagement { it.sessionCreationPolicy(SessionCreationPolicy.STATELESS) }
             .authorizeHttpRequests {
-                it.requestMatchers("/actuator/health/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                // The OpenAPI endpoints exist only with the "debug" profile.
+                it.requestMatchers("/actuator/health/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                     .anyRequest().authenticated()
             }
             .oauth2ResourceServer { it.jwt { } }

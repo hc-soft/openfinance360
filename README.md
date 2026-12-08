@@ -7,7 +7,7 @@ savings accounts (livrets), employee savings, term deposits and cash, for a hous
 - Daily history of every position: value, net deposits, gain, time-weighted return (TWR) and XIRR.
 - Interest estimated day by day (euro funds) or by fortnight (French regulated savings).
 - Dashboards over any period, a detailed view and your own dashboards; amounts can be hidden.
-- Automatic prices through a pluggable connector (Yahoo Finance in v1).
+- Automatic prices through a pluggable connector (Yahoo Finance for now).
 - Import CSV / QIF / OFX, export CSV and JSON, weekly or monthly summary e-mail.
 - Workspaces, users, holders and per-account permissions; sign-in with Google, Microsoft, Facebook, LinkedIn or OpenID Connect.
 - English, French, Spanish and German.

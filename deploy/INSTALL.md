@@ -28,7 +28,7 @@ Edit `.env`:
 | `DB_PASSWORD` | A long random password |
 | `SERVER_ADMIN_EMAILS` | Your e-mail. Server administrators create workspaces; the first one gets a workspace at first sign-in |
 | `JWT_SECRET`, `ENCRYPTION_KEY` | Two different values from `openssl rand -base64 48`. Keep `ENCRYPTION_KEY` safe: it decrypts the stored SMTP passwords |
-| `IMAGE_TAG` | A released version (e.g. `1.0.0`) rather than `latest` |
+| `IMAGE_TAG` | A released version (e.g. `0.0.1`, published when the `v0.0.1` git tag is pushed) rather than `latest` |
 | `*_CLIENT_ID`, `*_CLIENT_SECRET` | The providers you use. A provider with an empty client id is disabled |
 | `SMTP_*` | Default mail server for the summary e-mail (each workspace can override it) |
 
@@ -36,20 +36,98 @@ Never set `DEV_LOGIN_ENABLED=true` in production: it lets anyone sign in with an
 
 ## 3. Register the OAuth applications
 
-At each provider, create a web application with this redirect URI:
+Users sign in with an external account; OpenFinance360 stores no password. Configure at least one provider.
 
-```
-${PUBLIC_URL}/login/oauth2/code/<provider>
-```
+### 3.1 How it works
 
-where `<provider>` is `google`, `microsoft`, `facebook`, `linkedin` or `oidc`.
-For example `https://finances.example.org/login/oauth2/code/google`.
+- A provider is **registered** when its client id is set in `.env` (an empty client id disables it).
+- A registered provider is **shown** on the login page when it is ticked in **Server › Enabled sign-in providers** (all are ticked by default).
+- After sign-in, the user is matched **by e-mail**: the e-mail given by the provider must be the one an administrator added in **Users and holders** (or one of `SERVER_ADMIN_EMAILS`). A user can therefore use Google one day and Microsoft the next if both give the same e-mail.
+- Every provider needs the same **redirect URI** (also called callback URL), with the provider id at the end:
 
-- **Google**: Google Cloud console › APIs & Services › Credentials › OAuth client ID (Web application). Scopes: `openid`, `email`, `profile`.
-- **Microsoft**: Entra ID › App registrations › Web platform. Set `MICROSOFT_TENANT` to your tenant id, or keep `common` for personal and work accounts.
-- **Generic OpenID Connect** (Keycloak, Authentik, Authelia…): set `OIDC_ISSUER_URI` and `OIDC_NAME`.
+| Provider | Id | Redirect URI to register | `.env` variables |
+|---|---|---|---|
+| Google | `google` | `${PUBLIC_URL}/login/oauth2/code/google` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| Microsoft | `microsoft` | `${PUBLIC_URL}/login/oauth2/code/microsoft` | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT` |
+| Facebook | `facebook` | `${PUBLIC_URL}/login/oauth2/code/facebook` | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` |
+| LinkedIn | `linkedin` | `${PUBLIC_URL}/login/oauth2/code/linkedin` | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` |
+| OpenID Connect | `oidc` | `${PUBLIC_URL}/login/oauth2/code/oidc` | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_ISSUER_URI`, `OIDC_NAME` |
 
-Once signed in, the server administrator can turn each configured provider on or off in **Server**.
+With `PUBLIC_URL=https://finances.example.org`, the Google redirect URI is `https://finances.example.org/login/oauth2/code/google`.
+The URI must match exactly: scheme (`https`), host, no trailing slash. For a development PC, also register
+`http://localhost:5173/login/oauth2/code/<id>` (see [docs/DEBUG-WINDOWS.md](../docs/DEBUG-WINDOWS.md)).
+
+After changing `.env`, apply it with `docker compose up -d` (the backend restarts).
+
+### 3.2 Google
+
+1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project (for example "OpenFinance360").
+2. Go to **Google Auth Platform** (APIs & Services › OAuth consent screen) and click **Get started**:
+   - **App information**: app name "OpenFinance360", your support e-mail.
+   - **Audience**: **External**.
+   - **Contact information**: your e-mail. Accept the policy and create.
+3. **Audience**: while the app is in **Testing**, only the accounts listed under **Test users** can sign in (up to 100). Add the household's Google addresses there, or click **Publish app**. The app only asks for `openid`, `email` and `profile`, which do not need Google's verification.
+4. **Clients › Create client**: application type **Web application**, name "OpenFinance360".
+   - **Authorized redirect URIs**: `https://finances.example.org/login/oauth2/code/google` (and `http://localhost:5173/login/oauth2/code/google` for development).
+   - Leave **Authorized JavaScript origins** empty.
+5. Click **Create** and copy the **Client ID** and **Client secret** into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Download the JSON now: Google shows the secret only once.
+
+### 3.3 Microsoft (personal accounts, Microsoft 365, Entra ID)
+
+1. Open the [Microsoft Entra admin center](https://entra.microsoft.com/) (or the Azure portal) › **Applications › App registrations › New registration**. A free personal Microsoft account is enough to create one.
+2. **Name**: "OpenFinance360". **Supported account types**:
+   - *Accounts in any organizational directory and personal Microsoft accounts*: keep `MICROSOFT_TENANT=common`.
+   - *Personal Microsoft accounts only*: set `MICROSOFT_TENANT=consumers`.
+   - *Accounts in this organizational directory only*: set `MICROSOFT_TENANT` to the **Directory (tenant) ID** shown on the overview page.
+3. **Redirect URI**: platform **Web**, `https://finances.example.org/login/oauth2/code/microsoft`. Register.
+   Add the development URI later under **Authentication › Web › Add URI**.
+4. Copy the **Application (client) ID** into `MICROSOFT_CLIENT_ID`.
+5. **Certificates & secrets › Client secrets › New client secret**: copy the **Value** (not the Secret ID) into `MICROSOFT_CLIENT_SECRET`.
+   A secret expires (24 months at most): note the date and create a new one before it ends.
+6. **API permissions**: check that Microsoft Graph delegated permissions `openid`, `profile` and `email` are listed (add them with **Add a permission › Microsoft Graph › Delegated** if not). No admin consent is needed for these.
+7. Work accounts without a mailbox may have no e-mail claim: in **Token configuration › Add optional claim › ID**, add `email`.
+
+### 3.4 Facebook
+
+1. Open [Meta for Developers](https://developers.facebook.com/apps/) › **Create app**.
+2. Use case **Authenticate and request data from users with Facebook Login**; no business portfolio is needed.
+3. In the use case **Customize** page, make sure the **email** permission is added (next to `public_profile`).
+4. **Facebook Login › Settings**: keep **Client OAuth login** and **Web OAuth login** on, **Enforce HTTPS** on, and add
+   `https://finances.example.org/login/oauth2/code/facebook` to **Valid OAuth Redirect URIs**. (`http://localhost` redirects are accepted while the app is in development mode.)
+5. **App settings › Basic**: copy the **App ID** into `FACEBOOK_CLIENT_ID` and the **App secret** into `FACEBOOK_CLIENT_SECRET`. Fill in a privacy policy URL (any page of yours) to be allowed to publish.
+6. In **Development** mode only people with a role on the app (**App roles › Roles**) can sign in. To let others sign in, switch the app to **Live**.
+7. Facebook gives the e-mail only if the user has a confirmed one on their profile; otherwise the sign-in is refused with "The provider did not share your e-mail address".
+
+### 3.5 LinkedIn
+
+1. Open [LinkedIn Developers](https://www.linkedin.com/developers/apps) › **Create app**. LinkedIn requires a **LinkedIn Page** to attach the app to; create a simple company page if you have none.
+2. **Products** tab: request **Sign In with LinkedIn using OpenID Connect** (granted at once).
+3. **Auth** tab:
+   - **Authorized redirect URLs for your app**: add `https://finances.example.org/login/oauth2/code/linkedin` (and the localhost one for development).
+   - Copy the **Client ID** into `LINKEDIN_CLIENT_ID` and the **Primary Client Secret** into `LINKEDIN_CLIENT_SECRET`.
+   - The scopes `openid`, `profile` and `email` appear under **OAuth 2.0 scopes** once the product is added.
+
+### 3.6 Any OpenID Connect server (Keycloak, Authentik, Authelia, Zitadel…)
+
+Useful when you already run an identity server at home. Create a **confidential** client using the authorization code flow, then:
+
+- `OIDC_ISSUER_URI`: the issuer URL; OpenFinance360 reads `${OIDC_ISSUER_URI}/.well-known/openid-configuration` at start-up: the backend container must be able to reach it, otherwise the backend does not start.
+- `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`: the client credentials.
+- `OIDC_NAME`: the button label on the login page, e.g. `Authentik`.
+
+Examples:
+
+- **Keycloak**: realm › **Clients › Create client** (OpenID Connect), **Client authentication** on, **Standard flow** on, **Valid redirect URIs** `https://finances.example.org/login/oauth2/code/oidc`. Issuer: `https://keycloak.example.org/realms/<realm>`. Secret in the **Credentials** tab.
+- **Authentik**: **Applications › Create with provider** › OAuth2/OpenID Provider, client type **Confidential**, redirect URI as above (strict). Issuer: `https://authentik.example.org/application/o/<application-slug>/`.
+- **Authelia**: add a client under `identity_providers.oidc.clients` with `redirect_uris` as above, `scopes: [openid, profile, email]`, `authorization_policy: two_factor`. Issuer: `https://auth.example.org`.
+
+The server must return the `email` claim (from the ID token or the userinfo endpoint).
+
+### 3.7 Check
+
+1. `docker compose up -d`, then open `PUBLIC_URL`: each configured provider has a button.
+2. If a button is missing: the client id is empty or the provider is unticked in **Server**. If the backend does not start, `docker compose logs backend` names the cause (for example an OpenID Connect issuer it cannot reach).
+3. If the provider shows an error such as `redirect_uri_mismatch`: the registered URI differs from `${PUBLIC_URL}/login/oauth2/code/<id>`, often `http` instead of `https` because the reverse proxy does not send `X-Forwarded-Proto https`.
 
 ## 4. Start
 
