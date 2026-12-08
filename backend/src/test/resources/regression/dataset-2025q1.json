@@ -1,0 +1,32 @@
+{
+  "description": "Reference dataset: savings account (fortnight rule), euro fund (daily interest), ETF with a partial sale, SCPI paying rent into the euro fund, transfer between accounts. Expected values hand-computed in the comments.",
+  "accounts": [
+    { "key": "livret", "name": "Livret A", "type": "SAVINGS" },
+    { "key": "av", "name": "Assurance vie", "type": "LIFE_INSURANCE" }
+  ],
+  "positions": [
+    { "key": "la", "account": "livret", "code": "LIVRET_A", "class": "SAVINGS", "interest": "FORTNIGHT", "rates": [ { "from": "2024-02-01", "rate": "0.03" } ] },
+    { "key": "fe", "account": "av", "code": "FONDS_EURO", "class": "EURO_FUND", "interest": "DAILY", "rates": [ { "from": "2025-01-01", "rate": "0.0365" } ] },
+    { "key": "etf", "account": "av", "code": "MSCI_WORLD", "class": "ETF_EQUITY", "prices": { "2025-01-02": "100", "2025-02-03": "120", "2025-03-31": "115" } },
+    { "key": "scpi", "account": "av", "code": "EFIMMO", "class": "SCPI", "prices": { "2025-01-02": "200" } }
+  ],
+  "operations": [
+    { "position": "la", "date": "2025-01-10", "type": "DEPOSIT", "amount": "12000" },
+    { "position": "fe", "date": "2025-01-01", "type": "DEPOSIT", "amount": "10000" },
+    { "position": "etf", "date": "2025-01-02", "type": "DEPOSIT", "amount": "1000", "quantity": "10" },
+    { "position": "scpi", "date": "2025-01-02", "type": "DEPOSIT", "amount": "2000", "quantity": "10" },
+    { "position": "etf", "date": "2025-02-03", "type": "WITHDRAWAL", "amount": "-600", "quantity": "-5" },
+    { "transfer": { "from": "la", "to": "fe", "date": "2025-03-05", "amount": "6000" } },
+    { "income": { "from": "scpi", "to": "fe", "date": "2025-03-31", "amount": "30" } }
+  ],
+  "expected": {
+    "asOf": "2025-03-31",
+    "positions": {
+      "la":   { "value": "6060", "netDeposits": "6000", "totalGain": "60", "accruedInterest": "60" },
+      "fe":   { "value": "16136.203", "netDeposits": "16030", "totalGain": "106.203", "accruedInterest": "106.203" },
+      "etf":  { "value": "575", "netDeposits": "400", "totalGain": "175", "realisedGain": "100", "unrealisedGain": "75", "twr": "0.15" },
+      "scpi": { "value": "2000", "netDeposits": "1970", "totalGain": "30" }
+    },
+    "workspace": { "value": "24771.203", "netDeposits": "24400", "totalGain": "371.203" }
+  }
+}

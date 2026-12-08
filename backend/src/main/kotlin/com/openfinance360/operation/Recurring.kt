@@ -1,0 +1,105 @@
+package com.openfinance360.operation
+
+import com.openfinance360.calc.OpType
+import com.openfinance360.common.BadRequestException
+import com.openfinance360.common.NotFoundException
+import com.openfinance360.common.args
+import com.openfinance360.common.date
+import com.openfinance360.common.longOrNull
+import com.openfinance360.list.ListService
+import com.openfinance360.security.PermissionService
+import com.openfinance360.security.Ws
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.time.LocalDate
+
+data class RecurringTemplate(
+    val recurringTemplateId: Long, val positionId: Long, val operationTypeId: Long, val operationTypeCode: String,
+    val destinationPositionId: Long?, val amount: BigDecimal, val frequency: String, val nextDate: LocalDate,
+    val comment: String?, val active: Boolean,
+)
+
+data class RecurringRequest(
+    val positionId: Long, val operationTypeId: Long, val destinationPositionId: Long? = null, val amount: BigDecimal,
+    val frequency: String = "QUARTERLY", val nextDate: LocalDate, val comment: String? = null, val active: Boolean = true,
+)
+
+/** Confirmation of one occurrence: the user can adjust date and amount. */
+data class ConfirmRequest(val operationDate: LocalDate? = null, val amount: BigDecimal? = null)
+
+/** Recurring operation templates (e.g. quarterly SCPI rent): they pre-fill, the user confirms each occurrence. */
+@Service
+class RecurringService(
+    private val jdbc: JdbcClient,
+    private val permissions: PermissionService,
+    private val lists: ListService,
+    private val operations: OperationService,
+) {
+    private val frequencies = setOf("MONTHLY", "QUARTERLY", "YEARLY")
+
+    fun list(ws: Ws): List<RecurringTemplate> {
+        val visible = permissions.visibleAccountIds(ws)
+        return jdbc.sql(
+            """select r.*, t.code as type_code, p.account_id from recurring_template r join list_value t on t.list_value_id = r.operation_type_id
+               join position p on p.position_id = r.position_id where r.workspace_id = ? order by r.next_date""",
+        ).param(ws.workspaceId).query { rs, _ ->
+            rs.getLong("account_id") to RecurringTemplate(
+                rs.getLong("recurring_template_id"), rs.getLong("position_id"), rs.getLong("operation_type_id"), rs.getString("type_code"),
+                rs.longOrNull("destination_position_id"), rs.getBigDecimal("amount"), rs.getString("frequency"), rs.date("next_date"),
+                rs.getString("comment"), rs.getBoolean("active"),
+            )
+        }.list().filter { it.first in visible }.map { it.second }
+    }
+
+    fun due(ws: Ws, asOf: LocalDate): List<RecurringTemplate> = list(ws).filter { it.active && !it.nextDate.isAfter(asOf) }
+
+    @Transactional
+    fun save(ws: Ws, id: Long?, r: RecurringRequest): RecurringTemplate {
+        permissions.requireWritePosition(ws, r.positionId)
+        r.destinationPositionId?.let { permissions.requireWritePosition(ws, it) }
+        lists.requireOf(ws.workspaceId, "OPERATION_TYPE", r.operationTypeId)
+        if (r.frequency !in frequencies) throw BadRequestException("invalid_frequency", "Invalid frequency")
+        val newId = if (id == null) {
+            jdbc.sql(
+                """insert into recurring_template (workspace_id, position_id, operation_type_id, destination_position_id, amount, frequency, next_date, comment, active, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning recurring_template_id""",
+            ).args(ws.workspaceId, r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.comment, r.active, ws.actor, ws.actor)
+                .query(Long::class.java).single()
+        } else {
+            get(ws, id)
+            jdbc.sql(
+                """update recurring_template set position_id = ?, operation_type_id = ?, destination_position_id = ?, amount = ?, frequency = ?, next_date = ?,
+                   comment = ?, active = ?, updated_at = now(), updated_by = ? where recurring_template_id = ? and workspace_id = ?""",
+            ).args(r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.comment, r.active, ws.actor, id, ws.workspaceId).update()
+            id
+        }
+        return get(ws, newId)
+    }
+
+    fun get(ws: Ws, id: Long) = list(ws).firstOrNull { it.recurringTemplateId == id } ?: throw NotFoundException("Template")
+
+    fun delete(ws: Ws, id: Long) {
+        permissions.requireWritePosition(ws, get(ws, id).positionId)
+        jdbc.sql("delete from recurring_template where recurring_template_id = ? and workspace_id = ?").args(id, ws.workspaceId).update()
+    }
+
+    /** Records the occurrence and moves the template to its next date. */
+    @Transactional
+    fun confirm(ws: Ws, id: Long, c: ConfirmRequest): List<Operation> {
+        val t = get(ws, id)
+        val date = c.operationDate ?: t.nextDate
+        val amount = (c.amount ?: t.amount).abs()
+        val ops = if (t.operationTypeCode == OpType.DIVIDEND && t.destinationPositionId != null) {
+            operations.income(ws, IncomeRequest(t.positionId, t.destinationPositionId, date, null, amount, t.comment))
+        } else {
+            val sign = OpType.defaultSign(t.operationTypeCode).let { if (it == 0) t.amount.signum().coerceAtLeast(1) else it }
+            operations.create(ws, OperationRequest(t.positionId, date, null, t.operationTypeId, amount.multiply(BigDecimal(sign)), comment = t.comment,
+                counterpartPositionId = t.destinationPositionId.takeIf { t.operationTypeCode == OpType.TRANSFER }))
+        }
+        val next = when (t.frequency) { "MONTHLY" -> t.nextDate.plusMonths(1); "YEARLY" -> t.nextDate.plusYears(1); else -> t.nextDate.plusMonths(3) }
+        jdbc.sql("update recurring_template set next_date = ?, updated_at = now(), updated_by = ? where recurring_template_id = ?").args(next, ws.actor, id).update()
+        return ops
+    }
+}

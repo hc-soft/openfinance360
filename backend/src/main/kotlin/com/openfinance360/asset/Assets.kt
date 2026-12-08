@@ -1,0 +1,154 @@
+package com.openfinance360.asset
+
+import com.openfinance360.calc.InterestMethod
+import com.openfinance360.calc.ValuationMode
+import com.openfinance360.common.BadRequestException
+import com.openfinance360.common.NotFoundException
+import com.openfinance360.common.args
+import com.openfinance360.common.dateOrNull
+import com.openfinance360.common.longOrNull
+import com.openfinance360.common.stringArray
+import com.openfinance360.history.RecomputeQueue
+import com.openfinance360.list.ListService
+import com.openfinance360.security.Ws
+import jakarta.validation.constraints.NotBlank
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
+import java.sql.ResultSet
+import java.time.LocalDate
+
+data class Asset(
+    val assetId: Long,
+    val name: String,
+    val code: String,
+    val isin: String?,
+    val priceKey: String?,
+    val assetClassId: Long,
+    val assetClassCode: String,
+    val valuationMode: ValuationMode,
+    val priceSource: String,
+    val currency: String,
+    val familyId: Long?,
+    val tags: List<String>,
+    val url: String?,
+    val interestMethod: InterestMethod,
+    val capitalisation: String,
+    val lastPrice: BigDecimal?,
+    val lastPriceDate: LocalDate?,
+    val lastFetchFailed: Boolean,
+    val positionCount: Int,
+)
+
+data class AssetRequest(
+    @field:NotBlank val name: String,
+    @field:NotBlank val code: String,
+    val isin: String? = null,
+    val priceKey: String? = null,
+    val assetClassId: Long,
+    val valuationMode: ValuationMode? = null,
+    val priceSource: String = "MANUAL",
+    val currency: String? = null,
+    val familyId: Long? = null,
+    val tags: List<String> = emptyList(),
+    val url: String? = null,
+    val interestMethod: InterestMethod = InterestMethod.NONE,
+    val capitalisation: String = "YEAR_END",
+)
+
+val PRICE_SOURCES = listOf("MANUAL", "YAHOO")
+
+@Service
+class AssetService(
+    private val jdbc: JdbcClient,
+    private val lists: ListService,
+    private val workspaces: com.openfinance360.workspace.WorkspaceService,
+    private val queue: RecomputeQueue,
+) {
+    private val select = """
+        select a.*, c.code as class_code, lp.price as last_price, lp.price_date as last_price_date,
+               coalesce(fl.success = false, false) as last_failed,
+               (select count(*) from position p where p.asset_id = a.asset_id) as position_count
+        from asset a
+        join list_value c on c.list_value_id = a.asset_class_id
+        left join lateral (select price, price_date from asset_price ap where ap.asset_id = a.asset_id order by price_date desc limit 1) lp on true
+        left join lateral (select success from price_fetch_log l where l.asset_id = a.asset_id order by fetched_at desc limit 1) fl on true
+    """
+
+    private fun map(rs: ResultSet, @Suppress("UNUSED_PARAMETER") n: Int) = Asset(
+        rs.getLong("asset_id"), rs.getString("name"), rs.getString("code"), rs.getString("isin"), rs.getString("price_key"),
+        rs.getLong("asset_class_id"), rs.getString("class_code"), ValuationMode.valueOf(rs.getString("valuation_mode")),
+        rs.getString("price_source"), rs.getString("currency"), rs.longOrNull("family_id"), rs.stringArray("tags"),
+        rs.getString("url"), InterestMethod.valueOf(rs.getString("interest_method")), rs.getString("capitalisation"),
+        rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
+    )
+
+    fun list(workspaceId: Long): List<Asset> =
+        jdbc.sql("$select where a.workspace_id = ? order by a.name").param(workspaceId).query(::map).list()
+
+    fun get(workspaceId: Long, id: Long): Asset =
+        jdbc.sql("$select where a.workspace_id = ? and a.asset_id = ?").args(workspaceId, id).query(::map).optional()
+            .orElseThrow { NotFoundException("Asset") }
+
+    /** Assets with an automatic price source, across all workspaces (price job). */
+    fun automatic(): List<Pair<Long, Asset>> =
+        jdbc.sql("$select where a.price_source <> 'MANUAL' and a.price_key is not null order by a.workspace_id")
+            .query { rs, n -> rs.getLong("workspace_id") to map(rs, n) }.list()
+
+    private fun validate(ws: Ws, req: AssetRequest): Pair<ValuationMode, String> {
+        lists.requireOf(ws.workspaceId, "ASSET_CLASS", req.assetClassId)
+        req.familyId?.let { lists.requireOf(ws.workspaceId, "FAMILY", it) }
+        if (req.priceSource !in PRICE_SOURCES) throw BadRequestException("invalid_price_source", "Unknown price source")
+        if (req.priceSource != "MANUAL" && req.priceKey.isNullOrBlank()) throw BadRequestException("price_key_required", "A price key is required for automatic prices")
+        if (req.capitalisation !in listOf("YEAR_END", "ANNIVERSARY")) throw BadRequestException("invalid_capitalisation", "Invalid capitalisation")
+        val currency = req.currency ?: workspaces.get(ws.workspaceId).defaultCurrency
+        lists.requireCurrency(ws.workspaceId, currency)
+        val classValue = lists.get(ws.workspaceId, req.assetClassId)
+        val mode = req.valuationMode ?: ValuationMode.valueOf(classValue.attributes["valuation_mode"] as? String ?: "BALANCE")
+        if (mode == ValuationMode.MARKET_PRICE && req.interestMethod != InterestMethod.NONE) {
+            throw BadRequestException("interest_on_market_price", "Interest applies to balance assets only")
+        }
+        return mode to currency
+    }
+
+    @Transactional
+    fun create(ws: Ws, req: AssetRequest): Asset {
+        ws.requireNotReader()
+        val (mode, currency) = validate(ws, req)
+        val id = jdbc.sql(
+            """insert into asset (workspace_id, name, code, isin, price_key, asset_class_id, valuation_mode, price_source, currency,
+               family_id, tags, url, interest_method, capitalisation, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
+        ).args(
+            ws.workspaceId, req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null },
+            req.assetClassId, mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
+            req.interestMethod.name, req.capitalisation, ws.actor, ws.actor,
+        ).query(Long::class.java).single()
+        return get(ws.workspaceId, id)
+    }
+
+    @Transactional
+    fun update(ws: Ws, id: Long, req: AssetRequest): Asset {
+        ws.requireNotReader()
+        val before = get(ws.workspaceId, id)
+        val (mode, currency) = validate(ws, req)
+        jdbc.sql(
+            """update asset set name = ?, code = ?, isin = ?, price_key = ?, asset_class_id = ?, valuation_mode = ?, price_source = ?,
+               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, updated_at = now(), updated_by = ?
+               where asset_id = ? and workspace_id = ?""",
+        ).args(
+            req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null }, req.assetClassId,
+            mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
+            req.interestMethod.name, req.capitalisation, ws.actor, id, ws.workspaceId,
+        ).update()
+        if (before.valuationMode != mode || before.interestMethod != req.interestMethod) queue.enqueueAsset(ws.workspaceId, id, null)
+        return get(ws.workspaceId, id)
+    }
+
+    fun delete(ws: Ws, id: Long) {
+        ws.requireAdmin()
+        if (get(ws.workspaceId, id).positionCount > 0) throw BadRequestException("asset_in_use", "This asset is held in positions")
+        jdbc.sql("delete from asset where asset_id = ? and workspace_id = ?").args(id, ws.workspaceId).update()
+    }
+}
