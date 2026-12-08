@@ -1,0 +1,141 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { ApiError } from '../api/client'
+import type { Dec } from '../api/types'
+import { useApp } from '../lib/app'
+import { tone } from '../lib/format'
+import { Icon } from './Icons'
+
+export function Money({ v, currency, signed = false }: { v: Dec | null | undefined; currency?: string; signed?: boolean }) {
+  const { fmt } = useApp()
+  return <span className={signed ? `num ${tone(v)}` : 'num'}>{signed ? fmt.signedMoney(v, currency) : fmt.money(v, currency)}</span>
+}
+
+export function Pct({ v }: { v: Dec | null | undefined }) {
+  const { fmt } = useApp()
+  return <span className={`num ${tone(v)}`}>{fmt.pct(v)}</span>
+}
+
+export function Modal({ title, open, onClose, children, wide }: { title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const { t } = useTranslation()
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) {
+      if (typeof d.showModal === 'function') {
+        try { d.showModal() } catch { d.setAttribute('open', '') }
+      } else d.setAttribute('open', '')
+    }
+  }, [open])
+  if (!open) return null
+  return (
+    <dialog ref={ref} className={`modal${wide ? ' wide' : ''}`} onClose={onClose} onCancel={onClose} aria-label={title}>
+      <div className="modal-head">
+        <h2>{title}</h2>
+        <button className="icon-btn" onClick={onClose} aria-label={t('app.close')}><Icon.close /></button>
+      </div>
+      <div className="modal-body">{children}</div>
+    </dialog>
+  )
+}
+
+export function Field({ label, children, hint, error }: { label: string; children: ReactNode; hint?: string; error?: string }) {
+  return (
+    <label className="field">
+      {label}
+      {children}
+      {hint && <span className="hint">{hint}</span>}
+      {error && <span className="error">{error}</span>}
+    </label>
+  )
+}
+
+export function ErrorBox({ error }: { error: unknown }) {
+  const { t } = useTranslation()
+  if (!error) return null
+  const msg = error instanceof ApiError ? error.message : t('app.error')
+  return <div className="alert warn" role="alert">{msg}</div>
+}
+
+export function Loading() {
+  const { t } = useTranslation()
+  return <div className="empty" aria-busy="true">{t('app.loading')}</div>
+}
+
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="tablist" aria-label={label} className="tabs">
+      {tabs.map((tb) => (
+        <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)}>{tb.label}</button>
+      ))}
+    </div>
+  )
+}
+
+export function InOut({ sign, onChange }: { sign: 1 | -1; onChange: (s: 1 | -1) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="field">
+      {t('ops.direction')}
+      <div role="group" aria-label={t('ops.direction')} className="segmented inout">
+        <button type="button" className="in" aria-pressed={sign === 1} onClick={() => onChange(1)}>▲ {t('ops.in')}</button>
+        <button type="button" className="out" aria-pressed={sign === -1} onClick={() => onChange(-1)}>▼ {t('ops.out')}</button>
+      </div>
+    </div>
+  )
+}
+
+/** Multi-select dropdown with checkboxes and optional groups. */
+export function MultiSelect({ label, options, value, onChange }: {
+  label: string
+  options: { id: number; label: string; group?: string }[]
+  value: number[]
+  onChange: (v: number[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const { t } = useTranslation()
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
+  let lastGroup: string | undefined
+  return (
+    <div className="dropdown" ref={ref}>
+      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{label} <Icon.chevron /></button>
+      {open && (
+        <div className="dropdown-panel" role="group" aria-label={label}>
+          {value.length > 0 && <button className="btn ghost small" onClick={() => onChange([])}>{t('filter.clear')}</button>}
+          {options.map((o) => {
+            const header = o.group && o.group !== lastGroup ? <div className="group">{o.group}</div> : null
+            lastGroup = o.group
+            return (
+              <div key={o.id}>
+                {header}
+                <label className="check">
+                  <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
+                  {o.label}
+                </label>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function Confirm({ text, onConfirm, onClose }: { text: string; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Modal title={t('app.delete')} open onClose={onClose}>
+      <p>{text}</p>
+      <div className="form-actions">
+        <button className="btn" onClick={onClose}>{t('app.cancel')}</button>
+        <button className="btn primary" onClick={() => { onConfirm(); onClose() }}>{t('app.delete')}</button>
+      </div>
+    </Modal>
+  )
+}

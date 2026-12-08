@@ -1,0 +1,177 @@
+import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useTranslation } from 'react-i18next'
+import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
+import { useApp } from '../lib/app'
+import { num, tone } from '../lib/format'
+
+export const PALETTE = ['var(--accent)', '#5AA9F0', '#0B2545', '#8A8F96', '#C28A3A', '#D6D3C9', '#3E7C6B', '#9C6B9E', '#6C8EBF', '#B5A16A']
+const darkSafe = (c: string) => (c === '#0B2545' && document.documentElement.dataset.theme === 'dark' ? '#DCEBFB' : c)
+export const colorAt = (i: number) => darkSafe(PALETTE[i % PALETTE.length])
+
+function useAxis() {
+  const { fmt, lang } = useApp()
+  const date = (iso: string) => new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' }).format(new Date(iso + 'T00:00:00'))
+  const day = (iso: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(iso + 'T00:00:00'))
+  /** X axis props: one tick per month (or per few days on short ranges), never two identical labels. */
+  const xAxis = (dates: string[]) => {
+    if (dates.length < 2) return { tickFormatter: date }
+    const spanDays = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86_400_000
+    if (spanDays <= 92) return { tickFormatter: day, minTickGap: 40 }
+    const firsts: string[] = []
+    dates.forEach((d) => { if (!firsts.length || d.slice(0, 7) !== firsts[firsts.length - 1].slice(0, 7)) firsts.push(d) })
+    const step = Math.ceil(firsts.length / 8)
+    return { tickFormatter: date, ticks: firsts.filter((_, i) => i % step === 0), interval: 0 as const }
+  }
+  return { fmt, date, xAxis }
+}
+
+/** Value (line + light fill) and net deposits (dashed) over the period. */
+export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; height?: number }) {
+  const { t } = useTranslation()
+  const { fmt, xAxis } = useAxis()
+  const data = points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) }))
+  const first = data[0], last = data[data.length - 1]
+  return (
+    <div role="img" aria-label={first && last ? `${t('dash.value')}: ${fmt.money(first.v)} → ${fmt.money(last.v)}; ${t('dash.netDeposits')}: ${fmt.money(first.n)} → ${fmt.money(last.n)}` : t('dash.value')}>
+      <ResponsiveContainer width="100%" height={height}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={['auto', 'auto']} />
+          <Tooltip content={({ active, payload }) => active && payload?.length ? (
+            <div className="chart-tip num">
+              <p>{fmt.date(String(payload[0].payload.d))}</p>
+              <p>{t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
+              <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>
+              <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>
+            </div>) : null} />
+          <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
+          <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+/** Stacked areas: one series per group (gain by class, value by family). */
+export function StackedChart({ series, labelOf, height = 260, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
+  const { fmt, xAxis } = useAxis()
+  const byDate = new Map<string, Record<string, number | string>>()
+  series.forEach((s) => s.points.forEach((p) => {
+    const row = byDate.get(p.first) ?? { d: p.first }
+    row[s.key] = num(p.second)
+    byDate.set(p.first, row)
+  }))
+  const data = [...byDate.values()].sort((a, b) => String(a.d).localeCompare(String(b.d)))
+  // Series are downsampled independently: carry each one forward so stacks stay aligned.
+  const last: Record<string, number> = {}
+  data.forEach((row) => series.forEach((s) => {
+    if (row[s.key] === undefined) row[s.key] = last[s.key] ?? 0
+    else last[s.key] = row[s.key] as number
+  }))
+  return (
+    <>
+      <div className="legend" style={{ marginBottom: 12 }}>
+        {series.map((s, i) => <span key={s.key}><span className="swatch" style={{ background: colorAt(i) }} />{labelOf(s.key)}</span>)}
+      </div>
+      <ResponsiveContainer width="100%" height={height}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} />
+          <Tooltip content={({ active, payload }) => active && payload?.length ? (
+            <div className="chart-tip num">
+              <p>{fmt.date(String(payload[0].payload.d))}</p>
+              {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
+            </div>) : null} />
+          {series.map((s, i) => (
+            <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
+          ))}
+        </AreaChart>
+      </ResponsiveContainer>
+    </>
+  )
+}
+
+export function PriceChart({ points }: { points: { d: string; p: number }[] }) {
+  const { fmt, xAxis } = useAxis()
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+        <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
+        <YAxis tickLine={false} axisLine={false} width={56} domain={['auto', 'auto']} tickFormatter={(v) => fmt.number(v, 2)} />
+        <Tooltip formatter={(v) => fmt.number(v as number, 4)} labelFormatter={(l) => fmt.date(String(l))} />
+        <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
+      </LineChart>
+    </ResponsiveContainer>
+  )
+}
+
+/** Allocation: one segmented bar plus a list (no pie: easier to compare). */
+export function AllocationList({ items, labelOf }: { items: Allocation[]; labelOf: (a: Allocation) => string }) {
+  const { fmt } = useApp()
+  return (
+    <>
+      <div className="alloc-bar" aria-hidden="true">
+        {items.map((a, i) => <span key={a.key} style={{ width: `${num(a.weight) * 100}%`, background: colorAt(i) }} />)}
+      </div>
+      {items.map((a, i) => (
+        <div key={a.key} className="alloc-row">
+          <span className="swatch" style={{ background: colorAt(i) }} />
+          <span className="grow">{labelOf(a)}</span>
+          <span className="num muted" style={{ width: 64, textAlign: 'right' }}>{fmt.pct(a.weight, false)}</span>
+          <span className="num" style={{ width: 104, textAlign: 'right', fontWeight: 500 }}>{fmt.money(a.value)}</span>
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** Horizontal bars: value (thick) and net deposits (thin) per position. */
+export function PositionBars({ lines, onOpen }: { lines: PositionLine[]; onOpen?: (id: number) => void }) {
+  const { fmt } = useApp()
+  const max = Math.max(1, ...lines.map((l) => Math.max(num(l.value), num(l.netDeposits))))
+  return (
+    <div className="pos-bars">
+      {lines.map((l) => (
+        <div key={l.positionId} className="pos-bar" onClick={() => onOpen?.(l.positionId)} style={{ cursor: onOpen ? 'pointer' : undefined }}>
+          <div style={{ minWidth: 0 }}><p className="nm">{l.assetName}</p><p className="small muted">{l.accountName}</p></div>
+          <div className="bars" aria-hidden="true">
+            <span style={{ height: 8, background: 'var(--accent)', width: `${(Math.max(0, num(l.value)) / max) * 100}%` }} />
+            <span style={{ height: 4, background: 'var(--bar-deposit)', width: `${(Math.max(0, num(l.netDeposits)) / max) * 100}%` }} />
+          </div>
+          <div className="num" style={{ textAlign: 'right' }}>
+            <p style={{ fontWeight: 500 }}>{fmt.money(l.value)}</p>
+            <p className={`small ${tone(l.totalGain)}`}>{fmt.signedMoney(l.totalGain)}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Horizontal bars centred on zero: total gain per position. */
+export function GainBars({ lines }: { lines: PositionLine[] }) {
+  const { fmt } = useApp()
+  const sorted = [...lines].sort((a, b) => num(b.totalGain) - num(a.totalGain))
+  const max = Math.max(1, ...sorted.map((l) => Math.abs(num(l.totalGain))))
+  return (
+    <div className="pos-bars">
+      {sorted.map((l) => {
+        const g = num(l.totalGain)
+        const w = (Math.abs(g) / max) * 50
+        return (
+          <div key={l.positionId} className="pos-bar">
+            <div style={{ minWidth: 0 }}><p className="nm">{l.assetName}</p><p className="small muted">{l.accountName}</p></div>
+            <div className="gain-bar" aria-hidden="true">
+              <span className="axis" />
+              <span style={{ left: g >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: g >= 0 ? 'var(--gain)' : 'var(--loss)' }} />
+            </div>
+            <div className={`num ${tone(g)}`} style={{ textAlign: 'right', fontWeight: 500 }}>{fmt.signedMoney(g)}</div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

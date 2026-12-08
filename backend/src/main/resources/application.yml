@@ -24,6 +24,7 @@ server:
 
 management:
   endpoints.web.exposure.include: health
+  health.mail.enabled: false
   endpoint.health.probes.enabled: true
 
 springdoc:

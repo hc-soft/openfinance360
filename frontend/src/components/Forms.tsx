@@ -1,0 +1,402 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api } from '../api/client'
+import { useGet, useWrite } from '../api/hooks'
+import type { Account, Asset, Currency, Holder, Member, Operation, Position } from '../api/types'
+import { useApp } from '../lib/app'
+import { num, today } from '../lib/format'
+import { ErrorBox, Field, InOut } from './Ui'
+
+function Actions({ onCancel, busy }: { onCancel: () => void; busy?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className="form-actions">
+      <button type="button" className="btn" onClick={onCancel}>{t('app.cancel')}</button>
+      <button className="btn primary" disabled={busy}>{t('app.save')}</button>
+    </div>
+  )
+}
+
+export function CurrencySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation()
+  const cur = useGet<Currency[]>('/currencies')
+  return (
+    <Field label={t('accounts.currency')}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {(cur.data ?? []).filter((c) => c.active || c.code === value).map((c) => <option key={c.code} value={c.code}>{c.code} {c.symbol}</option>)}
+      </select>
+    </Field>
+  )
+}
+
+// ------------------------------------------------------------------ account
+export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const holders = useGet<Holder[]>('/workspace/holders')
+  const members = useGet<Member[]>(app.permissions?.role === 'ADMIN' ? '/workspace/members' : null)
+  const [f, setF] = useState({
+    name: account?.name ?? '', holderId: account?.holderId ?? 0, institution: account?.institution ?? '',
+    accountTypeId: account?.accountTypeId ?? app.lists.ACCOUNT_TYPE?.[0]?.listValueId ?? 0,
+    currency: account?.currency ?? app.workspace?.defaultCurrency ?? 'EUR', openingDate: account?.openingDate ?? '',
+    closed: account?.closed ?? false, comment: account?.comment ?? '',
+  })
+  const [owner, setOwner] = useState<string>(account ? `h${account.holderId}` : `u${app.me.userId}`)
+  const save = useWrite(() => {
+    const body = {
+      ...f, openingDate: f.openingDate || null,
+      holderId: owner.startsWith('h') ? Number(owner.slice(1)) : null,
+      ownerUserId: owner.startsWith('u') ? Number(owner.slice(1)) : null,
+    }
+    return account ? api('PUT', `/accounts/${account.accountId}`, body) : api('POST', '/accounts', body)
+  }, onDone)
+  const userHolders = new Set((holders.data ?? []).filter((h) => h.userId).map((h) => h.userId))
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <ErrorBox error={save.error} />
+      <Field label={t('accounts.name')}><input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <div className="row">
+        <Field label={t('accounts.type')}>
+          <select value={f.accountTypeId} onChange={(e) => setF({ ...f, accountTypeId: Number(e.target.value) })}>
+            {(app.lists.ACCOUNT_TYPE ?? []).filter((v) => v.active).map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('accounts.holder')}>
+          <select value={owner} onChange={(e) => setOwner(e.target.value)} disabled={app.permissions?.role !== 'ADMIN'}>
+            <optgroup label={t('accounts.ownerHolders')}>
+              {(holders.data ?? []).map((h) => <option key={h.holderId} value={`h${h.holderId}`}>{h.name}</option>)}
+            </optgroup>
+            {members.data && (
+              <optgroup label={t('accounts.ownerUsers')}>
+                {members.data.filter((m) => !userHolders.has(m.userId)).map((m) => <option key={m.userId} value={`u${m.userId}`}>{m.name}</option>)}
+              </optgroup>
+            )}
+            {!account && !userHolders.has(app.me.userId) && !members.data && <option value={`u${app.me.userId}`}>{app.me.name}</option>}
+          </select>
+        </Field>
+      </div>
+      <div className="row">
+        <Field label={t('accounts.institution')}><input value={f.institution} onChange={(e) => setF({ ...f, institution: e.target.value })} /></Field>
+        <CurrencySelect value={f.currency} onChange={(currency) => setF({ ...f, currency })} />
+      </div>
+      <div className="row">
+        <Field label={t('accounts.openingDate')}><input type="date" value={f.openingDate} onChange={(e) => setF({ ...f, openingDate: e.target.value })} /></Field>
+        <label className="check" style={{ alignSelf: 'end', minHeight: 40 }}><input type="checkbox" checked={f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} />{t('accounts.closed')}</label>
+      </div>
+      <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
+
+// ------------------------------------------------------------------ asset
+export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: (a: AssetDraft) => void }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const cls = app.lists.ASSET_CLASS?.find((c) => c.listValueId === value.assetClassId)
+  const mode = value.valuationMode ?? (cls?.attributes.valuation_mode as string) ?? 'BALANCE'
+  const set = (p: Partial<AssetDraft>) => onChange({ ...value, ...p })
+  return (
+    <>
+      <div className="row">
+        <Field label={t('assets.name')}><input required value={value.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+        <Field label={t('assets.code')}><input required value={value.code} onChange={(e) => set({ code: e.target.value })} /></Field>
+      </div>
+      <div className="row">
+        <Field label={t('assets.class')}>
+          <select value={value.assetClassId} onChange={(e) => {
+            const c = app.lists.ASSET_CLASS?.find((x) => x.listValueId === Number(e.target.value))
+            const m = (c?.attributes.valuation_mode as string) ?? 'BALANCE'
+            set({ assetClassId: Number(e.target.value), valuationMode: m, interestMethod: m === 'MARKET_PRICE' ? 'NONE' : value.interestMethod })
+          }}>
+            {(app.lists.ASSET_CLASS ?? []).filter((v) => v.active).map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('assets.valuationMode')}>
+          <select value={mode} onChange={(e) => set({ valuationMode: e.target.value, interestMethod: e.target.value === 'MARKET_PRICE' ? 'NONE' : value.interestMethod })}>
+            <option value="MARKET_PRICE">{t('assets.MARKET_PRICE')}</option>
+            <option value="BALANCE">{t('assets.BALANCE')}</option>
+          </select>
+        </Field>
+      </div>
+      <div className="row">
+        <Field label={t('assets.isin')}><input value={value.isin ?? ''} maxLength={12} onChange={(e) => set({ isin: e.target.value })} /></Field>
+        <CurrencySelect value={value.currency ?? app.workspace?.defaultCurrency ?? 'EUR'} onChange={(currency) => set({ currency })} />
+      </div>
+      {mode === 'MARKET_PRICE' ? (
+        <div className="row">
+          <Field label={t('assets.priceSource')}>
+            <select value={value.priceSource} onChange={(e) => set({ priceSource: e.target.value })}>
+              <option value="MANUAL">{t('assets.MANUAL')}</option><option value="YAHOO">{t('assets.YAHOO')}</option>
+            </select>
+          </Field>
+          <Field label={t('assets.priceKey')} hint="MWRD.PA, SUSW.AS, SCPI-EFIMMO…"><input value={value.priceKey ?? ''} required={value.priceSource !== 'MANUAL'} onChange={(e) => set({ priceKey: e.target.value })} /></Field>
+        </div>
+      ) : (
+        <div className="row">
+          <Field label={t('assets.interestMethod')}>
+            <select value={value.interestMethod} onChange={(e) => set({ interestMethod: e.target.value })}>
+              {['NONE', 'DAILY', 'FORTNIGHT'].map((m) => <option key={m} value={m}>{t(`assets.${m}`)}</option>)}
+            </select>
+          </Field>
+          <Field label={t('assets.capitalisation')}>
+            <select value={value.capitalisation} onChange={(e) => set({ capitalisation: e.target.value })}>
+              <option value="YEAR_END">{t('assets.YEAR_END')}</option><option value="ANNIVERSARY">{t('assets.ANNIVERSARY')}</option>
+            </select>
+          </Field>
+        </div>
+      )}
+      <div className="row">
+        <Field label={t('assets.family')}>
+          <select value={value.familyId ?? ''} onChange={(e) => set({ familyId: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">—</option>
+            {(app.lists.FAMILY ?? []).map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('assets.tags')}><input value={value.tags.join(', ')} onChange={(e) => set({ tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
+      </div>
+      <Field label={t('assets.url')}><input type="url" value={value.url ?? ''} onChange={(e) => set({ url: e.target.value })} /></Field>
+    </>
+  )
+}
+
+export interface AssetDraft {
+  name: string; code: string; isin?: string | null; priceKey?: string | null; assetClassId: number; valuationMode?: string
+  priceSource: string; currency?: string; familyId?: number | null; tags: string[]; url?: string | null
+  interestMethod: string; capitalisation: string
+}
+
+export function assetDraft(a?: Asset, defaultClass?: number): AssetDraft {
+  return a ? { ...a } : { name: '', code: '', assetClassId: defaultClass ?? 0, priceSource: 'MANUAL', tags: [], interestMethod: 'NONE', capitalisation: 'YEAR_END' }
+}
+
+export function AssetForm({ asset, onDone }: { asset?: Asset; onDone: () => void }) {
+  const app = useApp()
+  const [d, setD] = useState(assetDraft(asset, app.lists.ASSET_CLASS?.[0]?.listValueId))
+  const save = useWrite(() => (asset ? api('PUT', `/assets/${asset.assetId}`, d) : api('POST', '/assets', d)), onDone)
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <ErrorBox error={save.error} />
+      <AssetFields value={d} onChange={setD} />
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
+
+// ------------------------------------------------------------------ position
+export function PositionForm({ accountId, position, onDone }: { accountId: number; position?: Position; onDone: () => void }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const assets = useGet<Asset[]>('/assets')
+  const others = useGet<Position[]>('/positions')
+  const [mode, setMode] = useState<'pick' | 'new'>('pick')
+  const [assetId, setAssetId] = useState<number>(position?.assetId ?? 0)
+  const [draft, setDraft] = useState(assetDraft(undefined, app.lists.ASSET_CLASS?.[0]?.listValueId))
+  const [p, setP] = useState({
+    interestMethod: position?.interestMethodOverride ?? '', incomeDestinationPositionId: position?.incomeDestinationPositionId ?? 0, closed: position?.closed ?? false,
+  })
+  const save = useWrite(() => {
+    const body = {
+      assetId: position ? undefined : mode === 'pick' ? assetId : undefined,
+      newAsset: !position && mode === 'new' ? draft : undefined,
+      interestMethod: p.interestMethod || null,
+      incomeDestinationPositionId: p.incomeDestinationPositionId || null,
+      closed: p.closed,
+    }
+    return position ? api('PUT', `/positions/${position.positionId}`, body) : api('POST', `/accounts/${accountId}/positions`, body)
+  }, onDone)
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <ErrorBox error={save.error} />
+      {!position && (
+        <>
+          <div role="group" className="segmented" aria-label={t('positions.new')}>
+            <button type="button" aria-pressed={mode === 'pick'} onClick={() => setMode('pick')}>{t('positions.pickAsset')}</button>
+            <button type="button" aria-pressed={mode === 'new'} onClick={() => setMode('new')}>{t('positions.createAsset')}</button>
+          </div>
+          {mode === 'pick' ? (
+            <Field label={t('positions.support')}>
+              <select required value={assetId || ''} onChange={(e) => setAssetId(Number(e.target.value))}>
+                <option value="">—</option>
+                {(assets.data ?? []).map((a) => <option key={a.assetId} value={a.assetId}>{a.name} ({a.code})</option>)}
+              </select>
+            </Field>
+          ) : <AssetFields value={draft} onChange={setDraft} />}
+        </>
+      )}
+      <div className="row">
+        <Field label={t('positions.interestOverride')}>
+          <select value={p.interestMethod} onChange={(e) => setP({ ...p, interestMethod: e.target.value })}>
+            <option value="">—</option>
+            {['NONE', 'DAILY', 'FORTNIGHT'].map((m) => <option key={m} value={m}>{t(`assets.${m}`)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('positions.incomeDestination')}>
+          <select value={p.incomeDestinationPositionId || ''} onChange={(e) => setP({ ...p, incomeDestinationPositionId: Number(e.target.value) })}>
+            <option value="">—</option>
+            {(others.data ?? []).filter((o) => o.positionId !== position?.positionId).map((o) => <option key={o.positionId} value={o.positionId}>{o.accountName} › {o.assetCode}</option>)}
+          </select>
+        </Field>
+      </div>
+      {position && <label className="check"><input type="checkbox" checked={p.closed} onChange={(e) => setP({ ...p, closed: e.target.checked })} />{t('positions.closed')}</label>}
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
+
+// ------------------------------------------------------------------ operation
+const DEFAULT_SIGN: Record<string, 1 | -1> = { DEPOSIT: 1, BUY: 1, INTEREST: 1, DIVIDEND: 1, WITHDRAWAL: -1, SELL: -1, FEE: -1, TAX: -1 }
+
+export function OperationForm({ positions, positionId, operation, onDone }: { positions: Position[]; positionId?: number; operation?: Operation; onDone: () => void }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const types = (app.lists.OPERATION_TYPE ?? []).filter((v) => v.active)
+  const [f, setF] = useState({
+    positionId: operation?.positionId ?? positionId ?? positions[0]?.positionId ?? 0,
+    operationTypeId: operation?.operationTypeId ?? types[0]?.listValueId ?? 0,
+    operationDate: operation?.operationDate ?? today(),
+    valueDate: operation?.valueDate ?? '',
+    amount: operation ? String(Math.abs(num(operation.amount))) : '',
+    quantity: operation?.quantity != null ? String(Math.abs(num(operation.quantity))) : '',
+    unitPrice: operation?.unitPrice != null ? String(operation.unitPrice) : '',
+    fees: operation?.fees != null ? String(operation.fees) : '',
+    comment: operation?.comment ?? '',
+    counterpartPositionId: 0,
+  })
+  const code = types.find((v) => v.listValueId === f.operationTypeId)?.code ?? ''
+  const [sign, setSign] = useState<1 | -1>(operation ? (num(operation.amount) < 0 ? -1 : 1) : DEFAULT_SIGN[code] ?? 1)
+  const pos = positions.find((p) => p.positionId === f.positionId)
+  const market = pos?.valuationMode === 'MARKET_PRICE'
+  const isValuation = code === 'VALUATION'
+  const computed = useMemo(() => {
+    const a = parseFloat(f.amount), q = parseFloat(f.quantity), u = parseFloat(f.unitPrice)
+    if (!f.amount && q && u) return { amount: (q * u).toFixed(2) }
+    if (f.amount && q && !f.unitPrice) return { unitPrice: (a / q).toFixed(4) }
+    return {}
+  }, [f.amount, f.quantity, f.unitPrice])
+  const save = useWrite(() => {
+    const amount = f.amount ? Number(f.amount) * (isValuation ? 1 : sign) : computed.amount ? Number(computed.amount) * sign : null
+    const body = {
+      positionId: f.positionId, operationTypeId: f.operationTypeId, operationDate: f.operationDate, valueDate: f.valueDate || null,
+      amount, quantity: f.quantity ? Number(f.quantity) * sign : null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
+      fees: f.fees ? Number(f.fees) : null, comment: f.comment || null,
+      counterpartPositionId: !operation && f.counterpartPositionId ? f.counterpartPositionId : null,
+    }
+    return operation ? api('PUT', `/operations/${operation.operationId}`, body) : api('POST', '/operations', body)
+  }, onDone)
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <ErrorBox error={save.error} />
+      <div className="row">
+        <Field label={t('ops.type')}>
+          <select value={f.operationTypeId} onChange={(e) => {
+            const id = Number(e.target.value)
+            setF({ ...f, operationTypeId: id })
+            const c = types.find((v) => v.listValueId === id)?.code ?? ''
+            if (DEFAULT_SIGN[c]) setSign(DEFAULT_SIGN[c])
+          }}>
+            {types.map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
+          </select>
+        </Field>
+        <Field label={t('ops.position')}>
+          <select value={f.positionId} onChange={(e) => setF({ ...f, positionId: Number(e.target.value) })}>
+            {positions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
+          </select>
+        </Field>
+      </div>
+      <div className="row">
+        <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
+        <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
+      </div>
+      {!isValuation && <InOut sign={sign} onChange={setSign} />}
+      <div className="row">
+        <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>
+          <input inputMode="decimal" type="number" step="any" min="0" value={f.amount} placeholder={computed.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+        </Field>
+        {market && !isValuation && <Field label={t('ops.quantity')}><input type="number" step="any" min="0" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></Field>}
+        {market && !isValuation && <Field label={t('ops.unitPrice')}><input type="number" step="any" min="0" value={f.unitPrice} placeholder={computed.unitPrice} onChange={(e) => setF({ ...f, unitPrice: e.target.value })} /></Field>}
+      </div>
+      {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
+      {!operation && ['BUY', 'SELL', 'TRANSFER'].includes(code) && (
+        <Field label={t('ops.counterpart')}>
+          <select value={f.counterpartPositionId || ''} onChange={(e) => setF({ ...f, counterpartPositionId: Number(e.target.value) })}>
+            <option value="">—</option>
+            {positions.filter((p) => p.positionId !== f.positionId).map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
+          </select>
+        </Field>
+      )}
+      <div className="row">
+        <Field label={t('ops.fees')}><input type="number" step="any" min="0" value={f.fees} onChange={(e) => setF({ ...f, fees: e.target.value })} /></Field>
+        <Field label={t('app.comment')} error={code === 'ADJUSTMENT' && !f.comment ? t('ops.commentRequired') : undefined}>
+          <input value={f.comment} required={code === 'ADJUSTMENT'} onChange={(e) => setF({ ...f, comment: e.target.value })} />
+        </Field>
+      </div>
+      {operation?.transferId && <p className="small muted" style={{ margin: 0 }}>{t('ops.linked')}</p>}
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
+
+export function TransferForm({ positions, from, onDone }: { positions: Position[]; from?: number; onDone: () => void }) {
+  const { t } = useTranslation()
+  const [f, setF] = useState({ fromPositionId: from ?? positions[0]?.positionId ?? 0, toPositionId: 0, operationDate: today(), valueDate: '', amount: '', fees: '', fromQuantity: '', toQuantity: '', comment: '' })
+  const fromPos = positions.find((p) => p.positionId === f.fromPositionId)
+  const toPos = positions.find((p) => p.positionId === f.toPositionId)
+  const save = useWrite(() => api('POST', '/operations/transfer', {
+    ...f, valueDate: f.valueDate || null, amount: Number(f.amount), fees: f.fees ? Number(f.fees) : null,
+    fromQuantity: f.fromQuantity ? Number(f.fromQuantity) : null, toQuantity: f.toQuantity ? Number(f.toQuantity) : null, comment: f.comment || null,
+  }), onDone)
+  const opt = (p: Position) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <ErrorBox error={save.error} />
+      <div className="row">
+        <Field label={t('ops.fromPosition')}><select value={f.fromPositionId} onChange={(e) => setF({ ...f, fromPositionId: Number(e.target.value) })}>{positions.map(opt)}</select></Field>
+        <Field label={t('ops.toPosition')}><select required value={f.toPositionId || ''} onChange={(e) => setF({ ...f, toPositionId: Number(e.target.value) })}><option value="">—</option>{positions.filter((p) => p.positionId !== f.fromPositionId).map(opt)}</select></Field>
+      </div>
+      <div className="row">
+        <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
+        <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
+      </div>
+      <div className="row">
+        <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+        <Field label={t('ops.fees')}><input type="number" step="any" min="0" value={f.fees} onChange={(e) => setF({ ...f, fees: e.target.value })} /></Field>
+      </div>
+      {(fromPos?.valuationMode === 'MARKET_PRICE' || toPos?.valuationMode === 'MARKET_PRICE') && (
+        <div className="row">
+          {fromPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${fromPos.assetCode}`}><input type="number" step="any" min="0" value={f.fromQuantity} onChange={(e) => setF({ ...f, fromQuantity: e.target.value })} /></Field>}
+          {toPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${toPos.assetCode}`}><input type="number" step="any" min="0" value={f.toQuantity} onChange={(e) => setF({ ...f, toQuantity: e.target.value })} /></Field>}
+        </div>
+      )}
+      <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
+
+export function IncomeForm({ positions, source, onDone }: { positions: Position[]; source?: number; onDone: () => void }) {
+  const { t } = useTranslation()
+  const src = positions.find((p) => p.positionId === source)
+  const [f, setF] = useState({ sourcePositionId: source ?? positions[0]?.positionId ?? 0, destinationPositionId: src?.incomeDestinationPositionId ?? 0, operationDate: today(), amount: '', comment: '' })
+  const save = useWrite(() => api('POST', '/operations/income', { ...f, amount: Number(f.amount), comment: f.comment || null }), onDone)
+  const opt = (p: Position) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>
+  return (
+    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <p className="small muted" style={{ margin: 0 }}>{t('ops.incomeHint')}</p>
+      <ErrorBox error={save.error} />
+      <div className="row">
+        <Field label={t('ops.sourcePosition')}><select value={f.sourcePositionId} onChange={(e) => {
+          const id = Number(e.target.value)
+          setF({ ...f, sourcePositionId: id, destinationPositionId: positions.find((p) => p.positionId === id)?.incomeDestinationPositionId ?? f.destinationPositionId })
+        }}>{positions.map(opt)}</select></Field>
+        <Field label={t('ops.destination')}><select required value={f.destinationPositionId || ''} onChange={(e) => setF({ ...f, destinationPositionId: Number(e.target.value) })}><option value="">—</option>{positions.filter((p) => p.positionId !== f.sourcePositionId).map(opt)}</select></Field>
+      </div>
+      <div className="row">
+        <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
+        <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+      </div>
+      <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
+      <Actions onCancel={onDone} busy={save.isPending} />
+    </form>
+  )
+}
