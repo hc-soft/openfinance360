@@ -15,11 +15,11 @@
 > The code is being built step by step following [§7 of the spec](INITIAL-PROMPT.md#7-deliverables-and-order-of-work).
 > Sections marked *(planned)* describe what the spec requires but is not in the repository yet.
 
-## Why
+## Goal
 
-OpenFinance360 replaces a personal Excel workbook and a few Python scripts used to follow investments: accounts, operations, daily prices, interest on savings accounts, gains by period and a weekly summary e-mail. The goal is a clean web application that several households can share on one server, each in its own isolated workspace.
+This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md).
 
-It is also a learning project for Kotlin / Spring Boot and React. The way it was specified and designed with Claude is told in [docs/JOURNEY.md](docs/JOURNEY.md).
+The application itself replaces a personal Excel workbook and a few Python scripts used to follow investments: accounts, operations, daily prices, interest on savings accounts, gains by period and a weekly summary e-mail. The target is a clean web application that several households can share on one server, each in its own isolated workspace.
 
 ## Documentation
 
