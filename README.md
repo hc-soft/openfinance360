@@ -2,7 +2,7 @@
 Open source project is to manage finance (like finary for example) using web interface. 
 
 ## Goal
-This project was made to learn Kotlin/BootSpring Backend and React Frontend. We will use a Postgres database and Docker (to allow to deploy locally or in cloud)
+This project was made to learn Kotlin/Spring Boot Backend and React Frontend. We will use a Postgres database and Docker (to allow to deploy locally or in cloud)
 Use Google authentication at the beginning and extend to some other OAuth providers
 
 ## Features
@@ -20,7 +20,7 @@ Use Google authentication at the beginning and extend to some other OAuth provid
 ## Technology
 ### Backend
 - Kotlin
-- Bootspring
+- Spring Boot
 - Postgres Database to store data
   
 ### Frontend
