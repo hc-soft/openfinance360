@@ -333,7 +333,7 @@ REST, JSON, OpenAPI documented, versioned under `/api/v1`. Provide:
 - **Detailed dashboard**:
   - Same period selector; multi-select on assets or families (e.g. Amundi MSCI World, STOXX 600, iShares MSCI World).
   - Stacked area chart of value by family.
-  - Table per asset, grouping the same asset held in several accounts: value, weight, net deposits, gain over the period, total gain, performance.
+  - Table per asset, grouping the same asset held in several accounts: value, weight, net deposits, gain/loss for each period (1D, 1W, 1M, 3M, 6M, YTD, 1Y, 3Y, 5Y, 10Y, All), total gain, performance.
 - **Custom dashboards**: users can create, rename and arrange dashboards from the available widgets and filters.
 - **Lists**: one screen per list (account types, asset classes, operation types, currencies, families, tags) with translations.
 - **Users and holders** (ADMIN): list, invite or add user, edit role, deactivate; holders list.
