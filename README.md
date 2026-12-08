@@ -1,59 +1,208 @@
-# OpenFinance360
+<p align="center">
+  <img src="docs/brand/logo-mark.svg" alt="OpenFinance360 logo" width="96">
+</p>
 
-Self-hosted tracker for investments and savings, in the spirit of Finary: life insurance, PEA, brokerage accounts,
-savings accounts (livrets), employee savings, term deposits and cash, for a household or a small group.
+<h1 align="center">OpenFinance360</h1>
 
-- Accounts, assets, operations (deposits, withdrawals, buys, sells, transfers, income, fees, statements), prices and interest rates.
-- Daily history of every position: value, net deposits, gain, time-weighted return (TWR) and XIRR.
-- Interest estimated day by day (euro funds) or by fortnight (French regulated savings).
-- Dashboards over any period, a detailed view and your own dashboards; amounts can be hidden.
-- Automatic prices through a pluggable connector (Yahoo Finance for now).
-- Import CSV / QIF / OFX, export CSV and JSON, weekly or monthly summary e-mail.
-- Workspaces, users, holders and per-account permissions; sign-in with Google, Microsoft, Facebook, LinkedIn or OpenID Connect.
-- English, French, Spanish and German.
+<p align="center">
+  Self-hosted, open-source personal finance tracker in the spirit of Finary.<br>
+  Kotlin / Spring Boot backend · React frontend · PostgreSQL · Docker
+</p>
 
-The full specification is in [INITIAL-PROMPT.md](INITIAL-PROMPT.md).
+---
 
-## Install
+> **Status: version 0.0.1**, the first release. It covers the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
+> (investments and savings, on-premise with Docker Compose).
 
-See [deploy/INSTALL.md](deploy/INSTALL.md) (Docker Compose, HTTPS reverse proxy, OAuth, backups).
+## Goal
 
-## Develop
+This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md).
 
-Requirements: JDK 25, Node 24, Docker.
+The application itself replaces a personal Excel workbook and a few Python scripts used to follow investments: accounts, operations, daily prices, interest on savings accounts, gains by period and a weekly summary e-mail. The target is a clean web application that several households can share on one server, each in its own isolated workspace.
 
-```sh
-# Database
+## Documentation
+
+| Document | Content |
+| --- | --- |
+| [INITIAL-PROMPT.md](INITIAL-PROMPT.md) | Full v1 functional and technical specification (source of truth) |
+| [docs/brand/](docs/brand/) | Logo, colours, typefaces |
+| [docs/design/](docs/design/) | Approved v1 UI mock-up and design rules |
+| [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
+| [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
+| [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
+
+## Features
+
+### Version 1 scope (release 0.0.1)
+
+**Scope: investments and savings only.** Life insurance, PEA, brokerage account (CTO), savings accounts (livrets), retirement and employee savings plans, term deposits, cash.
+
+**Workspaces, users and permissions**
+- Multi-tenant **workspaces**: each household or person is fully isolated, with its own admin, users, lists and parameters (including SMTP).
+- A **server admin** creates workspaces; a **workspace admin** manages everything inside one.
+- Roles per workspace: `ADMIN`, `USER`, `READER`.
+- **Holder (owner) is distinct from user**: an account belongs to a holder (a person, or "Joint") who does not need to log in. Default owner is the current user, changeable from a list.
+- Only an admin creates or deletes accounts; the owner can then edit them. Per-account `READ` / `WRITE` grants; dashboards only add up what the user can see.
+- Login with **OAuth 2.0 / OpenID Connect**: Google, Microsoft, Facebook, LinkedIn, generic OIDC, each enabled in parameters. Authorization Code + PKCE, short-lived JWT, refresh token in an `HttpOnly` cookie.
+
+**Accounts, assets and operations**
+- **Assets** defined once per workspace (name, short code, ISIN, price key, class, family, tags) and reused by every account that holds them. A **position** is one asset in one account.
+- Two valuation modes: **market price** (quantity × price) or **balance** (last statement + later flows + accrued interest).
+- **Everything is an operation**, statements included. Amounts and quantities are **signed** in the database; the form shows a positive amount with an **In / Out toggle** pre-set by the operation type.
+- Operation date and **value date** (used for interest).
+- **Transfers** between two positions or two accounts create two operations linked by a `transfer_id`: neutral on workspace net deposits, correct gain on each side.
+- **Income paid to another position** (e.g. SCPI rent credited to a euro fund): one action records a dividend on the source, then a linked transfer to the destination. Default destination and recurring templates pre-fill it.
+
+**Prices and interest**
+- Price history per asset, manual entry, and a pluggable **price connector** interface. v1 ships a **Yahoo Finance** connector, with a daily job and backfill.
+- **Interest method configurable per asset** (overridable per position): `DAILY` (rate / 365 from the value date, euro funds), `FORTNIGHT` (French regulated savings rule), `NONE`.
+- Rate history per position, estimated interest gross and net of social charges until the real interest is credited.
+
+**Calculations and dashboards**
+- Value, net deposits, realised and unrealised gain (weighted average cost), total gain.
+- Withdrawals reduce net deposits; the capital share and gain share of each withdrawal are also computed (pro rata, life-insurance rule).
+- **Daily history** per position, recomputed from the date of any change. **Gain over a period = sum of stored daily gains.**
+- **Time-weighted return (TWR)** so that large deposits don't distort performance; simple return and XIRR on details.
+- Global dashboard with period selector (1D … YTD … All, or custom), key figures, gains table by period, value vs net deposits chart, gain by class, allocation, value and gain per position.
+- Detailed dashboard by asset or family, and custom dashboards.
+
+**Other**
+- **Multilingual**: English (default), French, Spanish, German, picked from the browser and overridable. Generic: a new language is only translation files. List values (account types, classes, operation types) are translated too.
+- Currencies: workspace default plus an editable list (EUR, GBP, USD). No conversion in v1, model ready for exchange rates.
+- Import operations from CSV (with saved column mapping), OFX/QFX, QIF, with preview and duplicate detection; export to CSV / JSON.
+- **Weekly summary e-mail** (day and frequency configurable, SMTP per workspace, "send now").
+- Light and dark themes, responsive, WCAG AA, gains and losses shown with sign and arrow, not colour alone.
+
+### Roadmap
+
+| Version | Feature |
+| --- | --- |
+| v2 | Investment plan (DCA): scheduled deposits and target allocation |
+| v2 | Cloud deployment (GCP Cloud Run first, then Scaleway, Azure, AWS) |
+| v2 | Full multi-currency with exchange rates |
+| v2 / v3 | Full net worth: real estate, vehicles, loans, gross vs net worth |
+| v3 | Configurable content of the summary e-mail |
+| v3 / v4 | Budget, taxes, salary, projections |
+| Later | Direct bank connections |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([Browser])
+
+    subgraph compose[Docker Compose]
+        direction LR
+        front["frontend<br/>React 19 + TypeScript (Vite)<br/>served by nginx"]
+        back["backend<br/>Kotlin + Spring Boot 4<br/>REST API /api/v1"]
+        db[("database<br/>PostgreSQL 18<br/>Flyway migrations")]
+        jobs["@Scheduled jobs<br/>prices · daily history · e-mail"]
+    end
+
+    idp["OAuth / OIDC providers<br/>Google, Microsoft, Facebook,<br/>LinkedIn, generic OIDC"]
+    yahoo["Yahoo Finance<br/>(PriceConnector plug-in)"]
+    smtp["SMTP server<br/>(per workspace)"]
+
+    user -->|HTTPS| front
+    front -->|JSON + JWT| back
+    user -.->|login, PKCE| idp
+    back -.->|validate tokens| idp
+    back --> db
+    back --- jobs
+    jobs -->|daily close| yahoo
+    jobs -->|weekly summary| smtp
+```
+
+```mermaid
+erDiagram
+    WORKSPACE ||--o{ ACCOUNT : contains
+    WORKSPACE ||--o{ ASSET : defines
+    WORKSPACE ||--o{ USER_ROLE : grants
+    HOLDER ||--o{ ACCOUNT : owns
+    ACCOUNT ||--o{ ACCOUNT_PERMISSION : "READ / WRITE"
+    ACCOUNT ||--o{ POSITION : holds
+    ASSET ||--o{ POSITION : "held as"
+    ASSET ||--o{ ASSET_PRICE : "price history"
+    POSITION ||--o{ OPERATION : "signed flows"
+    POSITION ||--o{ POSITION_RATE : "rate history"
+    POSITION ||--o{ DAILY_POSITION_VALUE : "daily history"
+    OPERATION }o--o| OPERATION : "transfer_id"
+```
+
+Key points:
+- Every business table carries a `workspace_id`; isolation is enforced in the backend and covered by tests.
+- No separate batch container: price refresh, daily history and e-mails run inside the backend and are idempotent (safe to re-run, catch up after downtime).
+- No cloud-specific code in the backend, so a managed database can be plugged in later through configuration only.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Backend | Kotlin 2.x, Spring Boot 4.1.x, JDK 25 LTS, Gradle Kotlin DSL |
+| Database | PostgreSQL 18, Flyway |
+| Frontend | React 19, TypeScript, Vite, Node 24 LTS |
+| Auth | OAuth 2.0 / OpenID Connect, JWT |
+| Packaging | 3 Docker images: `frontend` (nginx), `backend`, `database` |
+| CI | GitHub Actions: build, test, publish images to GitHub Container Registry |
+| Tests | JUnit, Testcontainers, regression dataset, frontend component and end-to-end tests |
+
+## Repository layout
+
+```text
+INITIAL-PROMPT.md     v1 specification
+docs/brand/           logo and palette
+docs/design/          approved UI mock-up
+docs/JOURNEY.md       project journal
+docs/DEBUG-WINDOWS.md development and debug guide (Windows)
+backend/              Spring Boot application (Kotlin, JdbcClient, Flyway)
+frontend/             React application (Vite, TanStack Query, Recharts, i18next)
+deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, restore.sh
+```
+
+## Installation
+
+Version 0.0.1 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
+
+```bash
+git clone https://github.com/hc-soft/openfinance360.git
+cd openfinance360/deploy
+cp .env.example .env        # public URL, database password, secrets, server admin e-mail, OAuth clients, SMTP
+docker compose up -d --wait # starts database, backend and frontend
+```
+
+Then open the public URL and sign in with the server admin account: a first workspace is created for you.
+
+**Backup and restore**: `deploy/backup.sh` and `deploy/restore.sh` wrap `pg_dump` / `pg_restore`.
+
+**Cloud** (v2): one install script per cloud, starting with GCP Cloud Run.
+
+## Development
+
+Requirements: JDK 25, Node 24, Docker. Step-by-step setup for a Windows PC (IntelliJ IDEA, breakpoints, Swagger, tests): [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md).
+
+```bash
+# database
 docker run -d --name of360db -e POSTGRES_DB=openfinance360 -e POSTGRES_USER=openfinance360 \
   -e POSTGRES_PASSWORD=openfinance360 -p 5432:5432 postgres:18
-
-# Backend on :8080 (dev login lets you sign in with any e-mail, never in production)
-cd backend
-DEV_LOGIN_ENABLED=true COOKIE_SECURE=false SERVER_ADMIN_EMAILS=you@example.org ./gradlew bootRun
-
-# Frontend on :5173 (proxies /api to the backend)
+# backend on :8080 (dev login: sign in with any e-mail, never in production; debug profile: Swagger UI)
+cd backend && DEV_LOGIN_ENABLED=true COOKIE_SECURE=false SERVER_ADMIN_EMAILS=you@example.org \
+  SPRING_PROFILES_ACTIVE=debug ./gradlew bootRun
+# frontend on :5173 (forwards /api to the backend)
 cd frontend && npm install && npm run dev
 ```
 
-The `debug` Spring profile exposes the OpenAPI description and Swagger UI at `/swagger-ui.html`. Do not use it in production.
+Tests: `./gradlew test` in `backend` (unit and integration tests with Testcontainers), `npm test` (Vitest) and `npm run e2e` (Playwright) in `frontend`.
 
-Tests:
+## Design
 
-```sh
-cd backend && ./gradlew test          # unit and integration tests (Testcontainers, needs Docker)
-cd frontend && npm test               # component and unit tests (Vitest)
-cd frontend && npm run e2e            # end-to-end (Playwright) against E2E_BASE_URL, default http://localhost:5173
-```
+<p>
+  <img src="docs/brand/logo-mark.svg" alt="" width="40" align="left">
+  Logo "Chandeliers en élan": three rising candlesticks leaning forward with speed trails.
+  Navy <code>#0B2545</code>, cobalt accent <code>#1D5FD8</code>, sky <code>#5AA9F0</code>; Inter for the UI, Space Grotesk for the wordmark.
+</p>
 
-## Layout
+Calm, data-first, Finary-like interface: off-white ground, thin dividers, one accent colour, green and orange-red only for gains and losses. It must not look AI-generated (no purple gradients, glassmorphism or emoji icons). See [docs/design/README.md](docs/design/README.md).
 
-| Path | Content |
-|---|---|
-| `backend/` | Kotlin, Spring Boot 4, PostgreSQL with Flyway, JdbcClient |
-| `frontend/` | React 19, Vite, TanStack Query, Recharts, i18next |
-| `deploy/` | Docker Compose, `.env.example`, install guide, backup and restore scripts |
-| `docs/brand/`, `docs/design/` | Logo, colours and the approved mock-up |
+## License
 
-## Licence
-
-See [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE)
