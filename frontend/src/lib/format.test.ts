@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { makeFmt, num, tone } from './format'
+
+describe('makeFmt', () => {
+  const en = makeFmt('en', 'EUR', false)
+  const fr = makeFmt('fr', 'EUR', false)
+
+  it('formats money in the user locale', () => {
+    expect(en.money(1234.5)).toBe('€1,235')
+    expect(fr.money('1234.5').replace(/\s/g, ' ')).toBe('1 235 €')
+  })
+
+  it('signs gains with an arrow and a sign, never colour alone', () => {
+    expect(en.signedMoney(30)).toBe('▲ +€30')
+    expect(en.signedMoney(-30)).toBe('▼ −€30')
+    expect(en.signedMoney(0)).toBe('€0')
+  })
+
+  it('formats percentages with two decimals', () => {
+    expect(en.pct(0.0165)).toBe('+1.65%')
+    expect(en.pct(-0.0034)).toBe('−0.34%')
+    expect(en.pct(null)).toBe('—')
+  })
+
+  it('masks amounts but not percentages in privacy mode', () => {
+    const hidden = makeFmt('en', 'EUR', true)
+    expect(hidden.money(1000)).toBe('•••')
+    expect(hidden.signedMoney(5)).toBe('▲ •••')
+    expect(hidden.pct(0.1)).toBe('+10.00%')
+  })
+})
+
+describe('helpers', () => {
+  it('parses decimals sent as strings', () => {
+    expect(num('12.50')).toBe(12.5)
+    expect(num(null)).toBe(0)
+  })
+  it('gives a tone from the sign', () => {
+    expect(tone(1)).toBe('gain')
+    expect(tone(-1)).toBe('loss')
+  })
+})

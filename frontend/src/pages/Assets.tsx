@@ -1,0 +1,89 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate } from 'react-router'
+import { api } from '../api/client'
+import { useGet, useWrite } from '../api/hooks'
+import type { Asset, AssetPrice } from '../api/types'
+import { AssetForm } from '../components/Forms'
+import { ErrorBox, Field, Loading, Modal } from '../components/Ui'
+import { useApp } from '../lib/app'
+
+export default function Assets() {
+  const app = useApp()
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const [creating, setCreating] = useState(false)
+  const [search, setSearch] = useState('')
+  const q = useGet<Asset[]>('/assets')
+  const run = useWrite(() => api<{ updated: number; failed: string[] }>('POST', '/admin/prices/run'))
+  const rows = (q.data ?? []).filter((a) => !search || `${a.name} ${a.code} ${a.isin ?? ''} ${a.priceKey ?? ''}`.toLowerCase().includes(search.toLowerCase()))
+  return (
+    <>
+      <header className="page-head">
+        <h1>{t('assets.title')}</h1>
+        <div className="toolbar">
+          <input type="search" aria-label={t('app.search')} placeholder={t('app.search')} value={search} onChange={(e) => setSearch(e.target.value)}
+            style={{ minHeight: 38, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', background: 'var(--surface)' }} />
+          {app.permissions?.role === 'ADMIN' && <button className="btn" disabled={run.isPending} onClick={() => run.mutate(undefined)}>{t('assets.runPrices')}</button>}
+          {app.permissions?.role !== 'READER' && <button className="btn primary" onClick={() => setCreating(true)}>{t('assets.new')}</button>}
+        </div>
+      </header>
+      <ErrorBox error={q.error ?? run.error} />
+      {run.data && <div className="alert" role="status">{run.data.updated} ✓{run.data.failed.length ? ` · ${t('assets.fetchFailed')}: ${run.data.failed.join(', ')}` : ''}</div>}
+      {!q.data ? <Loading /> : (
+        <section className="card flush">
+          <table className="data num">
+            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('accounts.positions')}</th></tr></thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
+                  <td className="name"><Link to={`/assets/${a.assetId}`}>{a.name}</Link><span className="sub">{[a.code, a.isin].filter(Boolean).join(' · ')}</span></td>
+                  <td className="left">{app.label(a.assetClassId)}<span className="sub">{t(`assets.${a.valuationMode}`)}</span></td>
+                  <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
+                  <td>{a.lastPrice != null ? `${app.fmt.number(a.lastPrice, 4)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
+                  <td className="muted">{a.positionCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      <PriceHistory />
+      <Modal title={t('assets.new')} open={creating} onClose={() => setCreating(false)} wide><AssetForm onDone={() => setCreating(false)} /></Modal>
+    </>
+  )
+}
+
+/** All prices with filters (asset, ISIN, key, source, dates). */
+function PriceHistory() {
+  const app = useApp()
+  const { t } = useTranslation()
+  const [f, setF] = useState({ isin: '', priceKey: '', source: '', from: '', to: '' })
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString()
+  const q = useGet<AssetPrice[]>(`/prices?limit=300&${qs}`)
+  return (
+    <section className="card flush">
+      <div className="card-head"><h2>{t('assets.prices')}</h2></div>
+      <div className="row" style={{ padding: '0 20px 12px' }}>
+        <Field label={t('assets.isin')}><input value={f.isin} onChange={(e) => setF({ ...f, isin: e.target.value })} /></Field>
+        <Field label={t('assets.priceKey')}><input value={f.priceKey} onChange={(e) => setF({ ...f, priceKey: e.target.value })} /></Field>
+        <Field label={t('assets.priceSource')}>
+          <select value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })}><option value="">{t('app.all')}</option><option value="MANUAL">{t('assets.MANUAL')}</option><option value="YAHOO">{t('assets.YAHOO')}</option></select>
+        </Field>
+        <Field label={t('app.from')}><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
+        <Field label={t('app.to')}><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
+      </div>
+      <table className="data num">
+        <thead><tr><th>{t('app.date')}</th><th className="left">{t('assets.code')}</th><th>{t('assets.price')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th></tr></thead>
+        <tbody>
+          {(q.data ?? []).map((p) => (
+            <tr key={p.assetPriceId}>
+              <td>{app.fmt.date(p.priceDate, 'short')}</td><td className="left">{p.assetCode}</td><td>{app.fmt.number(p.price, 4)}</td>
+              <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}

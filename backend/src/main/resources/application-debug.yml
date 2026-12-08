@@ -1,0 +1,4 @@
+# Never enable in production: exposes the OpenAPI description and Swagger UI.
+springdoc:
+  api-docs.enabled: true
+  swagger-ui.enabled: true

@@ -11,9 +11,8 @@
 
 ---
 
-> **Status: v1 in development.** The functional specification, brand and UI mock-up are done and merged.
-> The code is being built step by step following [§7 of the spec](INITIAL-PROMPT.md#7-deliverables-and-order-of-work).
-> Sections marked *(planned)* describe what the spec requires but is not in the repository yet.
+> **Status: version 0.0.1**, the first release. It covers the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
+> (investments and savings, on-premise with Docker Compose).
 
 ## Goal
 
@@ -29,10 +28,12 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [docs/brand/](docs/brand/) | Logo, colours, typefaces |
 | [docs/design/](docs/design/) | Approved v1 UI mock-up and design rules |
 | [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
+| [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
+| [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
 
 ## Features
 
-### Version 1
+### Version 1 scope (release 0.0.1)
 
 **Scope: investments and savings only.** Life insurance, PEA, brokerage account (CTO), savings accounts (livrets), retirement and employee savings plans, term deposits, cash.
 
@@ -152,40 +153,45 @@ INITIAL-PROMPT.md     v1 specification
 docs/brand/           logo and palette
 docs/design/          approved UI mock-up
 docs/JOURNEY.md       project journal
-backend/              Spring Boot application        (planned)
-frontend/             React application              (planned)
-deploy/               Docker Compose, .env, scripts  (planned)
+docs/DEBUG-WINDOWS.md development and debug guide (Windows)
+backend/              Spring Boot application (Kotlin, JdbcClient, Flyway)
+frontend/             React application (Vite, TanStack Query, Recharts, i18next)
+deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, restore.sh
 ```
 
-## Installation *(planned)*
+## Installation
 
-v1 targets **on-premise** deployment with Docker Compose. The commands below describe the intended setup from the spec; they will work once `deploy/` lands.
-
-Requirements: Docker with the Compose plugin, a domain or local host name, and OAuth client credentials for at least one provider.
+Version 0.0.1 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
 
 ```bash
 git clone https://github.com/hc-soft/openfinance360.git
 cd openfinance360/deploy
-cp .env.example .env        # database password, OAuth client ids/secrets, server admin e-mail, SMTP (optional)
-docker compose up -d        # starts database, backend and frontend
+cp .env.example .env        # public URL, database password, secrets, server admin e-mail, OAuth clients, SMTP
+docker compose up -d --wait # starts database, backend and frontend
 ```
 
-Then open the frontend URL, sign in with the server admin account, create a workspace and invite its admin.
+Then open the public URL and sign in with the server admin account: a first workspace is created for you.
 
-**Backup and restore** *(planned)*: a script wrapping `pg_dump` / `pg_restore` will be provided in `deploy/`.
+**Backup and restore**: `deploy/backup.sh` and `deploy/restore.sh` wrap `pg_dump` / `pg_restore`.
 
 **Cloud** (v2): one install script per cloud, starting with GCP Cloud Run.
 
-## Development *(planned)*
+## Development
+
+Requirements: JDK 25, Node 24, Docker. Step-by-step setup for a Windows PC (IntelliJ IDEA, breakpoints, Swagger, tests): [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md).
 
 ```bash
-# backend
-cd backend && ./gradlew bootRun
-# frontend
+# database
+docker run -d --name of360db -e POSTGRES_DB=openfinance360 -e POSTGRES_USER=openfinance360 \
+  -e POSTGRES_PASSWORD=openfinance360 -p 5432:5432 postgres:18
+# backend on :8080 (dev login: sign in with any e-mail, never in production; debug profile: Swagger UI)
+cd backend && DEV_LOGIN_ENABLED=true COOKIE_SECURE=false SERVER_ADMIN_EMAILS=you@example.org \
+  SPRING_PROFILES_ACTIVE=debug ./gradlew bootRun
+# frontend on :5173 (forwards /api to the backend)
 cd frontend && npm install && npm run dev
 ```
 
-A local PostgreSQL can be started with `docker compose up database` from `deploy/`.
+Tests: `./gradlew test` in `backend` (unit and integration tests with Testcontainers), `npm test` (Vitest) and `npm run e2e` (Playwright) in `frontend`.
 
 ## Design
 

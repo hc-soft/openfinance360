@@ -1,0 +1,151 @@
+package com.openfinance360.it
+
+import com.openfinance360.history.HistoryService
+import com.openfinance360.workspace.Role
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import java.math.BigDecimal
+import java.time.LocalDate
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class DomainIT : IntegrationTest() {
+    @Autowired lateinit var history: HistoryService
+
+    private fun dec(n: tools.jackson.databind.JsonNode) = BigDecimal(n.asString()).stripTrailingZeros()
+
+    @Test
+    fun `account, position, operations and dashboard`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "BoursoVie")
+        val fund = position(admin, acc, "EURO", "EURO_FUND", "DAILY")
+        val etf = position(admin, acc, "WORLD", "ETF_EQUITY")
+        val y = LocalDate.now().minusDays(10)
+        op(admin, fund, y.toString(), "DEPOSIT", "10000")
+        op(admin, etf, y.toString(), "DEPOSIT", "1000", "10")
+        post(admin, "/api/v1/prices", mapOf("assetId" to get(admin, "/api/v1/positions/$etf")["position"]["assetId"].asLong(), "priceDate" to y.plusDays(1).toString(), "price" to "110"), 201)
+        history.processQueue()
+
+        val s = get(admin, "/api/v1/dashboard/summary?period=ALL")
+        assertEquals(BigDecimal("11100").stripTrailingZeros(), dec(s["value"]))
+        assertEquals(BigDecimal("11000").stripTrailingZeros(), dec(s["netDeposits"]))
+        assertEquals(BigDecimal("100").stripTrailingZeros(), dec(s["periodGain"]["gain"]))
+        val g = get(admin, "/api/v1/dashboard/global?period=YTD")
+        assertEquals(2, g["positions"].size())
+        assertTrue(g["series"].size() > 5)
+    }
+
+    @Test
+    fun `transfer is neutral on workspace net deposits`() {
+        val admin = newWorkspace()
+        val a = position(admin, account(admin, "Livret", "SAVINGS"), "LA", "SAVINGS")
+        val b = position(admin, account(admin, "AV"), "EUR", "EURO_FUND")
+        val d = LocalDate.now().minusDays(5).toString()
+        op(admin, a, d, "DEPOSIT", "5000")
+        post(admin, "/api/v1/operations/transfer", mapOf("fromPositionId" to a, "toPositionId" to b, "operationDate" to d, "amount" to "2000"), 201)
+        history.processQueue()
+        val s = get(admin, "/api/v1/dashboard/summary?period=ALL")
+        assertEquals(BigDecimal("5000").stripTrailingZeros(), dec(s["netDeposits"]))
+        assertEquals(BigDecimal("5000").stripTrailingZeros(), dec(s["value"]))
+        // Editing one side updates the other; deleting removes both.
+        val ops = get(admin, "/api/v1/operations?positionId=$a").filter { it["operationTypeCode"].asString() == "TRANSFER" }
+        val id = ops.first()["operationId"].asLong()
+        put(admin, "/api/v1/operations/$id", mapOf("positionId" to a, "operationDate" to d, "operationTypeId" to listId(admin, "OPERATION_TYPE", "TRANSFER"), "amount" to "-1500"))
+        assertEquals(BigDecimal("1500").stripTrailingZeros(), dec(get(admin, "/api/v1/operations?positionId=$b")[0]["amount"]))
+        delete(admin, "/api/v1/operations/$id")
+        assertEquals(0, get(admin, "/api/v1/operations?positionId=$b").size())
+    }
+
+    @Test
+    fun `income paid to another position`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "Linxea")
+        val scpi = position(admin, acc, "EFIMMO", "SCPI")
+        val fund = position(admin, acc, "FE", "EURO_FUND")
+        val d = LocalDate.now().minusDays(3).toString()
+        op(admin, scpi, d, "DEPOSIT", "2000", "10")
+        post(admin, "/api/v1/operations/income", mapOf("sourcePositionId" to scpi, "destinationPositionId" to fund, "operationDate" to d, "amount" to "30"), 201)
+        history.processQueue()
+        val scpiDetail = get(admin, "/api/v1/positions/$scpi")["summary"]
+        assertEquals(BigDecimal("30").stripTrailingZeros(), dec(scpiDetail["totalGain"]))
+        val fundDetail = get(admin, "/api/v1/positions/$fund")["summary"]
+        assertEquals(BigDecimal("30").stripTrailingZeros(), dec(fundDetail["value"]))
+        assertEquals(BigDecimal("0").stripTrailingZeros(), dec(fundDetail["totalGain"]))
+        assertEquals(BigDecimal("2000").stripTrailingZeros(), dec(get(admin, "/api/v1/dashboard/summary?period=ALL")["netDeposits"]))
+    }
+
+    @Test
+    fun `account permissions`() {
+        val admin = newWorkspace()
+        val user = memberOf(admin, Role.USER)
+        val reader = memberOf(admin, Role.READER)
+        // Only an admin creates accounts.
+        post(user, "/api/v1/accounts", mapOf("name" to "X", "accountTypeId" to listId(user, "ACCOUNT_TYPE", "PEA")), 403)
+        val own = account(admin, "PEA Hervé", "PEA", ownerUserId = user.userId)
+        val other = account(admin, "PEA Patricia", "PEA")
+        // Owner edits; a stranger does not even see it.
+        put(user, "/api/v1/accounts/$own", mapOf("name" to "PEA H", "accountTypeId" to listId(user, "ACCOUNT_TYPE", "PEA")))
+        get(user, "/api/v1/accounts/$other", 404)
+        assertEquals(1, get(user, "/api/v1/accounts").size())
+        // Reader sees only what is granted, read-only.
+        assertEquals(0, get(reader, "/api/v1/accounts").size())
+        put(admin, "/api/v1/accounts/$other/permissions", mapOf("userId" to reader.userId, "accessLevel" to "WRITE"))
+        assertEquals(1, get(reader, "/api/v1/accounts").size())
+        val pos = position(admin, other, "CW8", "ETF_EQUITY")
+        post(reader, "/api/v1/operations", mapOf("positionId" to pos, "operationDate" to "2026-01-02", "operationTypeId" to listId(reader, "OPERATION_TYPE", "DEPOSIT"), "amount" to "1"), 403)
+        // Users cannot delete accounts.
+        delete(user, "/api/v1/accounts/$own", 403)
+        delete(admin, "/api/v1/accounts/$own")
+    }
+
+    @Test
+    fun `workspace isolation on business data`() {
+        val a = newWorkspace()
+        val b = newWorkspace()
+        val accB = account(b, "Secret")
+        val posB = position(b, accB, "S", "EURO_FUND")
+        get(a, "/api/v1/accounts/$accB", 404)
+        get(a, "/api/v1/positions/$posB", 404)
+        post(a, "/api/v1/operations", mapOf("positionId" to posB, "operationDate" to "2026-01-02", "operationTypeId" to listId(a, "OPERATION_TYPE", "DEPOSIT"), "amount" to "1"), 404)
+        val assetB = get(b, "/api/v1/positions/$posB")["position"]["assetId"].asLong()
+        get(a, "/api/v1/assets/$assetB", 404)
+        post(a, "/api/v1/prices", mapOf("assetId" to assetB, "priceDate" to "2026-01-02", "price" to "1"), 404)
+        assertTrue(get(a, "/api/v1/operations").isEmpty)
+        // A list value of B cannot be used in A.
+        val typeB = listId(b, "ACCOUNT_TYPE", "PEA")
+        post(a, "/api/v1/accounts", mapOf("name" to "x", "accountTypeId" to typeB), 400)
+    }
+
+    @Test
+    fun `lists are translated and system values protected`() {
+        val admin = newWorkspace()
+        val deposit = get(admin, "/api/v1/lists/OPERATION_TYPE").first { it["code"].asString() == "DEPOSIT" }
+        assertEquals("Versement", deposit["labels"]["fr"].asString())
+        assertEquals("Einzahlung", deposit["labels"]["de"].asString())
+        delete(admin, "/api/v1/lists/OPERATION_TYPE/${deposit["listValueId"].asLong()}", 400)
+        val fam = post(admin, "/api/v1/lists/FAMILY", mapOf("code" to "MSCI_WORLD", "labels" to mapOf("en" to "MSCI World")), 201)
+        delete(admin, "/api/v1/lists/FAMILY/${fam["listValueId"].asLong()}")
+    }
+
+    @Test
+    fun `csv import with duplicate detection`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Livret A", "SAVINGS"), "LA", "SAVINGS")
+        op(admin, pos, "2026-01-15", "DEPOSIT", "100")
+        val csv = "Date;Montant;Libellé\n15/01/2026;100,00;Virement\n20/01/2026;-50,00;Retrait\n"
+        val file = org.springframework.mock.web.MockMultipartFile("file", "releve.csv", "text/csv", csv.toByteArray())
+        val res = mvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/import/preview").file(file)
+                .param("positionId", pos.toString()).param("mapping", """{"commentColumn":"2"}""")
+                .header("Authorization", "Bearer ${admin.token}").header("X-Workspace-Id", admin.workspaceId.toString()),
+        ).andReturn().response
+        assertEquals(200, res.status, res.contentAsString)
+        val preview = mapper.readTree(res.contentAsString)
+        assertEquals(2, preview["rows"].size())
+        assertTrue(preview["rows"][0]["duplicate"].asBoolean())
+        assertEquals("WITHDRAWAL", preview["rows"][1]["operationTypeCode"].asString())
+        val rows = preview["rows"].filter { !it["duplicate"].asBoolean() }
+        post(admin, "/api/v1/import/confirm", mapOf("positionId" to pos, "fileName" to "releve.csv", "rows" to rows))
+        assertEquals(2, get(admin, "/api/v1/operations?positionId=$pos").size())
+    }
+}

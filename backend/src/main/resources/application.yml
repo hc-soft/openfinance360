@@ -1,0 +1,68 @@
+spring:
+  application.name: openfinance360
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/openfinance360}
+    username: ${DB_USER:openfinance360}
+    password: ${DB_PASSWORD:openfinance360}
+  flyway:
+    locations: classpath:db/migration
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+  threads.virtual.enabled: true
+  jackson:
+    default-property-inclusion: non_null
+  servlet.multipart.max-file-size: 10MB
+
+server:
+  forward-headers-strategy: framework
+  servlet.session.cookie:
+    same-site: lax
+    http-only: true
+
+management:
+  endpoints.web.exposure.include: health
+  health.mail.enabled: false
+  endpoint.health.probes.enabled: true
+
+springdoc:
+  api-docs.enabled: false
+  swagger-ui.enabled: false
+
+of360:
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  server-admins: ${SERVER_ADMIN_EMAILS:}
+  dev-login-enabled: ${DEV_LOGIN_ENABLED:false}
+  encryption-key: ${ENCRYPTION_KEY:}
+  jwt:
+    secret: ${JWT_SECRET:}
+    access-token-ttl: 15m
+    refresh-token-ttl: 30d
+  cookie-secure: ${COOKIE_SECURE:true}
+  auth:
+    providers:
+      google:
+        client-id: ${GOOGLE_CLIENT_ID:}
+        client-secret: ${GOOGLE_CLIENT_SECRET:}
+      microsoft:
+        client-id: ${MICROSOFT_CLIENT_ID:}
+        client-secret: ${MICROSOFT_CLIENT_SECRET:}
+        tenant: ${MICROSOFT_TENANT:common}
+      facebook:
+        client-id: ${FACEBOOK_CLIENT_ID:}
+        client-secret: ${FACEBOOK_CLIENT_SECRET:}
+      linkedin:
+        client-id: ${LINKEDIN_CLIENT_ID:}
+        client-secret: ${LINKEDIN_CLIENT_SECRET:}
+      oidc:
+        client-id: ${OIDC_CLIENT_ID:}
+        client-secret: ${OIDC_CLIENT_SECRET:}
+        issuer-uri: ${OIDC_ISSUER_URI:}
+        name: ${OIDC_NAME:OpenID Connect}
+  prices:
+    enabled: ${PRICE_JOB_ENABLED:true}
+    yahoo-base-url: https://query1.finance.yahoo.com
+  jobs:
+    enabled: ${JOBS_ENABLED:true}

@@ -1,0 +1,65 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useGet } from '../api/hooks'
+import type { GlobalDashboard, Position } from '../api/types'
+import { PeriodBar } from '../components/Layout'
+import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
+import { AllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, ValueCard } from '../components/Widgets'
+import { scopeQuery, useApp } from '../lib/app'
+
+export function SelectionFilter({ accounts, positions, onChange }: { accounts: number[]; positions: number[]; onChange: (a: number[], p: number[]) => void }) {
+  const { t } = useTranslation()
+  const all = useGet<Position[]>('/positions')
+  const ps = all.data ?? []
+  const accountOpts = [...new Map(ps.map((p) => [p.accountId, p.accountName])).entries()].map(([id, label]) => ({ id: -id, label, group: t('filter.accounts') }))
+  const posOpts = ps.map((p) => ({ id: p.positionId, label: `${p.accountName} › ${p.assetCode}`, group: t('filter.positions') }))
+  const value = [...accounts.map((a) => -a), ...positions]
+  const n = accounts.length + positions.length
+  return (
+    <MultiSelect label={n === 0 ? t('filter.allAccounts') : t('filter.nAccounts', { count: n })} options={[...accountOpts, ...posOpts]} value={value}
+      onChange={(v) => onChange(v.filter((x) => x < 0).map((x) => -x), v.filter((x) => x > 0))} />
+  )
+}
+
+export default function Dashboard() {
+  const app = useApp()
+  const { t } = useTranslation()
+  const [accounts, setAccounts] = useState<number[]>([])
+  const [positions, setPositions] = useState<number[]>([])
+  const q = useGet<GlobalDashboard>(`/dashboard/global?${scopeQuery(app, { accounts, positions })}`, { refetchInterval: 60_000 })
+  const d = q.data
+  const now = new Intl.DateTimeFormat(app.lang, { dateStyle: 'full' }).format(new Date())
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          <p className="crumb">{now.replace(/^./, (c) => c.toUpperCase())}</p>
+          <h1>{t('dash.title')}</h1>
+        </div>
+        <PeriodBar>
+          <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
+        </PeriodBar>
+      </header>
+      <ErrorBox error={q.error} />
+      {!d ? <Loading /> : d.positions.length === 0 && d.series.length === 0 ? (
+        <div className="card empty">{t('dash.empty')}</div>
+      ) : (
+        <>
+          <Notices d={d} />
+          <KeyFigures d={d} />
+          <ValueCard d={d} />
+          <GainsStrip d={d} />
+          <div className="grid-2">
+            <AllocationCard d={d} by="class" />
+            <PositionsValueCard d={d} />
+          </div>
+          <div className="grid-2">
+            <GainByClassCard d={d} />
+            <AllocationCard d={d} by="account" />
+          </div>
+          <div className="grid-2"><PositionsGainCard d={d} /></div>
+        </>
+      )}
+    </>
+  )
+}

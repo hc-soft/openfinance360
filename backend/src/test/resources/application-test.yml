@@ -1,0 +1,8 @@
+of360:
+  frontend-url: http://localhost:5173
+  server-admins: root@example.com
+  dev-login-enabled: true
+  cookie-secure: false
+  jwt.secret: test-secret-test-secret-test-secret-0123456789
+  jobs.enabled: false
+  prices.enabled: false

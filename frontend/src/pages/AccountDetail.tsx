@@ -1,0 +1,171 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useNavigate, useParams } from 'react-router'
+import { api } from '../api/client'
+import { useGet, useWrite } from '../api/hooks'
+import type { AccountWithFigures, Member, Operation, Position, PositionLine, SeriesPoint } from '../api/types'
+import { ValueChart } from '../components/Charts'
+import { AccountForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
+import { PrivacyToggle } from '../components/Layout'
+import { OperationTable } from '../components/OperationList'
+import { Confirm, ErrorBox, Field, Loading, Modal, Tabs } from '../components/Ui'
+import { useApp } from '../lib/app'
+import { num, tone } from '../lib/format'
+
+type Tab = 'positions' | 'operations' | 'access'
+
+export default function AccountDetail() {
+  const id = Number(useParams().id)
+  const app = useApp()
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  const [tab, setTab] = useState<Tab>('positions')
+  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | null>(null)
+  const [showClosed, setShowClosed] = useState(false)
+  const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
+  const positions = useGet<Position[]>(`/accounts/${id}/positions`)
+  const allPositions = useGet<Position[]>('/positions')
+  const lines = useGet<PositionLine[]>(`/dashboard/positions?accounts=${id}&currency=${acc.data?.account.currency ?? ''}`)
+  const ops = useGet<Operation[]>(`/operations?accountId=${id}&limit=200`)
+  const series = useGet<{ date: string; value: number; netDeposits: number; cumulativeGain: number }[]>(`/accounts/${id}/series?period=ALL`)
+  const del = useWrite(() => api('DELETE', `/accounts/${id}`), () => nav('/accounts'))
+  if (acc.error) return <ErrorBox error={acc.error} />
+  if (!acc.data) return <Loading />
+  const { account: a, figures: f } = acc.data
+  const write = a.access === 'WRITE'
+  const writable = (allPositions.data ?? []).filter((p) => app.canWrite(p.accountId))
+  const accountPositions = positions.data ?? []
+  const lineById = new Map((lines.data ?? []).map((l) => [l.positionId, l]))
+  const visiblePositions = accountPositions.filter((p) => showClosed || !p.closed)
+  const charges = num(app.workspace?.socialChargesRate ?? 0.172)
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          <p className="crumb"><Link to="/accounts">{t('accounts.title')}</Link> › {app.label(a.accountTypeId)}</p>
+          <h1>{a.name}</h1>
+          <p className="subtitle">
+            {[a.institution, t('accounts.holderLabel', { name: a.holderName }), a.openingDate && t('accounts.openedOn', { date: app.fmt.date(a.openingDate, 'long') }), a.currency].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <div className="toolbar">
+          <PrivacyToggle />
+          {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
+          {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
+          {write && <button className="btn primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+        </div>
+      </header>
+      <section aria-label={t('accounts.value')} className="figures">
+        <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p></div>
+        <div><p className="k">{t('accounts.netDeposits')}</p><p className="v num">{app.fmt.money(f.netDeposits, a.currency)}</p></div>
+        <div><p className="k">{t('dash.totalGain')}</p><p className={`v num ${tone(f.totalGain)}`}>{app.fmt.signedMoney(f.totalGain, a.currency)}</p><p className={`s num ${tone(f.simpleReturn)}`}>{app.fmt.pct(f.simpleReturn)}</p></div>
+        <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>
+        {num(f.accruedInterest) > 0 && (
+          <div><p className="k">{t('accounts.estimatedInterest')}</p><p className="v num">{app.fmt.money(f.accruedInterest, a.currency)}</p>
+            <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(num(f.accruedInterest) * (1 - charges), a.currency) })}</p></div>
+        )}
+      </section>
+      {series.data && series.data.length > 1 && (
+        <section className="card"><ValueChart points={series.data as unknown as SeriesPoint[]} height={200} /></section>
+      )}
+      <Tabs label={a.name} value={tab} onChange={setTab} tabs={[
+        { id: 'positions', label: t('accounts.positions') }, { id: 'operations', label: t('accounts.operations') }, { id: 'access', label: t('accounts.access') },
+      ]} />
+      {tab === 'positions' && (
+        <div className="grid-2" style={{ alignItems: 'flex-start' }}>
+          <section className="card flush wide">
+            {visiblePositions.length === 0 ? <div className="empty">{t('positions.noPositions')}</div> : (
+              <table className="data num" style={{ minWidth: 640 }}>
+                <thead><tr><th>{t('positions.support')}</th><th>{t('positions.qtyPrice')}</th><th>{t('positions.value')}</th><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th><th>{t('positions.weight')}</th></tr></thead>
+                <tbody>
+                  {visiblePositions.map((p) => {
+                    const l = lineById.get(p.positionId)
+                    const pct = l && num(l.netDeposits) > 0 ? num(l.totalGain) / num(l.netDeposits) : null
+                    return (
+                      <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
+                        <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
+                        <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>
+                        <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
+                        <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>
+                        <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>
+                        <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            )}
+            <div className="toolbar" style={{ padding: '12px 20px' }}>
+              {write && <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>}
+              <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('positions.showClosed')}</label>
+            </div>
+          </section>
+          <section className="card">
+            <div className="card-head"><h2>{t('accounts.latestOps')}</h2><button className="btn ghost small" onClick={() => setTab('operations')}>{t('app.seeAll')}</button></div>
+            {(ops.data ?? []).slice(0, 6).map((o) => (
+              <div key={o.operationId} className="list-row">
+                <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
+                <div style={{ minWidth: 0 }}><p><span style={{ fontWeight: 500 }}>{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}</span> · {o.assetCode}</p>{o.comment && <p className="small muted">{o.comment}</p>}</div>
+                <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
+                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency) : app.fmt.signedMoney(o.amount, a.currency)}
+                </span>
+              </div>
+            ))}
+            {ops.data?.length === 0 && <p className="muted">{t('ops.empty')}</p>}
+          </section>
+        </div>
+      )}
+      {tab === 'operations' && <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} /></section>}
+      {tab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
+      {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('app.delete')}</button></div>}
+
+      <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={accountPositions.filter((p) => !p.closed).concat(writable.filter((p) => p.accountId !== id))} positionId={visiblePositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={accountPositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('positions.new')} open={modal === 'position'} onClose={() => setModal(null)}><PositionForm accountId={id} onDone={() => setModal(null)} /></Modal>
+      {modal === 'delete' && <Confirm text={t('accounts.deleteConfirm', { name: a.name })} onClose={() => setModal(null)} onConfirm={() => del.mutate(undefined)} />}
+    </>
+  )
+}
+
+function AccessTab({ accountId, canManage }: { accountId: number; canManage: boolean }) {
+  const { t } = useTranslation()
+  const app = useApp()
+  const perms = useGet<{ userId: number; email: string; name: string; accessLevel: string }[]>(`/accounts/${accountId}/permissions`)
+  const members = useGet<Member[]>(app.permissions?.role === 'ADMIN' ? '/workspace/members' : null)
+  const [userId, setUserId] = useState(0)
+  const [level, setLevel] = useState('READ')
+  const set = useWrite((b: { userId: number; accessLevel: string }) => api('PUT', `/accounts/${accountId}/permissions`, b))
+  const remove = useWrite((u: number) => api('DELETE', `/accounts/${accountId}/permissions/${u}`))
+  return (
+    <section className="card">
+      <h2 style={{ marginBottom: 12 }}>{t('accounts.permissions')}</h2>
+      <ErrorBox error={set.error ?? remove.error} />
+      {(perms.data ?? []).map((p) => (
+        <div key={p.userId} className="alloc-row">
+          <span className="grow">{p.name} <span className="muted small">{p.email}</span></span>
+          {canManage ? (
+            <select value={p.accessLevel} onChange={(e) => set.mutate({ userId: p.userId, accessLevel: e.target.value })} aria-label={t('accounts.level')}>
+              <option value="READ">{t('access.READ')}</option><option value="WRITE">{t('access.WRITE')}</option>
+            </select>
+          ) : <span>{t(`access.${p.accessLevel}`)}</span>}
+          {canManage && <button className="btn ghost small danger" onClick={() => remove.mutate(p.userId)}>{t('app.delete')}</button>}
+        </div>
+      ))}
+      {canManage && members.data && (
+        <form className="row" style={{ marginTop: 16, alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); if (userId) set.mutate({ userId, accessLevel: level }) }}>
+          <Field label={t('accounts.user')}>
+            <select value={userId || ''} onChange={(e) => setUserId(Number(e.target.value))}>
+              <option value="">—</option>
+              {members.data.filter((m) => m.role !== 'ADMIN').map((m) => <option key={m.userId} value={m.userId}>{m.name} · {t(`role.${m.role}`)}</option>)}
+            </select>
+          </Field>
+          <Field label={t('accounts.level')}>
+            <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="READ">{t('access.READ')}</option><option value="WRITE">{t('access.WRITE')}</option></select>
+          </Field>
+          <button className="btn" style={{ flex: '0 0 auto' }}>{t('accounts.addPermission')}</button>
+        </form>
+      )}
+    </section>
+  )
+}

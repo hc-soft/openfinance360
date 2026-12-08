@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api } from '../api/client'
+import { useWrite } from '../api/hooks'
+import type { Operation, Position } from '../api/types'
+import { useApp } from '../lib/app'
+import { num, tone } from '../lib/format'
+import { OperationForm } from './Forms'
+import { Confirm, Modal } from './Ui'
+
+/** Operations table with edit / delete (linked operations follow). */
+export function OperationTable({ ops, positions, showAccount = true }: { ops: Operation[]; positions: Position[]; showAccount?: boolean }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState<Operation | null>(null)
+  const [deleting, setDeleting] = useState<Operation | null>(null)
+  const del = useWrite((id: number) => api('DELETE', `/operations/${id}`))
+  if (ops.length === 0) return <div className="empty">{t('ops.empty')}</div>
+  return (
+    <>
+      <table className="data num">
+        <thead>
+          <tr>
+            <th>{t('app.date')}</th><th className="left">{t('ops.type')}</th>{showAccount && <th className="left">{t('ops.position')}</th>}
+            <th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th><th className="left">{t('app.comment')}</th><th><span className="sr-only">{t('app.actions')}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {ops.map((o) => {
+            const write = app.canWrite(o.accountId)
+            return (
+              <tr key={o.operationId}>
+                <td>{app.fmt.date(o.operationDate, 'short')}{o.valueDate !== o.operationDate && <span className="sub">{t('ops.valueDate')} {app.fmt.date(o.valueDate, 'short')}</span>}</td>
+                <td className="left">{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}{o.transferId && <span className="sub">↔ {t('ops.linked')}</span>}</td>
+                {showAccount && <td className="left">{o.accountName} › {o.assetCode}</td>}
+                <td className={o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)} style={{ fontWeight: 500 }}>
+                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, 2) : app.fmt.signedMoney(o.amount)}
+                </td>
+                <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, 4)}</span>}</td>
+                <td className="left muted" style={{ maxWidth: 260 }}>{o.comment}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {write && <button className="btn ghost small" onClick={() => setEditing(o)}>{t('app.edit')}</button>}
+                  {write && <button className="btn ghost small danger" onClick={() => setDeleting(o)}>{t('app.delete')}</button>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <Modal title={t('ops.edit')} open={editing != null} onClose={() => setEditing(null)}>
+        {editing && <OperationForm positions={positions} operation={editing} onDone={() => setEditing(null)} />}
+      </Modal>
+      {deleting && (
+        <Confirm text={t('app.confirmDelete', { name: `${app.label(app.byCode('OPERATION_TYPE', deleting.operationTypeCode))} ${app.fmt.money(Math.abs(num(deleting.amount)))}` })}
+          onClose={() => setDeleting(null)} onConfirm={() => del.mutate(deleting.operationId)} />
+      )}
+    </>
+  )
+}

@@ -1,0 +1,148 @@
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
+import { PERIODS, type GlobalDashboard } from '../api/types'
+import { useApp } from '../lib/app'
+import { num, tone } from '../lib/format'
+import { usePeriodLabel } from './Layout'
+import { AllocationList, GainBars, PositionBars, StackedChart, ValueChart } from './Charts'
+
+export function KeyFigures({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const period = usePeriodLabel()
+  const s = d.summary
+  return (
+    <section aria-label={t('dash.totalValue')} className="figures">
+      <div><p className="k">{t('dash.totalValue')}</p><p className="v big num">{fmt.money(s.value, s.currency)}</p></div>
+      <div><p className="k">{t('dash.netDeposits')}</p><p className="v num">{fmt.money(s.netDeposits, s.currency)}</p></div>
+      <div>
+        <p className="k">{t('dash.gainPeriod', { period })}</p>
+        <p className={`v num ${tone(s.periodGain.gain)}`}>{fmt.signedMoney(s.periodGain.gain, s.currency)}</p>
+        <p className={`s num ${tone(s.periodGain.pct)}`}>{fmt.pct(s.periodGain.pct)}</p>
+      </div>
+      <div>
+        <p className="k">{t('dash.twr', { period })}</p>
+        <p className={`v num ${tone(s.periodGain.twr)}`}>{fmt.pct(s.periodGain.twr)}</p>
+        <p className="s muted">{t('dash.twrHint')}</p>
+      </div>
+      <div>
+        <p className="k">{t('dash.totalGain')}</p>
+        <p className={`v num ${tone(s.totalGain)}`}>{fmt.signedMoney(s.totalGain, s.currency)}</p>
+        <p className={`s num ${tone(s.totalGainPct)}`}>{fmt.pct(s.totalGainPct)}</p>
+      </div>
+      {num(s.estimatedInterest) > 0 && (
+        <div>
+          <p className="k">{t('dash.interest')}</p>
+          <p className="v num">{fmt.money(s.estimatedInterest, s.currency)}</p>
+          <p className="s muted num">{t('dash.interestNet', { amount: fmt.money(s.estimatedInterestNet, s.currency) })}</p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function Notices({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const s = d.summary
+  return (
+    <>
+      {s.pendingRecompute > 0 && <div className="alert" role="status">{t('dash.recomputing')}</div>}
+      {s.priceWarnings.length > 0 && <div className="alert warn">{t('dash.priceWarnings', { list: s.priceWarnings.join(', ') })}</div>}
+      {s.otherCurrencies.length > 0 && <div className="alert">{t('dash.otherCurrencies', { list: s.otherCurrencies.join(', ') })}</div>}
+    </>
+  )
+}
+
+export function ValueCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{t('dash.evolution')}</h2>
+        <div className="legend">
+          <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('dash.value')}</span>
+          <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>
+        </div>
+      </div>
+      <ValueChart points={d.series} />
+    </section>
+  )
+}
+
+export function GainsStrip({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  return (
+    <section aria-label={t('dash.gainsByPeriod')} className="card flush">
+      <div className="gains-strip">
+        {PERIODS.map((p) => {
+          const g = d.summary.gainsByPeriod[p]
+          return (
+            <div key={p}>
+              <p className="k">{t(`period.long.${p}`).replace(/^./, (c) => c.toUpperCase())}</p>
+              <p className={`v num ${tone(g?.gain)}`}>{fmt.signedMoney(g?.gain)}</p>
+              <p className={`small num ${tone(g?.twr)}`}>{fmt.pct(g?.twr)}</p>
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+export function GainByClassCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const app = useApp()
+  return (
+    <section className="card">
+      <div className="card-head"><h2>{t('dash.gainByClass')}</h2><span className="small muted">{usePeriodLabel()}</span></div>
+      <StackedChart series={d.gainByClass} stacked={false} labelOf={(k) => app.label(app.byCode('ASSET_CLASS', k)) || k} />
+    </section>
+  )
+}
+
+export function AllocationCard({ d, by }: { d: GlobalDashboard; by: 'class' | 'account' }) {
+  const { t } = useTranslation()
+  const app = useApp()
+  const items = by === 'class' ? d.allocationByClass : d.allocationByAccount
+  return (
+    <section className="card">
+      <h2 style={{ marginBottom: 18 }}>{by === 'class' ? t('dash.byClass') : t('dash.byAccount')}</h2>
+      <AllocationList items={items} labelOf={(a) => (by === 'class' ? app.label(a.id) || a.key : a.key)} />
+    </section>
+  )
+}
+
+export function PositionsValueCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const nav = useNavigate()
+  return (
+    <section className="card wide">
+      <div className="card-head"><h2>{t('dash.positionsTitle')}</h2><span className="small muted">{t('dash.current')}</span></div>
+      <PositionBars lines={d.positions} onOpen={(id) => nav(`/positions/${id}`)} />
+      <p className="small muted" style={{ margin: '14px 0 0' }}>{t('dash.barsHint')}</p>
+    </section>
+  )
+}
+
+export function PositionsGainCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  return (
+    <section className="card wide">
+      <div className="card-head"><h2>{t('dash.gainTitle')}</h2><span className="small muted">{t('dash.current')}</span></div>
+      <GainBars lines={d.positions} />
+    </section>
+  )
+}
+
+export const WIDGETS: Record<string, (p: { d: GlobalDashboard }) => React.ReactElement> = {
+  keyFigures: KeyFigures,
+  valueChart: ValueCard,
+  gainsTable: GainsStrip,
+  gainByClass: GainByClassCard,
+  allocationClass: ({ d }) => <AllocationCard d={d} by="class" />,
+  allocationAccount: ({ d }) => <AllocationCard d={d} by="account" />,
+  positionsValue: PositionsValueCard,
+  positionsGain: PositionsGainCard,
+}
+

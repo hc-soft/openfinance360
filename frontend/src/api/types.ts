@@ -1,0 +1,104 @@
+export type Role = 'ADMIN' | 'USER' | 'READER'
+export type Access = 'NONE' | 'READ' | 'WRITE'
+export type Dec = number | string
+
+export interface Membership { workspaceId: number; workspaceName: string; role: Role; active: boolean }
+export interface Me {
+  userId: number; email: string; name: string; locale: string | null; theme: string
+  serverAdmin: boolean; workspaces: Membership[]; languages: string[]
+}
+export interface Permissions {
+  workspaceId: number; role: Role; canManageWorkspace: boolean; canCreateAccounts: boolean; accounts: Record<string, Access>
+}
+export interface ListValue {
+  listValueId: number; listType: string; code: string; sortOrder: number; system: boolean; active: boolean
+  attributes: Record<string, unknown>; labels: Record<string, string>
+}
+export interface Currency { currencyId: number; code: string; symbol: string; decimals: number; active: boolean }
+export interface Workspace {
+  workspaceId: number; name: string; defaultCurrency: string; defaultLocale: string; timezone: string
+  socialChargesRate: Dec; closedPositionThreshold: Dec; enabledPriceConnectors: string[]
+}
+export interface Member { userId: number; email: string; name: string; role: Role; active: boolean; lastLoginAt: string | null }
+export interface Holder { holderId: number; name: string; userId: number | null }
+export interface Account {
+  accountId: number; name: string; holderId: number; holderName: string; institution: string | null
+  accountTypeId: number; accountTypeCode: string; currency: string; openingDate: string | null; closed: boolean
+  comment: string | null; access: Access
+}
+export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
+export interface AccountFigures {
+  value: Dec; netDeposits: Dec; totalGain: Dec; simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
+  accruedInterest: Dec; periodGain: PeriodGain | null
+}
+export interface AccountWithFigures { account: Account; figures: AccountFigures; positionCount: number }
+export type ValuationMode = 'MARKET_PRICE' | 'BALANCE'
+export type InterestMethod = 'DAILY' | 'FORTNIGHT' | 'NONE'
+export interface Asset {
+  assetId: number; name: string; code: string; isin: string | null; priceKey: string | null
+  assetClassId: number; assetClassCode: string; valuationMode: ValuationMode; priceSource: string; currency: string
+  familyId: number | null; tags: string[]; url: string | null; interestMethod: InterestMethod; capitalisation: string
+  lastPrice: Dec | null; lastPriceDate: string | null; lastFetchFailed: boolean; positionCount: number
+}
+export interface AssetPrice {
+  assetPriceId: number; assetId: number; assetCode: string; isin: string | null; priceKey: string | null
+  priceDate: string; price: Dec; subscriptionPrice: Dec | null; source: string; comment: string | null
+}
+export interface Position {
+  positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
+  assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; valuationMode: ValuationMode
+  interestMethod: InterestMethod; interestMethodOverride: InterestMethod | null; rateCycle: string
+  incomeDestinationPositionId: number | null; closed: boolean
+}
+export interface PositionSummary {
+  value: Dec; quantity: Dec | null; price: Dec | null; netDeposits: Dec; costBasis: Dec; accruedInterest: Dec
+  unrealisedGain: Dec; realisedGain: Dec; income: Dec; feesAndTaxes: Dec; totalGain: Dec; withdrawalGainShare: Dec
+  simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
+}
+export interface PositionRate { positionRateId: number; positionId: number; annualRate: Dec; effectiveDate: string; endDate: string | null; comment: string | null }
+export interface PositionDetail { position: Position; summary: PositionSummary; rates: PositionRate[] }
+export interface Operation {
+  operationId: number; positionId: number; accountId: number; accountName: string; assetCode: string
+  operationDate: string; valueDate: string; operationTypeId: number; operationTypeCode: string
+  amount: Dec; quantity: Dec | null; unitPrice: Dec | null; fees: Dec | null; transferId: string | null
+  comment: string | null; source: string; sourceFile: string | null
+}
+export interface Summary {
+  asOf: string; currency: string; periodStart: string | null; value: Dec; netDeposits: Dec; totalGain: Dec
+  totalGainPct: Dec | null; periodGain: PeriodGain; gainsByPeriod: Record<string, PeriodGain>
+  estimatedInterest: Dec; estimatedInterestNet: Dec; otherCurrencies: string[]; priceWarnings: string[]; pendingRecompute: number
+}
+export interface SeriesPoint { date: string; value: Dec; netDeposits: Dec; cumulativeGain: Dec }
+export interface GroupSeries { key: string; label: string | null; points: { first: string; second: Dec }[] }
+export interface PositionLine {
+  positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
+  assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; closed: boolean
+  value: Dec; netDeposits: Dec; totalGain: Dec; accruedInterest: Dec; quantity: Dec | null; price: Dec | null
+  estimated: boolean; weight: Dec | null
+}
+export interface Allocation { key: string; id: number | null; value: Dec; weight: Dec | null }
+export interface GlobalDashboard {
+  summary: Summary; series: SeriesPoint[]; gainByClass: GroupSeries[]; positions: PositionLine[]
+  allocationByClass: Allocation[]; allocationByAccount: Allocation[]
+}
+export interface AssetRow {
+  assetId: number; assetName: string; assetCode: string; familyId: number | null; positionIds: number[]
+  value: Dec; weight: Dec | null; netDeposits: Dec; gains: Record<string, PeriodGain>; totalGain: Dec; twr: Dec | null
+}
+export interface DetailedDashboard { valueByFamily: GroupSeries[]; assets: AssetRow[] }
+export interface CustomDashboard { customDashboardId: number; name: string; layout: Widget[]; sortOrder: number }
+export interface Widget { type: string; period?: string; accounts?: number[] }
+export interface EmailSettings {
+  enabled: boolean; frequency: string; dayOfWeek: number; dayOfMonth: number; recipientUserIds: number[]
+  smtpHost: string | null; smtpPort: number | null; smtpUsername: string | null; smtpPasswordSet: boolean
+  smtpFrom: string | null; smtpStarttls: boolean; lastSentOn: string | null
+}
+export interface RecurringTemplate {
+  recurringTemplateId: number; positionId: number; operationTypeId: number; operationTypeCode: string
+  destinationPositionId: number | null; amount: Dec; frequency: string; nextDate: string; comment: string | null; active: boolean
+}
+export interface PreviewRow {
+  date: string; amount: Dec; quantity: Dec | null; operationTypeId: number; operationTypeCode: string; comment: string | null; duplicate: boolean
+}
+export const PERIODS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', '10Y', 'ALL'] as const
+export type PeriodCode = (typeof PERIODS)[number]

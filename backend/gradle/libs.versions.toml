@@ -1,0 +1,18 @@
+# Single source of truth for backend versions.
+[versions]
+kotlin = "2.3.21"            # matches the Spring Boot 4.1.3 BOM
+spring-boot = "4.1.3"
+spring-dependency-management = "1.1.7"
+springdoc = "3.2.0"           # targets Spring Boot 4.1.x
+testcontainers = "2.0.5"
+
+[libraries]
+springdoc-openapi = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql", version.ref = "testcontainers" }
+testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter", version.ref = "testcontainers" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
