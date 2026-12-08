@@ -1,0 +1,175 @@
+You are a Kotlin/Bootspring / React developper and you create following React Web application
+
+# Technology
+- Frontend: React 
+- Backend: Kotlin and Bootspring (use latest version)
+- Database: Postgres
+- Authentication: Google OAuth
+- Docker: Create 3 docker (frontend, backend and database) with github action to create images and deploy in GCP for now (Will need also to deploy in Scaleway, Azure and AWS and in-premise)
+
+# General features
+- Authentication : Google, Facebook, LinkedIn, Microsoft OAuth (settings to activate only those we have service
+- Manage List of associated user to store owner and allow login, each user with a Role (Admin, User, Reader)
+- Multi language (English by default, French, Spanish, Deutch)
+- Data-model :
+  - Store types and values in List table and use ID in parent tables
+  - Column names in lower case words with _
+  - ID : tablename _id
+- Parameters :
+  - Sites to use for getting Market price
+  - Default currency
+- Secure API to only allow access from Frontend (except when need to debug)
+- Add needed unit test
+- Add regression test if possible
+  
+# Backend features
+- CRUD for Account types
+      -  Life Insurance
+      -  Savings Account
+      -  PEA
+      -	Brokerage Account
+      -	Cash
+      -	Retirement Savings Plan
+      - Employee Savings Plan
+      - Term Deposit
+      - Real Estate
+      - Other
+- Asset Classes (Used In support in account management)
+  - CRUD
+  - Store underneath support in a list ISIN with associated iinfo to avoid to repeat same info
+  - Asset Classes list
+      -	Real Estate 
+      - Real Estate Funds (SCPI) : UC
+      - Euro Fund : Not UC
+      - ETF : UC
+      - Stock : UC
+      - Bond 
+      - Cryptocurrencies
+      - Employee Savings Plan
+      - Term Deposit
+      - Precious Metals
+      - Loans
+      - Other
+- Assets
+  - CRUD
+  - Added also when Add an Asset in Account
+  - Asset info 
+    - Asset_Id (internal)
+    - Name
+    - Code
+    - Class see Support Classes
+    - Mode : Market Price, Balance
+    - ISIN to get Market price info from web 
+    - Key
+    - Familly : ETF or ETF MSCI World, Euro Fund, SCPI, ... is a kind of asset used in dashboard to group
+    - Tags
+    - Source : URL Of API to get price (Yahoo by default)
+    - Last Price (from history)
+    - Date of Last Price (from history)
+    - Type (auto or manual)
+    -	List of Prices (history of price for support)
+      -	Updated Daily from Web - This should be updated daily using an external python batch - See if need a specific docker or can be included in existing one
+      -	Possibility to re-calculate old prices or missing...
+      -	Manually if necessary specially for those we can't get from internet
+      -	List history with filters (ISIN, Key, Date Range)  - In a specific table
+        -	Value
+        -	Date
+        -	Source [sitename ex Yahoo or Manual]
+- Accounts
+  - CRUD
+  - Import operations from file (CSV, Money, Quicken...)
+  - Export operation and account info to file
+  - Account info are :
+    - Name
+    - Owner
+    - People permission : Admin can do All, People with 
+    - Bank
+    - Type (see account types)
+    - Connection info (to get data from bank (optional - to see how to connect and if possible)
+    - List of Account Assets
+      - Related Account
+      - Asset_Id
+      - Name (Combined from Account name > Asset Name)
+      - Quantity (calculated from operations)
+      - Annual Rate (with history to handle when a rate change) - so need CRUD
+      - Price
+      - Statement Date
+      - Estimated interest
+      - Value : Calculated from Operation and Estimated interest/Price
+      - Allocation : % calculated
+      - Performance : % calculated
+      - Capital Gain : calculated
+      - Rate Cycle : For Saving account for exemple Rate are calculated twice a month the 1 and 15 so only amount at this date is included, can be 1 for Euro Fund for example
+    - List of operations
+      - Support
+      - Date
+      - Amount : + or -
+      - Comment
+      - Quantity
+      - Type
+        - Deposit
+        - Withdrawal
+        - Transfer
+        - Buy
+        - Sell
+        - Capital Gain/Loss (use <0 for loss)
+        - Interest
+        - Dividend
+        - Interest Payment
+        - Fee
+        - Tax
+        - Valuation
+        -	Manual Adjustment
+
+-	Daily history
+  -	Store for each day values of each Account/Support to use in Dashboard 
+  -	Calculate Daily from python script after update of price
+  -	Use price and rates
+  -	For 
+  -	Update when change or add an operation
+- Dashboard data
+  - provide needed info to display Frontend dashboard
+- All other data needed by frontend
+- Authorisation/Permission info to let know to frontend what user can access or not
+  
+
+# Frontend
+- Connection using OAuth (see before)
+- Desing similare to Finary - Let improve/change if necessary
+- Left menu
+  - Accounts - Manage accounts
+    - List of accounts
+    - Button to Add account - Show account form
+    - Delete selected account (one by one with confirmation)
+    - Click to show account detail
+      - Allow to Delete and Update main content
+      - Button to Add/Delete Asset
+      - See list of Assets with current information
+      - Click on Asset to show detail
+        - Select Asset from list when Add a new asset for account
+        - Show Asset info and calculated info, can open link if applicable 
+        - Show list of operation for asset
+        - Add/Update/Delete operation
+  - Dashboards
+    - Allow to create/update Dashboard with available information
+    - Default Global Dashboard
+      - Select Time : - YTD, 1d, 1w, 1m, 3m, 6m, 1y, 3y, 5y, 10y, all (by default YTD) - Will change display of all other in this dashboard
+      - Select Account/Asset to see (Multiselect)
+      - Global Value, Total Deposit (Net), Gain/Loss from a date which can be changed 
+      - Gain/Loss detail :  YTD, 1d, 1w, 1m, 3m, 6m, 1y, 3y, 5y, 10y, all
+      - Line chart with global evolution of value, net deposit, gain/loss (according to range and asset selected)
+      - Area Chart whith Gain/Loss stacked with each Kind of Asset (according to range and asset selected)
+      - Horizontal Bar Chart with for each Asset current value, deposit (not filtered on date use current situation but keep filter on asset)
+      - Horizontal Bar Chart with for each Asset the Gain/Loss (not filtered on date use current situation but keep filter on asset)
+    - Default Detailled Dashboard
+      - Select Time : - YTD, 1d, 1w, 1m, 3m, 6m, 1y, 3y, 5y, 10y, all (by default YTD) - Will change display of all other in this dashboard
+      - Select Asset to see (Multiselect - Ex Amundi MSCI World, Stoxx600, IShare MSCI World)
+      - Table with for each 
+      - A global area chart with each familly of asset is stacked (familly is Index define in associated asset - see Assets)
+      - Provide for each kind of asset (same asset on multiple account are grouped) value and gain/loss for selected period of time
+
+  - Lists
+    - A screen for each list to manage it
+      - Assets
+      - Account Types
+  - Parameters
