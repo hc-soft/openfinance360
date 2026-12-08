@@ -306,6 +306,7 @@ REST, JSON, OpenAPI documented, versioned under `/api/v1`. Provide:
 - Light and dark themes. Responsive: desktop first, usable on a phone.
 - Accessible: WCAG AA contrast, keyboard navigation, gains/losses not shown by colour alone (sign and arrow too).
 - The visual design is validated on a clickable mock-up before implementation.
+- Brand: use the logo, colours and typefaces in `docs/brand/` (candlestick logo, navy `#0B2545`, cobalt accent `#1D5FD8`, sky `#5AA9F0`, Inter for the UI, Space Grotesk for the wordmark).
 
 ## 6.2 Layout
 - Left sidebar: workspace switcher, Dashboard, Accounts, Assets, Operations, Lists, Parameters, user menu (language, theme, logout). Collapsible.
