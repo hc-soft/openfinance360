@@ -1,0 +1,24 @@
+# Development database only (PostgreSQL on localhost:5432, user and password openfinance360).
+# docker compose -f deploy/docker-compose.dev.yml up -d --wait
+name: openfinance360-dev
+
+services:
+  database:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: openfinance360
+      POSTGRES_USER: openfinance360
+      POSTGRES_PASSWORD: openfinance360
+    ports:
+      - "5432:5432"
+    volumes:
+      - dev-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U openfinance360 -d openfinance360"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  dev-db-data:
