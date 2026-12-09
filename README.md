@@ -19,10 +19,10 @@
 A 5-minute walkthrough of the app with fictitious data: dashboards and periods, accounts, adding a new asset to a PEA with a buy, adding a price, a €500 monthly DCA on two life insurance contracts, the detailed view, a custom dashboard and the lists.
 
 <p align="center">
-  <a href="docs/demo/openfinance360-demo-en.mp4"><img src="docs/demo/demo-poster-en.png" alt="OpenFinance360 demo video, English (5 min)" width="800"></a>
+  <a href="https://youtu.be/Xm6M1ugZ3SA"><img src="docs/demo/demo-poster-en.png" alt="OpenFinance360 demo video, English (5 min), on YouTube" width="800"></a>
 </p>
 
-Video in [English](docs/demo/openfinance360-demo-en.mp4) · [French](docs/demo/openfinance360-demo.mp4).
+Video in English: [YouTube](https://youtu.be/Xm6M1ugZ3SA) or [MP4](docs/demo/openfinance360-demo-en.mp4) · in French: [YouTube](https://youtu.be/jDemi0ABl4g) or [MP4](docs/demo/openfinance360-demo.mp4).
 
 The data and the recording are scripted: see [scripts/demo/](scripts/demo/README.md).
 
@@ -42,7 +42,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
 | [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
 | [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
-| [docs/demo/](docs/demo/) | Demo videos (5 min, English and French) and their posters; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
+| [docs/demo/](docs/demo/) | Demo videos (5 min, English and French, also on YouTube: [English](https://youtu.be/Xm6M1ugZ3SA), [French](https://youtu.be/jDemi0ABl4g)) and their posters; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
 
 ## Features
 
