@@ -1,0 +1,7 @@
+{
+  // Lets the Java debugger place breakpoints in Kotlin (.kt) files.
+  "debug.allowBreakpointsEverywhere": true,
+  "java.import.gradle.enabled": true,
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "typescript.tsdk": "frontend/node_modules/typescript/lib"
+}

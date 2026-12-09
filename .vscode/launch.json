@@ -1,0 +1,44 @@
+{
+  // Run and Debug (Ctrl+Shift+D). "Full stack" starts everything: database, backend, Vite and the browser.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend (Spring Boot, debug)",
+      "type": "java",
+      "request": "attach",
+      "hostName": "localhost",
+      "port": 5005,
+      "preLaunchTask": "backend: run (debug)"
+    },
+    {
+      "name": "Backend (attach to a running JVM on 5005)",
+      "type": "java",
+      "request": "attach",
+      "hostName": "localhost",
+      "port": 5005
+    },
+    {
+      "name": "Frontend (Edge)",
+      "type": "msedge",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "frontend: dev server"
+    },
+    {
+      "name": "Frontend (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend",
+      "preLaunchTask": "frontend: dev server"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Full stack (backend + frontend in Edge)",
+      "configurations": ["Backend (Spring Boot, debug)", "Frontend (Edge)"],
+      "stopAll": true
+    }
+  ]
+}
