@@ -60,7 +60,7 @@ No separate Python container: scheduled jobs (price refresh, daily history, e-ma
 ## Users, holders and permissions
 - **User** = a person who can log in. Created on first OAuth login (if invited or if self-registration is enabled) or added by the workspace admin. Fields: `user_id`, `email`, `name`, `locale`, `role`, `active`.
 - **Role** in a workspace: `ADMIN`, `USER`, `READER`.
-- **Holder (owner)** = the person who legally owns an account (e.g. Hervé, Patricia, Joint). A holder is not necessarily a user. When creating an account, the default owner is the current user, but it can be changed from a list of the workspace's users and holders.
+- **Holder (owner)** = the person who legally owns an account (e.g. Alex, Camille, Joint). A holder is not necessarily a user. When creating an account, the default owner is the current user, but it can be changed from a list of the workspace's users and holders.
 - **Only a workspace ADMIN can create or delete accounts.** The owner of an account can then edit it.
 - **Account permissions**: per account, a list of `user_id` + access level (`READ`, `WRITE`). Rules:
   - ADMIN: everything in the workspace.
@@ -170,9 +170,9 @@ An asset is a security or support, defined once per workspace and reused by ever
 | Field | Meaning |
 | --- | --- |
 | `account_id` | Internal id |
-| `name` | e.g. "BoursoVie (Hervé)" |
+| `name` | e.g. "Alpha Vie (Alex)" |
 | `holder_id` | Owner (see Users, holders and permissions) |
-| `institution` | Bank or insurer, e.g. "BoursoBank / Generali" |
+| `institution` | Bank or insurer, e.g. "Banque Alpha / Assureur Beta" |
 | `account_type_id` | See 4.1 |
 | `currency` | Default: workspace currency |
 | `opening_date` | Date of first deposit |
