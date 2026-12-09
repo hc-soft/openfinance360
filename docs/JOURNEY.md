@@ -24,6 +24,7 @@
 | 7 | 08/12/2026 | Tout dans le dépôt, PR fusionnée | PR 1 fusionnée |
 | 8 | 08/12/2026 | Lancement du développement et dépôt en privé | Fil de développement |
 | 9 | 08/12/2026 | Documentation : README et ce journal | `README.md`, `docs/JOURNEY.md` |
+| 10 | 09/12/2026 | Vidéo de démo de 5 minutes avec des données fictives | `docs/demo/openfinance360-demo.mp4` (PR 5) |
 | … | | *Étapes suivantes à ajouter ici* | |
 
 ---
@@ -171,6 +172,23 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 
 ---
 
+## Étape 10 · Vidéo de démo de 5 minutes
+
+**Contexte.** La version 0.0.1 tourne. Hervé veut montrer en 5 minutes ce que l'application sait faire, sans exposer ses vraies données.
+
+**Ce qu'on a fait.**
+- Claude a lancé l'application dans son propre environnement (pas sur le PC d'Hervé, dont la base reste intacte), sur une base vide.
+- Un script remplit la base **uniquement via l'API** avec des données fictives, environ 200 000 € : un PEA alimenté en 3 versements (1 ETF, 3 actions, un dividende), deux assurances vie avec un **DCA de 500 € par mois** depuis un an (50 % ETF Monde, 20 % ETF Émergents, 30 % fonds euro) et un Livret A (5 000 € puis 3 000 €). Les cours sont une marche aléatoire déterministe, à partir de janvier 2025.
+- Un second script pilote l'interface avec Playwright et enregistre la vidéo : sous-titres en français, curseur visible, ajout d'un actif dans le PEA, d'un cours, confirmation d'une échéance du DCA, tableaux de bord et listes.
+
+**Ce que la démo a révélé.** Confirmer une échéance récurrente sur un ETF enregistre le montant sans la quantité de parts : la ligne affiche alors une perte. Un vrai bug, trouvé en préparant la démo.
+
+**Livrables.** `docs/demo/openfinance360-demo.mp4`, `scripts/demo/` (données et enregistrement), PR 5.
+
+**Ce que j'en retiens.** Scripter la démo plutôt que la filmer à la main : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur, ce qui fait remonter des bugs.
+
+---
+
 ## Étapes suivantes
 
 *À compléter au fil du projet, en reprenant le plan : contexte, ce qu'on a fait, décisions, livrables, ce que j'en retiens.*
@@ -206,4 +224,4 @@ Jalons prévus par la spec (§7) :
 5. **Écrire ce qu'on ne veut pas** (« ne doit pas ressembler à de l'IA ») est aussi utile que ce qu'on veut.
 6. **Garder la main** : sauvegardes avant correction, vérification des affirmations de l'IA, les actions sensibles (visibilité du dépôt, fusion) restent validées par l'humain.
 
-**Visuels possibles** : capture de la revue de préparation, tableau des décisions, maquette du tableau de bord, planche des 4 logos, diagramme d'architecture du README.
+**Visuels possibles** : la vidéo de démo de 5 minutes (`docs/demo/`), capture de la revue de préparation, tableau des décisions, maquette du tableau de bord, planche des 4 logos, diagramme d'architecture du README.
