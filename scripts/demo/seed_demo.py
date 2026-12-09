@@ -25,6 +25,7 @@ p.add_argument("--url", default="http://localhost:8080")
 p.add_argument("--email", default="demo@example.com")
 p.add_argument("--name", default="Demo")
 p.add_argument("--today", default=date.today().isoformat())
+p.add_argument("--lang", default="fr", choices=["fr", "en"], help="Language of the UI and of the data (names, comments)")
 args = p.parse_args()
 TODAY = date.fromisoformat(args.today)
 API = args.url.rstrip("/") + "/api/v1"
@@ -54,9 +55,15 @@ lists = call("GET", "/lists")
 ids = {k: {v["code"]: v["listValueId"] for v in vals} for k, vals in lists.items()}
 ACC, CLS, OP = ids["ACCOUNT_TYPE"], ids["ASSET_CLASS"], ids["OPERATION_TYPE"]
 
-# French UI for the demo.
+EN = args.lang == "en"
+
+
+def tr(fr, en):
+    return en if EN else fr
+
+
 ws = call("GET", "/workspace")
-call("PUT", "/workspace", {**ws, "defaultLocale": "fr"})
+call("PUT", "/workspace", {**ws, "defaultLocale": args.lang})
 
 # --- Assets and prices ---------------------------------------------------------------------
 START = date(2025, 1, 2)
@@ -109,9 +116,9 @@ for code, (name, cls, family, p0, p1, vol, tags) in market.items():
     print(f"prices {code}: {len(PRICES[code])}")
     for d, px in PRICES[code].items():
         call("POST", "/prices", {"assetId": A[code], "priceDate": d.isoformat(), "price": px})
-A["EUR_FUND"] = asset("Fonds euro", "FDS_EURO", "EURO_FUND", "SECURED", interest="DAILY")
+A["EUR_FUND"] = asset(tr("Fonds euro", "Euro fund"), "FDS_EURO", "EURO_FUND", "SECURED", interest="DAILY")
 A["LIVRET_A"] = asset("Livret A", "LIVRET_A", "SAVINGS", "REGULATED_SAVINGS", interest="FORTNIGHT")
-A["CASH"] = asset("Espèces PEA", "CASH_PEA", "CASH", "CASH")
+A["CASH"] = asset(tr("Espèces PEA", "PEA cash"), "CASH_PEA", "CASH", "CASH")
 
 
 def price(code, d):
@@ -151,9 +158,9 @@ def fund_deposit(pos, code, d, amount, comment=None):
 # --- PEA -----------------------------------------------------------------------------------
 pea = account("PEA", "PEA", "Banque Horizon", date(2025, 1, 10))
 cash, wld, ai, su, tte = (position(pea, c) for c in ("CASH", "WLD", "AI", "SU", "TTE"))
-op(cash, "DEPOSIT", date(2025, 1, 15), 55000, comment="Premier versement")
-op(cash, "DEPOSIT", date(2025, 6, 16), 40000, comment="Deuxième versement")
-op(cash, "DEPOSIT", date(2026, 2, 16), 25000, comment="Troisième versement")
+op(cash, "DEPOSIT", date(2025, 1, 15), 55000, comment=tr("Premier versement", "First deposit"))
+op(cash, "DEPOSIT", date(2025, 6, 16), 40000, comment=tr("Deuxième versement", "Second deposit"))
+op(cash, "DEPOSIT", date(2026, 2, 16), 25000, comment=tr("Troisième versement", "Third deposit"))
 buy(wld, "WLD", cash, date(2025, 1, 20), 25000)
 buy(wld, "WLD", cash, date(2025, 6, 20), 20000)
 buy(wld, "WLD", cash, date(2026, 2, 20), 12000)
@@ -165,13 +172,13 @@ buy(su, "SU", cash, date(2026, 2, 25), 7000)
 buy(tte, "TTE", cash, date(2025, 6, 26), 8000)
 buy(tte, "TTE", cash, date(2026, 3, 2), 6000)
 call("POST", "/operations/income", {"sourcePositionId": tte, "destinationPositionId": cash,
-                                    "operationDate": "2026-06-24", "amount": 412.80, "comment": "Dividende"})
+                                    "operationDate": "2026-06-24", "amount": 412.80, "comment": tr("Dividende", "Dividend")})
 
 # --- Life insurance with monthly DCA -------------------------------------------------------
 SPLIT = {"WLD": 0.5, "EM": 0.2, "EUR_FUND": 0.3}
 contracts = [  # name, institution, opened, initial deposits, monthly DCA
-    ("Assurance vie Horizon", "Horizon Vie", date(2025, 3, 10), {"EUR_FUND": 20000, "WLD": 10000}, 300),
-    ("Assurance vie Sérénité", "Sérénité Assurances", date(2025, 5, 12), {"EUR_FUND": 15000}, 200),
+    (tr("Assurance vie Horizon", "Horizon life insurance"), "Horizon Vie", date(2025, 3, 10), {"EUR_FUND": 20000, "WLD": 10000}, 300),
+    (tr("Assurance vie Sérénité", "Sérénité life insurance"), "Sérénité Assurances", date(2025, 5, 12), {"EUR_FUND": 15000}, 200),
 ]
 def add_months(d, n):
     return date(d.year + (d.month - 1 + n) // 12, (d.month - 1 + n) % 12 + 1, d.day)
@@ -183,36 +190,36 @@ past = [add_months(next_dca, -i) for i in range(12, 0, -1)]
 for name, inst, opened, initial, monthly in contracts:
     acc = account(name, "LIFE_INSURANCE", inst, opened)
     pos = {c: position(acc, c) for c in SPLIT}
-    call("POST", f"/positions/{pos['EUR_FUND']}/rates", {"annualRate": 0.025, "effectiveDate": "2025-01-01", "endDate": "2025-12-31", "comment": "Taux servi 2025"})
-    call("POST", f"/positions/{pos['EUR_FUND']}/rates", {"annualRate": 0.023, "effectiveDate": "2026-01-01", "comment": "Taux 2026 (estimé)"})
+    call("POST", f"/positions/{pos['EUR_FUND']}/rates", {"annualRate": 0.025, "effectiveDate": "2025-01-01", "endDate": "2025-12-31", "comment": tr("Taux servi 2025", "2025 rate")})
+    call("POST", f"/positions/{pos['EUR_FUND']}/rates", {"annualRate": 0.023, "effectiveDate": "2026-01-01", "comment": tr("Taux 2026 (estimé)", "2026 rate (estimated)")})
     for c, amount in initial.items():
         if c == "EUR_FUND":
-            op(pos[c], "DEPOSIT", opened, amount, comment="Versement initial")
+            op(pos[c], "DEPOSIT", opened, amount, comment=tr("Versement initial", "Initial deposit"))
         else:
-            fund_deposit(pos[c], c, opened, amount, comment="Versement initial")
+            fund_deposit(pos[c], c, opened, amount, comment=tr("Versement initial", "Initial deposit"))
     for m in past:
         for c, share in SPLIT.items():
             amount = round(monthly * share, 2)
             if c == "EUR_FUND":
-                op(pos[c], "DEPOSIT", m, amount, comment="DCA mensuel")
+                op(pos[c], "DEPOSIT", m, amount, comment=tr("DCA mensuel", "Monthly DCA"))
             else:
-                fund_deposit(pos[c], c, m, amount, comment="DCA mensuel")
+                fund_deposit(pos[c], c, m, amount, comment=tr("DCA mensuel", "Monthly DCA"))
     # Interest credited at year end on the euro fund (estimated afterwards).
     days = (date(2025, 12, 31) - opened).days
-    op(pos["EUR_FUND"], "INTEREST", date(2025, 12, 31), round(initial["EUR_FUND"] * 0.025 * days / 365, 2), comment="Participation aux bénéfices 2025")
+    op(pos["EUR_FUND"], "INTEREST", date(2025, 12, 31), round(initial["EUR_FUND"] * 0.025 * days / 365, 2), comment=tr("Participation aux bénéfices 2025", "2025 profit sharing"))
     # Monthly recurring templates: the next DCA occurrences show up as due.
     for c, share in SPLIT.items():
         call("POST", "/recurring", {"positionId": pos[c], "operationTypeId": OP["DEPOSIT"], "amount": round(monthly * share, 2),
                                     "frequency": "MONTHLY", "nextDate": next_dca.isoformat(),
-                                    "comment": "DCA mensuel"})
+                                    "comment": tr("DCA mensuel", "Monthly DCA")})
 
 # --- Livret A ------------------------------------------------------------------------------
 livret_acc = account("Livret A", "SAVINGS", "Banque Horizon", date(2025, 2, 1))
 livret = position(livret_acc, "LIVRET_A")
 for rate, start, end in ((0.03, "2025-01-01", "2025-01-31"), (0.024, "2025-02-01", "2025-07-31"), (0.017, "2025-08-01", "2026-01-31"), (0.015, "2026-02-01", None)):
     call("POST", f"/positions/{livret}/rates", {"annualRate": rate, "effectiveDate": start, "endDate": end})
-op(livret, "DEPOSIT", date(2025, 2, 3), 5000, comment="Ouverture")
+op(livret, "DEPOSIT", date(2025, 2, 3), 5000, comment=tr("Ouverture", "Opening"))
 op(livret, "DEPOSIT", date(2025, 9, 1), 3000)
-op(livret, "INTEREST", date(2025, 12, 31), 96.46, comment="Intérêts 2025")
+op(livret, "INTEREST", date(2025, 12, 31), 96.46, comment=tr("Intérêts 2025", "2025 interest"))
 
 print("Done. Accounts:", [a["account"]["name"] for a in call("GET", "/accounts")])
