@@ -24,7 +24,7 @@
 | 7 | 08/12/2026 | Tout dans le dépôt, PR fusionnée | PR 1 fusionnée |
 | 8 | 08/12/2026 | Lancement du développement et dépôt en privé | Fil de développement |
 | 9 | 08/12/2026 | Documentation : README et ce journal | `README.md`, `docs/JOURNEY.md` |
-| 10 | 09/12/2026 | Vidéo de démo de 5 minutes avec des données fictives | `docs/demo/openfinance360-demo.mp4` (PR 5) |
+| 10 | 09/12/2026 | Vidéo de démo de 5 minutes, testée à partir d'un seul prompt | `docs/demo/openfinance360-demo.mp4` (PR 5) |
 | … | | *Étapes suivantes à ajouter ici* | |
 
 ---
@@ -172,20 +172,33 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 
 ---
 
-## Étape 10 · Vidéo de démo de 5 minutes
+## Étape 10 · Vidéo de démo de 5 minutes, testée à partir d'un seul prompt
 
-**Contexte.** La version 0.0.1 tourne. Hervé veut montrer en 5 minutes ce que l'application sait faire, sans exposer ses vraies données.
+**Contexte.** La version 0.0.1 tourne. Hervé veut montrer en 5 minutes ce que l'application sait faire, sans exposer ses vraies données. Toute la demande tient en un message :
 
-**Ce qu'on a fait.**
-- Claude a lancé l'application dans son propre environnement (pas sur le PC d'Hervé, dont la base reste intacte), sur une base vide.
-- Un script remplit la base **uniquement via l'API** avec des données fictives, environ 200 000 € : un PEA alimenté en 3 versements (1 ETF, 3 actions, un dividende), deux assurances vie avec un **DCA de 500 € par mois** depuis un an (50 % ETF Monde, 20 % ETF Émergents, 30 % fonds euro) et un Livret A (5 000 € puis 3 000 €). Les cours sont une marche aléatoire déterministe, à partir de janvier 2025.
-- Un second script pilote l'interface avec Playwright et enregistre la vidéo : sous-titres en français, curseur visible, ajout d'un actif dans le PEA, d'un cours, confirmation d'une échéance du DCA, tableaux de bord et listes.
+> Réinitialise la BDD et ajoute des data fictives, 1 PEA, 2 Assurance Vie, un livret A avec pour chaque 2 ou 3 opérations, pour le PEA ajoute 1 ETF et 3 actions avec 2 ou 3 opérations chacune, l'Assurance vie 2 ETF (Monde et émergent) + fonds euro, avec un DCA de 500 € par mois ajouté depuis 1 an, au total patrimoine de 200 000 €, en trois fois sur le PEA, en DCA sur l'assurance (choisis la répartition), 5 000 puis 3 000 sur le Livret A. Utilise l'interface une fois tout ajouté, fais une vidéo présentant l'ajout de valeur, le DCA et un asset dans le PEA, affiche les dashboards et les listes. Le but est de montrer ce que l'appli peut faire en 5 minutes.
 
-**Ce que la démo a révélé.** Confirmer une échéance récurrente sur un ETF enregistre le montant sans la quantité de parts : la ligne affiche alors une perte. Un vrai bug, trouvé en préparant la démo.
+**Une question avant d'agir.** L'application tournait aussi dans le Chrome d'Hervé, sur son PC. Réinitialiser *sa* base est irréversible : Claude a posé la question (sa machine ou une copie) avant de toucher à quoi que ce soit. Hervé a choisi la copie ; sa base est restée intacte.
 
-**Livrables.** `docs/demo/openfinance360-demo.mp4`, `scripts/demo/` (données et enregistrement), PR 5.
+**Comment la démo a été testée, étape par étape.**
 
-**Ce que j'en retiens.** Scripter la démo plutôt que la filmer à la main : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur, ce qui fait remonter des bugs.
+| Étape | Ce que Claude a fait | Ce que ça a vérifié ou révélé |
+| --- | --- | --- |
+| 1. Monter l'application | Build du backend (JDK 25), PostgreSQL et frontend dans son propre environnement, base vide, migrations Flyway | L'application s'installe à partir du dépôt seul ; le guide manquait d'un point (l'interface doit être ouverte sur `localhost`, sinon la règle CORS bloque la connexion) |
+| 2. Traduire le prompt en données | Lecture du code de l'API (comptes, lignes, opérations, cours, taux, opérations récurrentes), puis un script qui remplit la base **uniquement via l'API**, comme le ferait un client | L'API suffit à tout saisir, sans SQL |
+| 3. Contrôler les chiffres | Lecture des totaux par compte via l'API après chaque essai, ajustement des montants pour viser 200 000 € | Premier essai à 296 000 € : les taux étaient envoyés en pourcentage (2,5) alors que l'API attend une fraction (0,025). Après correction : 201 138 € |
+| 4. Explorer l'interface | Captures de chaque écran en français, ouverture des formulaires pour repérer les champs | Les écrans répondent à la demande : tableaux de bord, listes, ajout de ligne, achat, ajout de cours, opérations récurrentes |
+| 5. Écrire le scénario | Un script Playwright pilote l'interface comme un utilisateur : clics, saisie, survol des courbes, sous-titres et curseur visibles | Chaque action de la vidéo est une vraie saisie dans l'application, pas un montage |
+| 6. Rejouer jusqu'à une prise propre | Quatre prises, base réinitialisée et données recréées à chaque fois, contrôle image par image | Prise 1 : un champ « Ligne » introuvable (son nom accessible inclut la valeur choisie). Prise 2 : la ligne Danone affichée à 0 € juste après l'achat (calcul en tâche de fond toutes les 5 s), scénario réordonné. Prise 3 : un sous-titre masquait la ligne montrée. Prise 4 retenue : 5 min 12 |
+
+**Le bug trouvé.** En préparant le DCA, Claude a remarqué que confirmer une échéance récurrente sur un ETF enregistre le montant **sans la quantité de parts** : la ligne afficherait alors une perte. La vidéo ne confirme donc que les échéances du fonds euro, et la correction est traitée dans un fil séparé.
+
+**Livrables.** `docs/demo/openfinance360-demo.mp4`, `scripts/demo/seed_demo.py` (données), `scripts/demo/record_demo.js` (vidéo), PR 5.
+
+**Ce que j'en retiens.**
+1. **Une démo scriptée est un test de bout en bout** : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur. C'est comme ça que le bug du DCA est sorti.
+2. **Contrôler les chiffres, pas seulement l'affichage** : le premier total, faux de près de 100 000 €, venait d'une erreur d'unité.
+3. **L'IA demande avant l'irréversible** : réinitialiser une base est le genre d'action à faire valider, même quand le prompt le demande explicitement.
 
 ---
 
@@ -211,6 +224,7 @@ Jalons prévus par la spec (§7) :
 **Angle possible.** « De mon classeur Excel à une application open source : ce que j'ai appris en concevant avec une IA avant de coder. »
 
 **Chiffres et faits marquants**
+- Une vidéo de démo de 5 minutes produite à partir d'**un seul prompt** : données fictives, scénario, quatre prises, et un bug trouvé au passage.
 - Revue, décisions, spec réécrite, maquette, logo et PR fusionnée : environ **une heure et demie**, en une seule après-midi.
 - Une vingtaine de décisions prises sur des questions fermées, plutôt qu'un prompt vague.
 - 4 pistes de logo, 1 choisie ; 2 écrans de maquette validés sans retouche.
