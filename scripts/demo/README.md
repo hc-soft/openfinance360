@@ -12,7 +12,8 @@ the seed refuses a workspace that already has accounts.
 
 ```bash
 pip install requests
-python3 scripts/demo/seed_demo.py --url http://localhost:8080 --email demo@example.com
+python3 scripts/demo/seed_demo.py --url http://localhost:8080 --email demo@example.com            # French data
+python3 scripts/demo/seed_demo.py --url http://localhost:8080 --email demo@example.com --lang en  # English data
 ```
 
 About 200,000 EUR in total:
@@ -32,10 +33,11 @@ Prices are a deterministic random walk (daily, since January 2025). Names of ins
 
 ```bash
 cd frontend && npm ci
-DEMO_EMAIL=demo@example.com node ../scripts/demo/record_demo.js ../demo-video
+DEMO_EMAIL=demo@example.com node ../scripts/demo/record_demo.js ../demo-video      # French UI
+DEMO_EMAIL=demo@example.com node ../scripts/demo/record_demo_en.js ../demo-video   # English UI (seed with --lang en)
 ffmpeg -i ../demo-video/*.webm -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +faststart openfinance360-demo.mp4
 ```
 
 The script logs in, tours the dashboards, adds a new asset (Danone) to the PEA with a buy, adds a price,
 confirms the euro-fund DCA occurrences, and shows the detailed view, a custom dashboard and the lists,
-with French captions and a visible cursor.
+with captions (French or English) and a visible cursor.
