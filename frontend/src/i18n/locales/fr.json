@@ -305,6 +305,7 @@
     "recurring": "Opérations récurrentes",
     "due": "À confirmer",
     "confirm": "Confirmer",
+    "confirmUnitsHint": "Laissez vide pour calculer les parts avec le dernier cours connu à cette date.",
     "frequency": "Fréquence",
     "nextDate": "Prochaine date",
     "MONTHLY": "Mensuelle",

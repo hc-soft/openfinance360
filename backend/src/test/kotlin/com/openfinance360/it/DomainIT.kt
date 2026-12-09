@@ -75,6 +75,61 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `confirming a recurring deposit on an ETF records the units`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "PEA", "PEA")
+        val etf = position(admin, acc, "CW8", "ETF_EQUITY")
+        val assetId = get(admin, "/api/v1/positions/$etf")["position"]["assetId"].asLong()
+        // Three monthly occurrences, all in the past.
+        val d = LocalDate.now().minusDays(80)
+        op(admin, etf, d.minusDays(30).toString(), "DEPOSIT", "1000", "2")
+        post(admin, "/api/v1/prices", mapOf("assetId" to assetId, "priceDate" to d.minusDays(2).toString(), "price" to "400"), 201)
+        val template = post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to etf, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "200",
+            "frequency" to "MONTHLY", "nextDate" to d.toString(),
+        ), 201)["recurringTemplateId"].asLong()
+
+        // Without quantity: amount / last known price on that date (400) = 0.5 units.
+        val first = post(admin, "/api/v1/recurring/$template/confirm", emptyMap<String, Any>(), 201)
+        assertEquals(BigDecimal("0.5").stripTrailingZeros(), dec(first[0]["quantity"]))
+        // With a unit price typed on confirm: 200 / 250 = 0.8 units.
+        val second = post(admin, "/api/v1/recurring/$template/confirm", mapOf("unitPrice" to "250"), 201)
+        assertEquals(BigDecimal("0.8").stripTrailingZeros(), dec(second[0]["quantity"]))
+        // With a quantity typed on confirm.
+        val third = post(admin, "/api/v1/recurring/$template/confirm", mapOf("quantity" to "0.45"), 201)
+        assertEquals(BigDecimal("0.45").stripTrailingZeros(), dec(third[0]["quantity"]))
+
+        history.processQueue()
+        val summary = get(admin, "/api/v1/positions/$etf")["summary"]
+        assertEquals(BigDecimal("3.75").stripTrailingZeros(), dec(summary["quantity"]))
+    }
+
+    @Test
+    fun `confirming a recurring deposit on an ETF without any price asks for the units`() {
+        val admin = newWorkspace()
+        val etf = position(admin, account(admin, "PEA", "PEA"), "CW8", "ETF_EQUITY")
+        val template = post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to etf, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "200",
+            "frequency" to "MONTHLY", "nextDate" to LocalDate.now().minusDays(1).toString(),
+        ), 201)["recurringTemplateId"].asLong()
+        post(admin, "/api/v1/recurring/$template/confirm", emptyMap<String, Any>(), 400)
+    }
+
+    @Test
+    fun `confirming a recurring deposit on a euro fund records no units`() {
+        val admin = newWorkspace()
+        val fund = position(admin, account(admin, "AV"), "FE", "EURO_FUND", "DAILY")
+        val template = post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to fund, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "300",
+            "frequency" to "QUARTERLY", "nextDate" to LocalDate.now().minusDays(1).toString(),
+        ), 201)["recurringTemplateId"].asLong()
+        val ops = post(admin, "/api/v1/recurring/$template/confirm", emptyMap<String, Any>(), 201)
+        val q = ops[0].path("quantity")
+        assertTrue(q.isNull || q.isMissingNode)
+        assertEquals(BigDecimal("300").stripTrailingZeros(), dec(ops[0]["amount"]))
+    }
+
+    @Test
     fun `account permissions`() {
         val admin = newWorkspace()
         val user = memberOf(admin, Role.USER)

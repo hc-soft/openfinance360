@@ -83,19 +83,43 @@ function DueTemplates() {
   const { t } = useTranslation()
   const due = useGet<RecurringTemplate[]>('/recurring/due')
   const positions = useGet<Position[]>('/positions')
-  const confirm = useWrite((id: number) => api('POST', `/recurring/${id}/confirm`, {}))
+  // Market-priced positions (ETF, stocks): the units can be entered; left empty, the server uses the last known price.
+  const [open, setOpen] = useState<number | null>(null)
+  const [units, setUnits] = useState({ quantity: '', unitPrice: '' })
+  const confirm = useWrite(
+    (id: number) => api('POST', `/recurring/${id}/confirm`, id === open ? { quantity: units.quantity ? Number(units.quantity) : null, unitPrice: units.unitPrice ? Number(units.unitPrice) : null } : {}),
+    () => { setOpen(null); setUnits({ quantity: '', unitPrice: '' }) },
+  )
   if (!due.data?.length) return null
   const name = (id: number) => positions.data?.find((p) => p.positionId === id)
+  const isMarket = (r: RecurringTemplate) => name(r.positionId)?.valuationMode === 'MARKET_PRICE' && r.operationTypeCode !== 'DIVIDEND'
   return (
     <section className="card">
       <h2 style={{ marginBottom: 8 }}>{t('ops.due')}</h2>
       <ErrorBox error={confirm.error} />
       {due.data.map((r) => (
-        <div key={r.recurringTemplateId} className="alloc-row">
-          <span className="num small muted" style={{ width: 90 }}>{app.fmt.date(r.nextDate, 'short')}</span>
-          <span className="grow">{app.label(r.operationTypeId)} · {name(r.positionId)?.accountName} › {name(r.positionId)?.assetCode}{r.destinationPositionId ? ` → ${name(r.destinationPositionId)?.assetCode}` : ''}</span>
-          <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, 2)}</span>
-          <button className="btn small primary" disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</button>
+        <div key={r.recurringTemplateId}>
+          <div className="alloc-row">
+            <span className="num small muted" style={{ width: 90 }}>{app.fmt.date(r.nextDate, 'short')}</span>
+            <span className="grow">{app.label(r.operationTypeId)} · {name(r.positionId)?.accountName} › {name(r.positionId)?.assetCode}{r.destinationPositionId ? ` → ${name(r.destinationPositionId)?.assetCode}` : ''}</span>
+            <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, 2)}</span>
+            {isMarket(r) && open !== r.recurringTemplateId
+              ? <button className="btn small primary" onClick={() => { setOpen(r.recurringTemplateId); setUnits({ quantity: '', unitPrice: '' }) }}>{t('ops.confirm')}</button>
+              : open !== r.recurringTemplateId && <button className="btn small primary" disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</button>}
+          </div>
+          {open === r.recurringTemplateId && (
+            <form className="form" onSubmit={(e) => { e.preventDefault(); confirm.mutate(r.recurringTemplateId) }}>
+              <p className="small muted" style={{ margin: 0 }}>{t('ops.confirmUnitsHint')}</p>
+              <div className="row">
+                <Field label={t('ops.quantity')}><input type="number" step="any" min="0" value={units.quantity} onChange={(e) => setUnits({ ...units, quantity: e.target.value })} /></Field>
+                <Field label={t('ops.unitPrice')}><input type="number" step="any" min="0" value={units.unitPrice} onChange={(e) => setUnits({ ...units, unitPrice: e.target.value })} /></Field>
+              </div>
+              <div className="form-actions">
+                <button type="button" className="btn ghost" onClick={() => setOpen(null)}>{t('app.cancel')}</button>
+                <button className="btn primary" disabled={confirm.isPending}>{t('ops.confirm')}</button>
+              </div>
+            </form>
+          )}
         </div>
       ))}
     </section>
