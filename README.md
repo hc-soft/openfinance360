@@ -14,6 +14,16 @@
 > **Status: version 0.0.1**, the first release. It covers the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
 > (investments and savings, on-premise with Docker Compose).
 
+## Demo
+
+A 5-minute walkthrough of the app with fictitious data (French UI): dashboards and periods, accounts, adding a new asset to a PEA with a buy, adding a price, a 500 € monthly DCA on two life insurance contracts, the detailed view, a custom dashboard and the lists.
+
+<p align="center">
+  <a href="docs/demo/openfinance360-demo.mp4"><img src="docs/demo/demo-poster.png" alt="OpenFinance360 demo video (5 min)" width="800"></a>
+</p>
+
+The data and the recording are scripted: see [scripts/demo/](scripts/demo/README.md).
+
 ## Goal
 
 This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md).
@@ -30,6 +40,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
 | [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
 | [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
+| [docs/demo/](docs/demo/) | Demo video (5 min) and its poster; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
 
 ## Features
 
