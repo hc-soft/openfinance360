@@ -305,6 +305,7 @@
     "recurring": "Operaciones periódicas",
     "due": "Por confirmar",
     "confirm": "Confirmar",
+    "confirmUnitsHint": "Déjelo vacío para calcular las participaciones con la última cotización conocida en esa fecha.",
     "frequency": "Frecuencia",
     "nextDate": "Próxima fecha",
     "MONTHLY": "Mensual",

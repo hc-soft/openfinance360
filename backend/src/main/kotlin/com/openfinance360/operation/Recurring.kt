@@ -1,6 +1,9 @@
 package com.openfinance360.operation
 
+import com.openfinance360.account.PositionService
+import com.openfinance360.asset.PriceService
 import com.openfinance360.calc.OpType
+import com.openfinance360.calc.ValuationMode
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
@@ -13,7 +16,10 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
 import java.time.LocalDate
+import java.util.TreeMap
 
 data class RecurringTemplate(
     val recurringTemplateId: Long, val positionId: Long, val operationTypeId: Long, val operationTypeCode: String,
@@ -26,8 +32,17 @@ data class RecurringRequest(
     val frequency: String = "QUARTERLY", val nextDate: LocalDate, val comment: String? = null, val active: Boolean = true,
 )
 
-/** Confirmation of one occurrence: the user can adjust date and amount. */
-data class ConfirmRequest(val operationDate: LocalDate? = null, val amount: BigDecimal? = null)
+/**
+ * Confirmation of one occurrence: the user can adjust date and amount. On a market-priced position
+ * (ETF, stock...) the units bought or sold are [quantity], else amount / [unitPrice], else amount / the
+ * asset's last known price on that date.
+ */
+data class ConfirmRequest(
+    val operationDate: LocalDate? = null,
+    val amount: BigDecimal? = null,
+    val quantity: BigDecimal? = null,
+    val unitPrice: BigDecimal? = null,
+)
 
 /** Recurring operation templates (e.g. quarterly SCPI rent): they pre-fill, the user confirms each occurrence. */
 @Service
@@ -36,6 +51,8 @@ class RecurringService(
     private val permissions: PermissionService,
     private val lists: ListService,
     private val operations: OperationService,
+    private val positions: PositionService,
+    private val prices: PriceService,
 ) {
     private val frequencies = setOf("MONTHLY", "QUARTERLY", "YEARLY")
 
@@ -95,11 +112,35 @@ class RecurringService(
             operations.income(ws, IncomeRequest(t.positionId, t.destinationPositionId, date, null, amount, t.comment))
         } else {
             val sign = OpType.defaultSign(t.operationTypeCode).let { if (it == 0) t.amount.signum().coerceAtLeast(1) else it }
-            operations.create(ws, OperationRequest(t.positionId, date, null, t.operationTypeId, amount.multiply(BigDecimal(sign)), comment = t.comment,
+            val signed = amount.multiply(BigDecimal(sign))
+            val quantity = units(ws, t, date, signed, c)
+            operations.create(ws, OperationRequest(t.positionId, date, null, t.operationTypeId, signed, quantity = quantity, comment = t.comment,
                 counterpartPositionId = t.destinationPositionId.takeIf { t.operationTypeCode == OpType.TRANSFER }))
         }
         val next = when (t.frequency) { "MONTHLY" -> t.nextDate.plusMonths(1); "YEARLY" -> t.nextDate.plusYears(1); else -> t.nextDate.plusMonths(3) }
         jdbc.sql("update recurring_template set next_date = ?, updated_at = now(), updated_by = ? where recurring_template_id = ?").args(next, ws.actor, id).update()
         return ops
+    }
+
+    /**
+     * Signed units for a flow on a market-priced position, null otherwise. Without units the position's
+     * quantity does not grow and the money paid in shows as a loss.
+     */
+    private fun units(ws: Ws, t: RecurringTemplate, date: LocalDate, signedAmount: BigDecimal, c: ConfirmRequest): BigDecimal? {
+        if (t.operationTypeCode !in OpType.FLOW) return null
+        val pos = positions.find(ws.workspaceId, t.positionId)
+        if (pos.valuationMode != ValuationMode.MARKET_PRICE) return null
+        val magnitude = c.quantity?.abs()?.takeIf { it.signum() != 0 } ?: run {
+            val price = c.unitPrice?.takeIf { it.signum() > 0 }
+                ?: TreeMap(prices.series(pos.assetId)).floorEntry(date)?.value?.takeIf { it.signum() > 0 }
+                ?: throw BadRequestException("price_required", "No known price for this asset on that date: enter the quantity or the unit price")
+            signedAmount.abs().divide(price, MathContext.DECIMAL64).setScale(QUANTITY_SCALE, RoundingMode.HALF_EVEN)
+        }
+        return if (signedAmount.signum() < 0) magnitude.negate() else magnitude
+    }
+
+    private companion object {
+        /** operation.quantity is numeric(24,8). */
+        const val QUANTITY_SCALE = 8
     }
 }

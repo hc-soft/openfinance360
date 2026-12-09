@@ -305,6 +305,7 @@
     "recurring": "Wiederkehrende Buchungen",
     "due": "Zu bestätigen",
     "confirm": "Bestätigen",
+    "confirmUnitsHint": "Leer lassen, um die Anteile aus dem letzten bekannten Kurs an diesem Datum zu berechnen.",
     "frequency": "Häufigkeit",
     "nextDate": "Nächstes Datum",
     "MONTHLY": "Monatlich",
