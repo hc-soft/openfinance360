@@ -193,7 +193,7 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 
 **Le bug trouvé.** En préparant le DCA, Claude a remarqué que confirmer une échéance récurrente sur un ETF enregistre le montant **sans la quantité de parts** : la ligne afficherait alors une perte. La vidéo ne confirme donc que les échéances du fonds euro, et la correction est traitée dans un fil séparé.
 
-**Livrables.** `docs/demo/openfinance360-demo.mp4`, `scripts/demo/seed_demo.py` (données), `scripts/demo/record_demo.js` (vidéo), PR 5.
+**Livrables.** `docs/demo/openfinance360-demo.mp4` (en ligne sur YouTube : https://youtu.be/jDemi0ABl4g), `scripts/demo/seed_demo.py` (données), `scripts/demo/record_demo.js` (vidéo), PR 5.
 
 **Ce que j'en retiens.**
 1. **Une démo scriptée est un test de bout en bout** : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur. C'est comme ça que le bug du DCA est sorti.

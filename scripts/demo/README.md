@@ -1,6 +1,7 @@
 # Demo data and video
 
 Fictitious data and a scripted walkthrough, used to record a ~5 minute demo of OpenFinance360.
+The resulting video is on YouTube: https://youtu.be/jDemi0ABl4g (file: [docs/demo/openfinance360-demo.mp4](../../docs/demo/openfinance360-demo.mp4)).
 
 ## 1. Start an empty stack
 
