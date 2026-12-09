@@ -37,8 +37,8 @@ button{font:inherit;cursor:pointer}
 <a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Paramètres</a>
 <div style="flex-grow: 1; min-height: 24px"></div>
 <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px; border-top: 1px solid #E4E4DF">
-<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">HC</span>
-<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Hervé</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">AL</span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Alex</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
 </div>
 </nav>
 
@@ -186,10 +186,10 @@ class Component extends DCLogic {
     ].map(([name, v, pct, color]) => ({ name, pctLabel: pct, pct: pct.replace(',', '.').replace(' ', ''), color, value: v.toLocaleString('fr-FR').replace(/ /g, ' ') + ' €' }));
     const max = 92150;
     const positions = [
-      ['Fonds euros Euro Exclusif', 'BoursoVie · Hervé', 92150, 91000], ['Fonds euros Nouvelle Génération', 'Linxea · Patricia', 40250, 40000],
-      ['Livret A', 'Crédit Agricole · Hervé', 23010, 22860], ['Amundi Smart Overnight', 'BoursoVie · Patricia', 22100, 22000],
-      ['Amundi MSCI World Acc', 'Linxea · Hervé', 20570, 20000], ['Amundi STOXX Europe 600', 'BoursoVie · Hervé', 11030, 10650],
-      ['SCPI Efimmo', 'Linxea · Patricia', 2880, 3500]
+      ['Fonds euros A', 'Alpha Vie · Alex', 92150, 91000], ['Fonds euros B', 'Courtier Gamma · Camille', 40250, 40000],
+      ['Livret A', 'Banque Delta · Alex', 23010, 22860], ['Amundi Smart Overnight', 'Alpha Vie · Camille', 22100, 22000],
+      ['Amundi MSCI World Acc', 'Courtier Gamma · Alex', 20570, 20000], ['Amundi STOXX Europe 600', 'Alpha Vie · Alex', 11030, 10650],
+      ['SCPI Exemple', 'Courtier Gamma · Camille', 2880, 3500]
     ].map(([name, account, v, d]) => {
       const g = v - d;
       return { name, account, value: v.toLocaleString('fr-FR').replace(/ /g, ' ') + ' €', valueW: (v / max * 100).toFixed(1) + '%', depW: (d / max * 100).toFixed(1) + '%',

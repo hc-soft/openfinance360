@@ -39,8 +39,8 @@ th{font-weight:500}
 <a href="#" style="display: flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; color: #3F444B">Paramètres</a>
 <div style="flex-grow: 1; min-height: 24px"></div>
 <div style="display: flex; align-items: center; gap: 10px; padding: 12px 8px; border-top: 1px solid #E4E4DF">
-<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">HC</span>
-<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Hervé</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #15171A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600">AL</span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 500">Alex</span><span style="font-size: 12px; color: #5E636B">Administrateur</span></span>
 </div>
 </nav>
 
@@ -49,8 +49,8 @@ th{font-weight:500}
 <header style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
 <div>
 <p style="margin: 0 0 6px; font-size: 13px; color: #5E636B"><a href="Main.dc.html" style="color: #5E636B">Comptes</a> › Assurance vie</p>
-<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">BoursoVie · Hervé</h1>
-<p style="margin: 6px 0 0; font-size: 13px; color: #5E636B">BoursoBank / Generali · Titulaire : Hervé · Ouvert le 9 juin 2026 · EUR</p>
+<h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Alpha Vie · Alex</h1>
+<p style="margin: 6px 0 0; font-size: 13px; color: #5E636B">Banque Alpha / Assureur Beta · Titulaire : Alex · Ouvert le 9 juin 2026 · EUR</p>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button style="min-height: 40px; padding: 0 14px; border: 1px solid #E4E4DF; border-radius: 8px; background: #FFFFFF; color: #15171A">Modifier</button>
@@ -114,7 +114,7 @@ th{font-weight:500}
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Type
 <select style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; background: #FFFFFF; color: #15171A"><option>Versement</option><option>Retrait</option><option>Transfert</option><option>Achat</option><option>Vente</option><option>Revenu vers une autre ligne</option><option>Frais</option><option>Relevé (valorisation)</option></select></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Position
-<select style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; background: #FFFFFF; color: #15171A"><option>Amundi STOXX Europe 600</option><option>Fonds euros Euro Exclusif</option></select></label>
+<select style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; background: #FFFFFF; color: #15171A"><option>Amundi STOXX Europe 600</option><option>Fonds euros A</option></select></label>
 <div style="display: flex; gap: 10px">
 <label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Date d’opération<input value="08/12/2026" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; min-width: 0"></label>
 <label style="flex: 1 1 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3F444B">Date de valeur<input value="10/12/2026" style="min-height: 40px; padding: 0 10px; border: 1px solid #D9D9D3; border-radius: 8px; min-width: 0"></label>
@@ -152,7 +152,7 @@ class Component extends DCLogic {
     const total = 98830;
     const rows = [
       ['Fonds euros Bonus 5 %', 'Fonds euros · taux 5,00 % jusqu’au 31/03/2027', '—', 40180, 40000],
-      ['Fonds euros Euro Exclusif', 'Fonds euros · taux 3,00 % · au jour', '—', 29160, 28750],
+      ['Fonds euros A', 'Fonds euros · taux 3,00 % · au jour', '—', 29160, 28750],
       ['Amundi Smart Overnight', 'ETF monétaire · LU1190417599', '182,48 × 110,70 €', 20200, 20100],
       ['Amundi STOXX Europe 600', 'ETF actions · LU1681040223', '25,49 × 165,62 €', 4220, 4150],
       ['Amundi MSCI World Swap II', 'ETF actions · FR0010315770', '11,87 × 427,22 €', 5070, 5050]

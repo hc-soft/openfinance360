@@ -17,7 +17,7 @@ class DomainIT : IntegrationTest() {
     @Test
     fun `account, position, operations and dashboard`() {
         val admin = newWorkspace()
-        val acc = account(admin, "BoursoVie")
+        val acc = account(admin, "Alpha Vie")
         val fund = position(admin, acc, "EURO", "EURO_FUND", "DAILY")
         val etf = position(admin, acc, "WORLD", "ETF_EQUITY")
         val y = LocalDate.now().minusDays(10)
@@ -59,7 +59,7 @@ class DomainIT : IntegrationTest() {
     @Test
     fun `income paid to another position`() {
         val admin = newWorkspace()
-        val acc = account(admin, "Linxea")
+        val acc = account(admin, "Courtier Gamma")
         val scpi = position(admin, acc, "EFIMMO", "SCPI")
         val fund = position(admin, acc, "FE", "EURO_FUND")
         val d = LocalDate.now().minusDays(3).toString()
@@ -136,8 +136,8 @@ class DomainIT : IntegrationTest() {
         val reader = memberOf(admin, Role.READER)
         // Only an admin creates accounts.
         post(user, "/api/v1/accounts", mapOf("name" to "X", "accountTypeId" to listId(user, "ACCOUNT_TYPE", "PEA")), 403)
-        val own = account(admin, "PEA Hervé", "PEA", ownerUserId = user.userId)
-        val other = account(admin, "PEA Patricia", "PEA")
+        val own = account(admin, "PEA Alex", "PEA", ownerUserId = user.userId)
+        val other = account(admin, "PEA Camille", "PEA")
         // Owner edits; a stranger does not even see it.
         put(user, "/api/v1/accounts/$own", mapOf("name" to "PEA H", "accountTypeId" to listId(user, "ACCOUNT_TYPE", "PEA")))
         get(user, "/api/v1/accounts/$other", 404)
