@@ -102,6 +102,8 @@ button { cursor: pointer; }
 .user-menu select { min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); padding: 0 8px; }
 
 main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
+/* Large screens: let the content use more of the width (the per-asset table then shows every period). */
+@media (min-width: 1600px) { main.content { max-width: 1680px; } }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .page-head h1 { margin: 0; font-family: 'Inter Tight Variable', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .crumb { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
@@ -191,6 +193,17 @@ table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--bg); }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+/* Detailed dashboard: per-asset performance table. Fits the card; the secondary periods only show when there is room. */
+.perf-wrap { container-type: inline-size; }
+table.data.perf-table :is(th, td) { padding-left: 8px; padding-right: 8px; }
+table.data.perf-table :is(th, td):first-child { padding-left: 20px; }
+table.data.perf-table :is(th, td):last-child { padding-right: 20px; }
+table.data.perf-table th { white-space: normal; vertical-align: bottom; }
+table.data.perf-table td { white-space: nowrap; }
+table.data.perf-table td.name { white-space: normal; min-width: 220px; }
+table.data.perf-table .period { font-size: 13px; }
+table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
+@container (max-width: 1400px) { table.data.perf-table .opt { display: none; } }
 .group-row td { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
