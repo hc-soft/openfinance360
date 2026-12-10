@@ -76,39 +76,63 @@ object Parsers {
         }
     }
 
-    /** QIF (Microsoft Money, Quicken): D date, T amount, M memo, P payee, N action, Q quantity; ^ ends a record. */
-    fun qif(text: String): List<ParsedRow> {
-        val rows = mutableListOf<ParsedRow>()
-        var date: LocalDate? = null; var amount: BigDecimal? = null; var memo: String? = null; var payee: String? = null
+    /** Order of the day and month in QIF dates. AUTO decides once for the whole file. */
+    enum class DateOrder { AUTO, DMY, MDY }
+
+    /**
+     * QIF (Microsoft Money, Quicken): D date, T amount, M memo, P payee, N action, Q quantity; ^ ends a record.
+     * QIF dates are month/day in the US and day/month in French or British exports. With AUTO the order is
+     * decided for the whole file: a first number above 12 means day/month, a second number above 12 means
+     * month/day; when every date is ambiguous, [ambiguous] is used.
+     */
+    fun qif(text: String, order: DateOrder = DateOrder.AUTO, ambiguous: DateOrder = DateOrder.MDY): List<ParsedRow> {
+        class Raw(val date: String, val amount: BigDecimal, val qty: BigDecimal?, val action: String?, val comment: String?)
+        val raws = mutableListOf<Raw>()
+        var date: String? = null; var amount: BigDecimal? = null; var memo: String? = null; var payee: String? = null
         var qty: BigDecimal? = null; var action: String? = null
         for (raw in text.lines()) {
             val line = raw.trim()
             if (line.isEmpty() || line.startsWith("!")) continue
             val v = line.drop(1)
             when (line[0]) {
-                'D' -> date = qifDate(v)
+                'D' -> date = v
                 'T', 'U' -> amount = number(v, if (v.contains(',') && !v.contains('.')) "," else ".")
                 'M' -> memo = v
                 'P' -> payee = v
                 'Q' -> qty = number(v, ".")
                 'N' -> action = v
                 '^' -> {
-                    if (date != null && amount != null) rows += ParsedRow(date, amount, qty, action, listOfNotNull(payee, memo).joinToString(" · ").ifBlank { null })
+                    if (date != null && amount != null) raws += Raw(date, amount, qty, action, listOfNotNull(payee, memo).joinToString(" · ").ifBlank { null })
                     date = null; amount = null; memo = null; payee = null; qty = null; action = null
                 }
             }
         }
-        return rows
+        val parts = raws.map { qifDateParts(it.date) }
+        val resolved = when (order) {
+            DateOrder.DMY, DateOrder.MDY -> order
+            DateOrder.AUTO -> {
+                val dayFirst = parts.any { it[0] > 12 }
+                val monthFirst = parts.any { it[1] > 12 }
+                require(!(dayFirst && monthFirst)) { "Inconsistent QIF dates: some are day/month, others month/day" }
+                when { dayFirst -> DateOrder.DMY; monthFirst -> DateOrder.MDY; else -> ambiguous.takeIf { it != DateOrder.AUTO } ?: DateOrder.MDY }
+            }
+        }
+        return raws.mapIndexed { i, r ->
+            val (a, b, year) = parts[i]
+            val d = runCatching { if (resolved == DateOrder.DMY) LocalDate.of(year, b, a) else LocalDate.of(year, a, b) }
+                .getOrElse { throw IllegalArgumentException("Invalid QIF date ${r.date}") }
+            ParsedRow(d, r.amount, r.qty, r.action, r.comment)
+        }
     }
 
-    private fun qifDate(v: String): LocalDate {
+    /** Splits a QIF date (1/31'2024, 31/01/24, 01.31.2024...) into its two first numbers and a 4-digit year. */
+    private fun qifDateParts(v: String): List<Int> {
         val s = v.replace("'", "/").replace(" ", "")
         val parts = s.split('/', '-', '.')
-        require(parts.size == 3) { "Invalid QIF date $v" }
+        require(parts.size == 3 && parts.all { p -> p.isNotEmpty() && p.all { it.isDigit() } }) { "Invalid QIF date $v" }
         val (a, b, c) = parts.map { it.toInt() }
         val year = if (c < 100) (if (c < 70) 2000 + c else 1900 + c) else c
-        // QIF is usually month/day/year; a first number above 12 means day/month/year.
-        return if (a > 12) LocalDate.of(year, b, a) else LocalDate.of(year, a, b)
+        return listOf(a, b, year)
     }
 
     /** OFX / QFX (SGML or XML): STMTTRN with DTPOSTED, TRNAMT, NAME, MEMO, and UNITS for investment lines. */

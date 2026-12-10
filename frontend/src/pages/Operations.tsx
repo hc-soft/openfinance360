@@ -173,6 +173,7 @@ function ImportForm({ positions, onDone }: { positions: Position[]; onDone: () =
   const [positionId, setPositionId] = useState(positions[0]?.positionId ?? 0)
   const [format, setFormat] = useState('CSV')
   const [file, setFile] = useState<File | null>(null)
+  const [dateOrder, setDateOrder] = useState('AUTO')
   const [institution, setInstitution] = useState('')
   const [m, setM] = useState<Mapping>({ delimiter: ';', skipRows: 1, dateColumn: '0', dateFormat: 'dd/MM/yyyy', amountColumn: '1', debitColumn: '', quantityColumn: '', typeColumn: '', commentColumn: '2', decimalSeparator: ',' })
   const [rows, setRows] = useState<(PreviewRow & { keep: boolean })[] | null>(null)
@@ -182,6 +183,11 @@ function ImportForm({ positions, onDone }: { positions: Position[]; onDone: () =
     fd.append('file', file!)
     const clean = Object.fromEntries(Object.entries(m).filter(([, v]) => v !== ''))
     const p = new URLSearchParams({ positionId: String(positionId), format, mapping: JSON.stringify(clean) })
+    if (format === 'QIF') {
+      p.set('dateOrder', dateOrder)
+      // When every date of the file is ambiguous (day and month both 12 or less), follow the user's language.
+      p.set('ambiguousDateOrder', app.lang.startsWith('en') ? 'MDY' : 'DMY')
+    }
     if (format === 'CSV' && institution) await api('PUT', '/import/mappings', { institution, mapping: clean })
     return api<{ fileName: string; rows: PreviewRow[] }>('POST', `/import/preview?${p}`, fd)
   }, (r) => { setFileName(r.fileName); setRows(r.rows.map((x) => ({ ...x, keep: !x.duplicate }))) })
@@ -195,6 +201,15 @@ function ImportForm({ positions, onDone }: { positions: Position[]; onDone: () =
         <Field label={t('ops.position')}><select value={positionId} onChange={(e) => setPositionId(Number(e.target.value))}>{positions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}</select></Field>
         <Field label={t('ops.format')}><select value={format} onChange={(e) => setFormat(e.target.value)}><option>CSV</option><option>QIF</option><option>OFX</option></select></Field>
         <Field label={t('ops.file')}><input type="file" accept=".csv,.txt,.qif,.ofx,.qfx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
+        {format === 'QIF' && (
+          <Field label={t('ops.dateOrder')}>
+            <select value={dateOrder} onChange={(e) => setDateOrder(e.target.value)}>
+              <option value="AUTO">{t('ops.dateOrderAuto')}</option>
+              <option value="DMY">{t('ops.dateOrderDMY')}</option>
+              <option value="MDY">{t('ops.dateOrderMDY')}</option>
+            </select>
+          </Field>
+        )}
       </div>
       {format === 'CSV' && (
         <>

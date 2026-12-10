@@ -59,13 +59,19 @@ class ImportController(
         @RequestParam(defaultValue = "CSV") format: String,
         @RequestParam(required = false) mapping: String?,
         @RequestParam(defaultValue = "UTF-8") encoding: String,
+        @RequestParam(defaultValue = "AUTO") dateOrder: String,
+        @RequestParam(defaultValue = "MDY") ambiguousDateOrder: String,
     ): Preview {
         permissions.requireWritePosition(ws, positionId)
         val text = String(file.bytes, Charset.forName(encoding))
         val rows = try {
             when (format.uppercase()) {
                 "CSV" -> Parsers.csv(text, mapping?.let { mapper.readValue(it, CsvMapping::class.java) } ?: CsvMapping())
-                "QIF" -> Parsers.qif(text)
+                "QIF" -> Parsers.qif(
+                    text,
+                    runCatching { Parsers.DateOrder.valueOf(dateOrder.uppercase()) }.getOrDefault(Parsers.DateOrder.AUTO),
+                    runCatching { Parsers.DateOrder.valueOf(ambiguousDateOrder.uppercase()) }.getOrDefault(Parsers.DateOrder.MDY),
+                )
                 "OFX", "QFX" -> Parsers.ofx(text)
                 else -> throw BadRequestException("unknown_format", "Unknown format")
             }
