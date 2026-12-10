@@ -222,6 +222,8 @@ alongside the dev database. Then:
 docker compose up -d --build --wait
 ```
 
+`deploy\openfinance360.bat` does all of this in one double-click (see [INSTALL.md](../deploy/INSTALL.md#quick-start-on-a-windows-pc)).
+
 Open http://localhost:8080. `docker compose logs -f backend` shows the backend log; `docker compose down` stops everything
 (add `-v` to also delete the data).
 
