@@ -4,9 +4,13 @@ export const num = (v: Dec | null | undefined): number => (v == null ? 0 : typeo
 
 const MASK = '•••'
 
+/** Operations show the exact amount (cents) and the unit price as stored; other figures are rounded to the unit. */
+export const OP_DIGITS = 2
+export const UNIT_PRICE_DIGITS = 6
+
 export interface Fmt {
   money: (v: Dec | null | undefined, currency?: string, digits?: number) => string
-  signedMoney: (v: Dec | null | undefined, currency?: string) => string
+  signedMoney: (v: Dec | null | undefined, currency?: string, digits?: number) => string
   pct: (v: Dec | null | undefined, signed?: boolean) => string
   number: (v: Dec | null | undefined, digits?: number) => string
   date: (iso: string | null | undefined, style?: 'short' | 'medium' | 'long') => string
@@ -21,12 +25,12 @@ export function makeFmt(locale: string, defaultCurrency: string, hidden: boolean
     v == null ? '—' : hidden ? MASK : moneyFmt(currency, digits).format(num(v))
   return {
     money,
-    signedMoney: (v, currency = defaultCurrency) => {
+    signedMoney: (v, currency = defaultCurrency, digits = 0) => {
       if (v == null) return '—'
       const n = num(v)
       const arrow = n > 0 ? '▲ ' : n < 0 ? '▼ ' : ''
       if (hidden) return arrow + MASK
-      const s = moneyFmt(currency, 0).format(Math.abs(n))
+      const s = moneyFmt(currency, digits).format(Math.abs(n))
       return `${arrow}${n > 0 ? '+' : n < 0 ? '−' : ''}${s}`
     },
     pct: (v, signed = true) => {

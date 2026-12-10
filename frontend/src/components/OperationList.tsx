@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { useWrite } from '../api/hooks'
 import type { Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
-import { num, tone } from '../lib/format'
+import { num, OP_DIGITS, tone, UNIT_PRICE_DIGITS } from '../lib/format'
 import { OperationForm } from './Forms'
 import { Confirm, Modal } from './Ui'
 
@@ -34,9 +34,9 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
                 <td className="left">{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}{o.transferId && <span className="sub">↔ {t('ops.linked')}</span>}</td>
                 {showAccount && <td className="left">{o.accountName} › {o.assetCode}</td>}
                 <td className={o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)} style={{ fontWeight: 500 }}>
-                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, 2) : app.fmt.signedMoney(o.amount)}
+                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, OP_DIGITS) : app.fmt.signedMoney(o.amount, undefined, OP_DIGITS)}
                 </td>
-                <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, 4)}</span>}</td>
+                <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity, 8) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, UNIT_PRICE_DIGITS)}</span>}</td>
                 <td className="left muted" style={{ maxWidth: 260 }}>{o.comment}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {write && <button className="btn ghost small" onClick={() => setEditing(o)}>{t('app.edit')}</button>}
@@ -51,7 +51,7 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
         {editing && <OperationForm positions={positions} operation={editing} onDone={() => setEditing(null)} />}
       </Modal>
       {deleting && (
-        <Confirm text={t('app.confirmDelete', { name: `${app.label(app.byCode('OPERATION_TYPE', deleting.operationTypeCode))} ${app.fmt.money(Math.abs(num(deleting.amount)))}` })}
+        <Confirm text={t('app.confirmDelete', { name: `${app.label(app.byCode('OPERATION_TYPE', deleting.operationTypeCode))} ${app.fmt.money(Math.abs(num(deleting.amount)), undefined, OP_DIGITS)}` })}
           onClose={() => setDeleting(null)} onConfirm={() => del.mutate(deleting.operationId)} />
       )}
     </>

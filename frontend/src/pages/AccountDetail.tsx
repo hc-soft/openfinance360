@@ -10,7 +10,7 @@ import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
 import { Confirm, ErrorBox, Field, Loading, Modal, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { num, tone } from '../lib/format'
+import { num, OP_DIGITS, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
 
@@ -106,7 +106,7 @@ export default function AccountDetail() {
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
                 <div style={{ minWidth: 0 }}><p><span style={{ fontWeight: 500 }}>{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}</span> · {o.assetCode}</p>{o.comment && <p className="small muted">{o.comment}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
-                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency) : app.fmt.signedMoney(o.amount, a.currency)}
+                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>
               </div>
             ))}

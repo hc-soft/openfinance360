@@ -7,7 +7,7 @@ import { IncomeForm, OperationForm, TransferForm } from '../components/Forms'
 import { OperationTable } from '../components/OperationList'
 import { ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { num, today, tone } from '../lib/format'
+import { num, OP_DIGITS, today, tone } from '../lib/format'
 
 export default function Operations() {
   const app = useApp()
@@ -102,7 +102,7 @@ function DueTemplates() {
           <div className="alloc-row">
             <span className="num small muted" style={{ width: 90 }}>{app.fmt.date(r.nextDate, 'short')}</span>
             <span className="grow">{app.label(r.operationTypeId)} · {name(r.positionId)?.accountName} › {name(r.positionId)?.assetCode}{r.destinationPositionId ? ` → ${name(r.destinationPositionId)?.assetCode}` : ''}</span>
-            <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, 2)}</span>
+            <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
             {isMarket(r) && open !== r.recurringTemplateId
               ? <button className="btn small primary" onClick={() => { setOpen(r.recurringTemplateId); setUnits({ quantity: '', unitPrice: '' }) }}>{t('ops.confirm')}</button>
               : open !== r.recurringTemplateId && <button className="btn small primary" disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</button>}
@@ -140,7 +140,7 @@ function RecurringEditor({ positions }: { positions: Position[] }) {
       {(list.data ?? []).map((r) => (
         <div key={r.recurringTemplateId} className="alloc-row">
           <span className="grow">{app.label(r.operationTypeId)} · {pname(r.positionId)}{r.destinationPositionId ? ` → ${pname(r.destinationPositionId)}` : ''}<span className="small muted"> · {t(`ops.${r.frequency}`)} · {app.fmt.date(r.nextDate, 'short')}</span></span>
-          <span className="num">{app.fmt.money(r.amount, undefined, 2)}</span>
+          <span className="num">{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
           <button className="btn ghost small danger" onClick={() => del.mutate(r.recurringTemplateId)}>{t('app.delete')}</button>
         </div>
       ))}
@@ -250,8 +250,8 @@ function ImportForm({ positions, onDone }: { positions: Position[]; onDone: () =
                   <td><input type="checkbox" checked={r.keep} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)))} aria-label={r.comment ?? r.date} /></td>
                   <td>{app.fmt.date(r.date, 'short')}{r.duplicate && <span className="sub loss">{t('ops.duplicate')}</span>}</td>
                   <td className="left">{app.label(r.operationTypeId)}</td>
-                  <td className={tone(r.amount)}>{app.fmt.signedMoney(r.amount)}</td>
-                  <td>{r.quantity != null ? app.fmt.number(num(r.quantity)) : ''}</td>
+                  <td className={tone(r.amount)}>{app.fmt.signedMoney(r.amount, undefined, OP_DIGITS)}</td>
+                  <td>{r.quantity != null ? app.fmt.number(num(r.quantity), 8) : ''}</td>
                   <td className="left muted">{r.comment}</td>
                 </tr>
               ))}
