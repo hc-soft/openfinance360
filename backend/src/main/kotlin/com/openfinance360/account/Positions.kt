@@ -2,6 +2,7 @@ package com.openfinance360.account
 
 import com.openfinance360.asset.AssetRequest
 import com.openfinance360.asset.AssetService
+import com.openfinance360.asset.CategoryService
 import com.openfinance360.calc.InterestMethod
 import com.openfinance360.calc.ValuationMode
 import com.openfinance360.common.BadRequestException
@@ -9,6 +10,7 @@ import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.date
 import com.openfinance360.common.dateOrNull
+import com.openfinance360.common.longArray
 import com.openfinance360.common.longOrNull
 import com.openfinance360.history.RecomputeQueue
 import com.openfinance360.security.PermissionService
@@ -38,6 +40,10 @@ data class Position(
     val rateCycle: String,
     val incomeDestinationPositionId: Long?,
     val closed: Boolean,
+    /** Effective category values: the position's own, else its asset's, per dimension. */
+    val categoryTagIds: List<Long> = emptyList(),
+    /** Category values set on the position itself, overriding the asset's. */
+    val categoryOverrideIds: List<Long> = emptyList(),
 ) {
     val displayName get() = "$accountName › $assetCode"
 }
@@ -50,6 +56,8 @@ data class PositionRequest(
     val rateCycle: String? = null,
     val incomeDestinationPositionId: Long? = null,
     val closed: Boolean = false,
+    /** Category values overriding the asset's; null keeps the current ones. */
+    val categoryOverrideIds: List<Long>? = null,
 )
 
 data class PositionRate(
@@ -63,9 +71,10 @@ class PositionService(
     private val permissions: PermissionService,
     private val assets: AssetService,
     private val queue: RecomputeQueue,
+    private val categories: CategoryService,
 ) {
     private val select = """
-        select p.*, ac.name as account_name, ac.currency as account_currency, a.name as asset_name, a.code as asset_code,
+        select p.*, ${CategoryService.POSITION_TAGS} as category_tag_ids, ${CategoryService.POSITION_OVERRIDES} as category_override_ids, ac.name as account_name, ac.currency as account_currency, a.name as asset_name, a.code as asset_code,
                a.asset_class_id, c.code as class_code, a.family_id, a.currency as asset_currency, a.valuation_mode,
                a.interest_method as asset_interest_method, a.capitalisation
         from position p join account ac on ac.account_id = p.account_id join asset a on a.asset_id = p.asset_id
@@ -79,6 +88,7 @@ class PositionService(
             rs.longOrNull("family_id"), rs.getString("asset_currency"), ValuationMode.valueOf(rs.getString("valuation_mode")),
             override ?: InterestMethod.valueOf(rs.getString("asset_interest_method")), override,
             rs.getString("rate_cycle") ?: rs.getString("capitalisation"), rs.longOrNull("income_destination_position_id"), rs.getBoolean("closed"),
+            rs.longArray("category_tag_ids"), rs.longArray("category_override_ids"),
         )
     }
 
@@ -123,6 +133,7 @@ class PositionService(
                values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning position_id""",
         ).args(ws.workspaceId, accountId, assetId, req.interestMethod?.name, req.rateCycle, req.incomeDestinationPositionId, req.closed, ws.actor, ws.actor)
             .query(Long::class.java).single()
+        req.categoryOverrideIds?.let { categories.setPositionTags(ws, id, it) }
         return find(ws.workspaceId, id)
     }
 
@@ -135,6 +146,7 @@ class PositionService(
             """update position set interest_method = ?, rate_cycle = ?, income_destination_position_id = ?, closed = ?, updated_at = now(), updated_by = ?
                where position_id = ? and workspace_id = ?""",
         ).args(req.interestMethod?.name, req.rateCycle, req.incomeDestinationPositionId, req.closed, ws.actor, id, ws.workspaceId).update()
+        req.categoryOverrideIds?.let { categories.setPositionTags(ws, id, it) }
         val after = find(ws.workspaceId, id)
         if (after.interestMethod != before.interestMethod) queue.enqueuePosition(ws.workspaceId, id, null)
         return after

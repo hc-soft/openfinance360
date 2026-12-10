@@ -3,6 +3,7 @@ package com.openfinance360.list
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
+import com.openfinance360.common.longOrNull
 import com.openfinance360.security.Ws
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -22,7 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.ObjectMapper
 
-val LIST_TYPES = listOf("ACCOUNT_TYPE", "ASSET_CLASS", "OPERATION_TYPE", "FAMILY", "TAG")
+val LIST_TYPES = listOf("ACCOUNT_TYPE", "ASSET_CLASS", "OPERATION_TYPE", "FAMILY", "TAG_DIMENSION", "TAG")
 
 data class ListValue(
     val listValueId: Long,
@@ -34,6 +35,8 @@ data class ListValue(
     val attributes: Map<String, Any?>,
     /** locale -> label */
     val labels: Map<String, String>,
+    /** TAG values: the dimension (TAG_DIMENSION value) they belong to. */
+    val parentId: Long? = null,
 )
 
 data class ListValueRequest(
@@ -42,6 +45,8 @@ data class ListValueRequest(
     val active: Boolean = true,
     val attributes: Map<String, Any?> = emptyMap(),
     val labels: Map<String, String> = emptyMap(),
+    /** Required for TAG values: their dimension. Cannot change afterwards. */
+    val parentId: Long? = null,
 )
 
 data class Currency(val currencyId: Long, val code: String, val symbol: String, val decimals: Int, val active: Boolean)
@@ -67,6 +72,7 @@ class ListService(private val jdbc: JdbcClient, private val mapper: ObjectMapper
                 rs.getBoolean("system"), rs.getBoolean("active"),
                 mapper.readValue(rs.getString("attributes"), Map::class.java) as Map<String, Any?>,
                 labels[rs.getLong("list_value_id")] ?: emptyMap(),
+                rs.longOrNull("parent_id"),
             )
         }.list()
     }
@@ -91,10 +97,15 @@ class ListService(private val jdbc: JdbcClient, private val mapper: ObjectMapper
     @Transactional
     fun create(ws: Ws, type: String, req: ListValueRequest): ListValue {
         if (type !in LIST_TYPES) throw NotFoundException("List")
+        val parentId = if (type == "TAG") {
+            val p = req.parentId ?: throw BadRequestException("dimension_required", "A tag belongs to a category")
+            requireOf(ws.workspaceId, "TAG_DIMENSION", p)
+            p
+        } else null
         val id = jdbc.sql(
-            """insert into list_value (workspace_id, list_type_id, code, sort_order, active, attributes, created_by, updated_by)
-               select ?, list_type_id, ?, ?, ?, ?::jsonb, ?, ? from list_type where code = ? returning list_value_id""",
-        ).args(ws.workspaceId, req.code, req.sortOrder, req.active, mapper.writeValueAsString(req.attributes), ws.actor, ws.actor, type)
+            """insert into list_value (workspace_id, list_type_id, code, sort_order, active, attributes, parent_id, created_by, updated_by)
+               select ?, list_type_id, ?, ?, ?, ?::jsonb, ?, ?, ? from list_type where code = ? returning list_value_id""",
+        ).args(ws.workspaceId, req.code, req.sortOrder, req.active, mapper.writeValueAsString(req.attributes), parentId, ws.actor, ws.actor, type)
             .query(Long::class.java).single()
         saveLabels(ws, id, req.labels)
         return get(ws.workspaceId, id)

@@ -151,6 +151,7 @@ An asset is a security or support, defined once per workspace and reused by ever
 | `currency` | Quotation currency |
 | `family` | Free grouping for dashboards, e.g. "ETF MSCI World" grouping several World ETFs; list defined later when data is loaded |
 | `tags` | Free tags |
+| categories | One value per category dimension (workspace list `TAG_DIMENSION`, values in list `TAG`), e.g. Purpose = Emergency fund / Investment, Risk level = Defensive / Aggressive. A position can override its asset's value per dimension. Dashboards show the allocation per category and can filter on category values |
 | `url` | Optional link to the asset's page |
 | `interest_method` | For `BALANCE` assets only, see 4.6 |
 | `last_price`, `last_price_date` | Read-only, derived from the price history |

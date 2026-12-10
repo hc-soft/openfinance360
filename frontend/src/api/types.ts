@@ -13,6 +13,8 @@ export interface Permissions {
 export interface ListValue {
   listValueId: number; listType: string; code: string; sortOrder: number; system: boolean; active: boolean
   attributes: Record<string, unknown>; labels: Record<string, string>
+  /** TAG values: their category (TAG_DIMENSION value). */
+  parentId?: number | null
 }
 export interface Currency { currencyId: number; code: string; symbol: string; decimals: number; active: boolean }
 export interface Workspace {
@@ -39,6 +41,7 @@ export interface Asset {
   assetClassId: number; assetClassCode: string; valuationMode: ValuationMode; priceSource: string; currency: string
   familyId: number | null; tags: string[]; url: string | null; interestMethod: InterestMethod; capitalisation: string
   lastPrice: Dec | null; lastPriceDate: string | null; lastFetchFailed: boolean; positionCount: number
+  categoryTagIds: number[]
 }
 export interface AssetPrice {
   assetPriceId: number; assetId: number; assetCode: string; isin: string | null; priceKey: string | null
@@ -49,6 +52,8 @@ export interface Position {
   assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; valuationMode: ValuationMode
   interestMethod: InterestMethod; interestMethodOverride: InterestMethod | null; rateCycle: string
   incomeDestinationPositionId: number | null; closed: boolean
+  /** Effective category values (own, else the asset's); overrides are those set on the position. */
+  categoryTagIds: number[]; categoryOverrideIds: number[]
 }
 export interface PositionSummary {
   value: Dec; quantity: Dec | null; price: Dec | null; netDeposits: Dec; costBasis: Dec; accruedInterest: Dec
@@ -74,12 +79,13 @@ export interface PositionLine {
   positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
   assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; closed: boolean
   value: Dec; netDeposits: Dec; totalGain: Dec; accruedInterest: Dec; quantity: Dec | null; price: Dec | null
-  estimated: boolean; weight: Dec | null
+  estimated: boolean; weight: Dec | null; categoryTagIds: number[]
 }
-export interface Allocation { key: string; id: number | null; value: Dec; weight: Dec | null }
+export interface Allocation { key: string; id?: number | null; value: Dec; weight: Dec | null }
+export interface CategoryAllocation { dimensionId: number; items: Allocation[] }
 export interface GlobalDashboard {
   summary: Summary; series: SeriesPoint[]; gainByClass: GroupSeries[]; positions: PositionLine[]
-  allocationByClass: Allocation[]; allocationByAccount: Allocation[]
+  allocationByClass: Allocation[]; allocationByAccount: Allocation[]; allocationByCategory: CategoryAllocation[]
 }
 export interface AssetRow {
   assetId: number; assetName: string; assetCode: string; familyId: number | null; positionIds: number[]

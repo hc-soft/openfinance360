@@ -41,6 +41,7 @@ export default function AssetDetail() {
           <p className="crumb"><Link to="/assets">{t('assets.title')}</Link> › {app.label(asset.assetClassId)}</p>
           <h1>{asset.name}</h1>
           <p className="subtitle">{[asset.code, asset.isin, asset.priceKey, asset.currency, t(`assets.${asset.valuationMode}`)].filter(Boolean).join(' · ')}
+            {asset.categoryTagIds.length > 0 && <> · {asset.categoryTagIds.map((c) => app.label(c)).join(' · ')}</>}
             {asset.url && <> · <a href={asset.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{t('positions.openLink')} <Icon.external /></a></>}</p>
         </div>
         <div className="toolbar">

@@ -31,10 +31,11 @@ class ScopeParams {
     var classes: List<Long>? = null
     var families: List<Long>? = null
     var assets: List<Long>? = null
+    var tags: List<Long>? = null
 
     fun scope() = Scope(
         currency, accounts.orEmpty().toSet(), positions.orEmpty().toSet(), holders.orEmpty().toSet(), classes.orEmpty().toSet(),
-        families.orEmpty().toSet(), assets.orEmpty().toSet(), period, from,
+        families.orEmpty().toSet(), assets.orEmpty().toSet(), period, from, tags.orEmpty().toSet(),
     )
 }
 
@@ -45,6 +46,7 @@ data class GlobalDashboard(
     val positions: List<PositionLine>,
     val allocationByClass: List<Allocation>,
     val allocationByAccount: List<Allocation>,
+    val allocationByCategory: List<CategoryAllocation>,
 )
 
 data class DetailedDashboard(val valueByFamily: List<GroupSeries>, val assets: List<AssetRow>)
@@ -81,6 +83,7 @@ class DashboardController(
             dashboards.summary(ws, s), dashboards.series(ws, s), dashboards.gainBy(ws, s) { it.assetClassCode }, lines,
             dashboards.allocation(lines) { it.assetClassCode to it.assetClassId },
             dashboards.allocation(lines) { it.accountName to it.accountId },
+            dashboards.allocationByCategory(ws, lines),
         )
     }
 

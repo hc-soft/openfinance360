@@ -3,6 +3,7 @@ package com.openfinance360.dashboard
 import com.openfinance360.account.AccountService
 import com.openfinance360.account.Position
 import com.openfinance360.account.PositionService
+import com.openfinance360.asset.CategoryService
 import com.openfinance360.asset.PriceJob
 import com.openfinance360.history.HistoryService
 import com.openfinance360.history.RecomputeQueue
@@ -23,6 +24,8 @@ data class Scope(
     val assetIds: Set<Long> = emptySet(),
     val period: String? = null,
     val from: LocalDate? = null,
+    /** Category values: a position must match one of the chosen values of each dimension concerned. */
+    val tagIds: Set<Long> = emptySet(),
 )
 
 data class Summary(
@@ -66,9 +69,13 @@ data class PositionLine(
     val price: BigDecimal?,
     val estimated: Boolean,
     val weight: BigDecimal?,
+    val categoryTagIds: List<Long> = emptyList(),
 )
 
 data class Allocation(val key: String, val id: Long?, val value: BigDecimal, val weight: BigDecimal?)
+
+/** Allocation over the values of one category dimension; the item with a null id holds untagged positions. */
+data class CategoryAllocation(val dimensionId: Long, val items: List<Allocation>)
 
 data class AssetRow(
     val assetId: Long,
@@ -93,6 +100,7 @@ class DashboardService(
     private val workspaces: WorkspaceService,
     private val priceJob: PriceJob,
     private val queue: RecomputeQueue,
+    private val categories: CategoryService,
 ) {
     private val mc = MathContext.DECIMAL64
 
@@ -101,13 +109,16 @@ class DashboardService(
     /** Visible positions matching the filters (all currencies). */
     fun selected(ws: Ws, s: Scope): List<Position> {
         val holderByAccount = if (s.holderIds.isEmpty()) emptyMap() else accounts.list(ws).associate { it.accountId to it.holderId }
+        val tagDims = if (s.tagIds.isEmpty()) emptyMap() else categories.dimensions(ws.workspaceId)
+        val wanted = s.tagIds.groupBy { tagDims[it] }.filterKeys { it != null }.values.map { it.toSet() }
         return positions.visible(ws).filter { p ->
             (s.accountIds.isEmpty() || p.accountId in s.accountIds) &&
                 (s.positionIds.isEmpty() || p.positionId in s.positionIds) &&
                 (s.holderIds.isEmpty() || holderByAccount[p.accountId] in s.holderIds) &&
                 (s.classIds.isEmpty() || p.assetClassId in s.classIds) &&
                 (s.familyIds.isEmpty() || p.familyId in s.familyIds) &&
-                (s.assetIds.isEmpty() || p.assetId in s.assetIds)
+                (s.assetIds.isEmpty() || p.assetId in s.assetIds) &&
+                wanted.all { tags -> p.categoryTagIds.any { it in tags } }
         }
     }
 
@@ -192,9 +203,17 @@ class DashboardService(
                 p.positionId, p.accountId, p.accountName, p.assetId, p.assetName, p.assetCode, p.assetClassId, p.assetClassCode, p.familyId,
                 p.currency, p.closed, v, f?.netDeposits ?: BigDecimal.ZERO, f?.totalGain ?: BigDecimal.ZERO,
                 f?.accruedInterest ?: BigDecimal.ZERO, f?.quantity, f?.price, f?.estimated ?: false,
-                if (total.signum() > 0) v.divide(total, mc) else null,
+                if (total.signum() > 0) v.divide(total, mc) else null, p.categoryTagIds,
             )
         }.sortedByDescending { it.value }
+    }
+
+    /** One allocation per category dimension, over the positions' effective values. */
+    fun allocationByCategory(ws: Ws, lines: List<PositionLine>): List<CategoryAllocation> {
+        val dims = categories.dimensions(ws.workspaceId)
+        return dims.values.distinct().sorted().map { dim ->
+            CategoryAllocation(dim, allocation(lines) { l -> l.categoryTagIds.firstOrNull { dims[it] == dim }.let { (it?.toString() ?: "") to it } })
+        }
     }
 
     fun allocation(lines: List<PositionLine>, key: (PositionLine) -> Pair<String, Long?>): List<Allocation> {

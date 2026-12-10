@@ -17,6 +17,48 @@ function Actions({ onCancel, busy }: { onCancel: () => void; busy?: boolean }) {
   )
 }
 
+/** Active categories (TAG_DIMENSION) and their active values (TAG), in list order. */
+export function useCategories() {
+  const app = useApp()
+  return useMemo(() => {
+    const tags = (app.lists.TAG ?? []).filter((v) => v.active && v.parentId != null)
+    return (app.lists.TAG_DIMENSION ?? []).filter((d) => d.active)
+      .map((d) => ({ dimension: d, values: tags.filter((v) => v.parentId === d.listValueId) }))
+      .filter((c) => c.values.length > 0)
+  }, [app.lists])
+}
+
+/**
+ * One select per category. `value` holds the chosen tag ids (one per category at most).
+ * With `inherited` (the asset's values), an empty choice shows the value the position inherits.
+ */
+export function CategoryFields({ value, onChange, inherited }: { value: number[]; onChange: (v: number[]) => void; inherited?: number[] }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const cats = useCategories()
+  if (cats.length === 0) return null
+  return (
+    <div className="row">
+      {cats.map(({ dimension, values }) => {
+        const ids = values.map((v) => v.listValueId)
+        const current = value.find((id) => ids.includes(id))
+        const fromAsset = inherited?.find((id) => ids.includes(id))
+        return (
+          <Field key={dimension.listValueId} label={app.label(dimension)}>
+            <select value={current ?? ''} onChange={(e) => {
+              const rest = value.filter((id) => !ids.includes(id))
+              onChange(e.target.value ? [...rest, Number(e.target.value)] : rest)
+            }}>
+              <option value="">{inherited ? t('categories.inherit', { value: fromAsset ? app.label(fromAsset) : '—' }) : '—'}</option>
+              {values.map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
+            </select>
+          </Field>
+        )
+      })}
+    </div>
+  )
+}
+
 export function CurrencySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { t } = useTranslation()
   const cur = useGet<Currency[]>('/currencies')
@@ -155,6 +197,7 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
         </Field>
         <Field label={t('assets.tags')}><input value={value.tags.join(', ')} onChange={(e) => set({ tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
       </div>
+      <CategoryFields value={value.categoryTagIds ?? []} onChange={(categoryTagIds) => set({ categoryTagIds })} />
       <Field label={t('assets.url')}><input type="url" value={value.url ?? ''} onChange={(e) => set({ url: e.target.value })} /></Field>
     </>
   )
@@ -163,11 +206,11 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
 export interface AssetDraft {
   name: string; code: string; isin?: string | null; priceKey?: string | null; assetClassId: number; valuationMode?: string
   priceSource: string; currency?: string; familyId?: number | null; tags: string[]; url?: string | null
-  interestMethod: string; capitalisation: string
+  interestMethod: string; capitalisation: string; categoryTagIds?: number[]
 }
 
 export function assetDraft(a?: Asset, defaultClass?: number): AssetDraft {
-  return a ? { ...a } : { name: '', code: '', assetClassId: defaultClass ?? 0, priceSource: 'MANUAL', tags: [], interestMethod: 'NONE', capitalisation: 'YEAR_END' }
+  return a ? { ...a } : { name: '', code: '', assetClassId: defaultClass ?? 0, priceSource: 'MANUAL', tags: [], interestMethod: 'NONE', capitalisation: 'YEAR_END', categoryTagIds: [] }
 }
 
 export function AssetForm({ asset, onDone }: { asset?: Asset; onDone: () => void }) {
@@ -194,7 +237,9 @@ export function PositionForm({ accountId, position, onDone }: { accountId: numbe
   const [draft, setDraft] = useState(assetDraft(undefined, app.lists.ASSET_CLASS?.[0]?.listValueId))
   const [p, setP] = useState({
     interestMethod: position?.interestMethodOverride ?? '', incomeDestinationPositionId: position?.incomeDestinationPositionId ?? 0, closed: position?.closed ?? false,
+    categoryOverrideIds: position?.categoryOverrideIds ?? [],
   })
+  const assetOf = (assets.data ?? []).find((a) => a.assetId === (position?.assetId ?? assetId))
   const save = useWrite(() => {
     const body = {
       assetId: position ? undefined : mode === 'pick' ? assetId : undefined,
@@ -202,6 +247,7 @@ export function PositionForm({ accountId, position, onDone }: { accountId: numbe
       interestMethod: p.interestMethod || null,
       incomeDestinationPositionId: p.incomeDestinationPositionId || null,
       closed: p.closed,
+      categoryOverrideIds: p.categoryOverrideIds,
     }
     return position ? api('PUT', `/positions/${position.positionId}`, body) : api('POST', `/accounts/${accountId}/positions`, body)
   }, onDone)
@@ -238,6 +284,12 @@ export function PositionForm({ accountId, position, onDone }: { accountId: numbe
           </select>
         </Field>
       </div>
+      {(position || mode === 'pick') && (
+        <div>
+          <p className="small muted" style={{ margin: '0 0 8px' }}>{t('categories.positionHint')}</p>
+          <CategoryFields value={p.categoryOverrideIds} inherited={assetOf?.categoryTagIds ?? []} onChange={(categoryOverrideIds) => setP({ ...p, categoryOverrideIds })} />
+        </div>
+      )}
       {position && <label className="check"><input type="checkbox" checked={p.closed} onChange={(e) => setP({ ...p, closed: e.target.checked })} />{t('positions.closed')}</label>}
       <Actions onCancel={onDone} busy={save.isPending} />
     </form>

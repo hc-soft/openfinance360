@@ -6,6 +6,7 @@ import { StackedChart } from '../components/Charts'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { scopeQuery, useApp } from '../lib/app'
+import { CategoryFilter } from './Dashboard'
 import { tone } from '../lib/format'
 
 export default function Detailed() {
@@ -14,8 +15,9 @@ export default function Detailed() {
   const period = usePeriodLabel()
   const [assets, setAssets] = useState<number[]>([])
   const [families, setFamilies] = useState<number[]>([])
+  const [tags, setTags] = useState<number[]>([])
   const assetList = useGet<Asset[]>('/assets')
-  const q = useGet<DetailedDashboard>(`/dashboard/detailed?${scopeQuery(app, { assets, families })}`)
+  const q = useGet<DetailedDashboard>(`/dashboard/detailed?${scopeQuery(app, { assets, families, tags })}`)
   const famOpts = (app.lists.FAMILY ?? []).map((f) => ({ id: -f.listValueId, label: app.label(f), group: t('filter.families') }))
   const assetOpts = (assetList.data ?? []).filter((a) => a.positionCount > 0).map((a) => ({ id: a.assetId, label: a.name, group: t('filter.assets') }))
   const sel = assets.length + families.length
@@ -28,6 +30,7 @@ export default function Detailed() {
           <MultiSelect label={sel ? t('filter.nAccounts', { count: sel }) : t('filter.allAssets')} options={[...famOpts, ...assetOpts]}
             value={[...families.map((f) => -f), ...assets]}
             onChange={(v) => { setFamilies(v.filter((x) => x < 0).map((x) => -x)); setAssets(v.filter((x) => x > 0)) }} />
+          <CategoryFilter value={tags} onChange={setTags} />
         </PeriodBar>
       </header>
       <ErrorBox error={q.error} />
