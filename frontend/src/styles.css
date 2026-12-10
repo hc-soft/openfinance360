@@ -102,6 +102,8 @@ button { cursor: pointer; }
 .user-menu select { min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); padding: 0 8px; }
 
 main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
+/* Large screens: let the content use more of the width (the per-asset table then shows every period). */
+@media (min-width: 1600px) { main.content { max-width: 1680px; } }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .page-head h1 { margin: 0; font-family: 'Inter Tight Variable', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .crumb { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
