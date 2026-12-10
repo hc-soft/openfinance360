@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, Currency, Holder, Member, Operation, Position } from '../api/types'
+import type { Account, Asset, Currency, Dec, Holder, Member, Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { ErrorBox, Field, InOut } from './Ui'
@@ -188,6 +188,16 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
           </Field>
         </div>
       )}
+      {mode !== 'MARKET_PRICE' && value.interestMethod !== 'NONE' && (
+        <div className="row">
+          <Field label={t('assets.socialCharges')} hint={t('assets.socialChargesHint')}>
+            <input type="number" step="any" min={0} max={100}
+              value={value.socialChargesRate == null ? '' : +(num(value.socialChargesRate) * 100).toFixed(4)}
+              placeholder={t('assets.socialChargesDefault', { rate: app.fmt.number(num(app.workspace?.socialChargesRate ?? 0.172) * 100, 1) + ' %' })}
+              onChange={(e) => set({ socialChargesRate: e.target.value === '' ? null : Number(e.target.value) / 100 })} />
+          </Field>
+        </div>
+      )}
       <div className="row">
         <Field label={t('assets.family')}>
           <select value={value.familyId ?? ''} onChange={(e) => set({ familyId: e.target.value ? Number(e.target.value) : null })}>
@@ -207,6 +217,7 @@ export interface AssetDraft {
   name: string; code: string; isin?: string | null; priceKey?: string | null; assetClassId: number; valuationMode?: string
   priceSource: string; currency?: string; familyId?: number | null; tags: string[]; url?: string | null
   interestMethod: string; capitalisation: string; categoryTagIds?: number[]
+  socialChargesRate?: Dec | null
 }
 
 export function assetDraft(a?: Asset, defaultClass?: number): AssetDraft {

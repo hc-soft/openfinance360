@@ -31,7 +31,7 @@ export interface Account {
 export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
 export interface AccountFigures {
   value: Dec; netDeposits: Dec; totalGain: Dec; simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
-  accruedInterest: Dec; periodGain: PeriodGain | null
+  accruedInterest: Dec; accruedInterestNet: Dec; periodGain: PeriodGain | null
 }
 export interface AccountWithFigures { account: Account; figures: AccountFigures; positionCount: number }
 export type ValuationMode = 'MARKET_PRICE' | 'BALANCE'
@@ -40,6 +40,8 @@ export interface Asset {
   assetId: number; name: string; code: string; isin: string | null; priceKey: string | null
   assetClassId: number; assetClassCode: string; valuationMode: ValuationMode; priceSource: string; currency: string
   familyId: number | null; tags: string[]; url: string | null; interestMethod: InterestMethod; capitalisation: string
+  /** Social charges rate on interest (0.172 = 17.2 %); null = the workspace rate. */
+  socialChargesRate: Dec | null
   lastPrice: Dec | null; lastPriceDate: string | null; lastFetchFailed: boolean; positionCount: number
   categoryTagIds: number[]
 }
@@ -54,6 +56,8 @@ export interface Position {
   incomeDestinationPositionId: number | null; closed: boolean
   /** Effective category values (own, else the asset's); overrides are those set on the position. */
   categoryTagIds: number[]; categoryOverrideIds: number[]
+  /** Effective social charges rate on interest: the asset's, else the workspace's. */
+  socialChargesRate: Dec
 }
 export interface PositionSummary {
   value: Dec; quantity: Dec | null; price: Dec | null; netDeposits: Dec; costBasis: Dec; accruedInterest: Dec
@@ -78,7 +82,7 @@ export interface GroupSeries { key: string; label: string | null; points: { firs
 export interface PositionLine {
   positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
   assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; closed: boolean
-  value: Dec; netDeposits: Dec; totalGain: Dec; accruedInterest: Dec; quantity: Dec | null; price: Dec | null
+  value: Dec; netDeposits: Dec; totalGain: Dec; accruedInterest: Dec; accruedInterestNet: Dec; quantity: Dec | null; price: Dec | null
   estimated: boolean; weight: Dec | null; categoryTagIds: number[]
 }
 export interface Allocation { key: string; id?: number | null; value: Dec; weight: Dec | null }

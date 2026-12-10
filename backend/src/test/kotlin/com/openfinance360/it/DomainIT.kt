@@ -36,6 +36,40 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `interest net of social charges uses each asset's rate, else the workspace's`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "Bank", "SAVINGS")
+        val livretA = position(admin, acc, "LIVRET_A", "SAVINGS", "DAILY", socialChargesRate = "0")
+        val taxable = position(admin, acc, "LIVRET_PLUS", "SAVINGS", "DAILY", socialChargesRate = "0.186")
+        val fund = position(admin, account(admin, "AV"), "FE", "EURO_FUND", "DAILY") // workspace rate (17.2 %)
+        val start = LocalDate.now().minusDays(30)
+        for (p in listOf(livretA, taxable, fund)) {
+            post(admin, "/api/v1/positions/$p/rates", mapOf("annualRate" to "0.03", "effectiveDate" to start.minusDays(1).toString()), 201)
+            op(admin, p, start.toString(), "DEPOSIT", "10000")
+        }
+        history.processQueue()
+
+        val lines = get(admin, "/api/v1/dashboard/positions").associateBy { it["positionId"].asLong() }
+        fun accrued(p: Long) = BigDecimal(lines.getValue(p)["accruedInterest"].asString())
+        fun net(p: Long) = BigDecimal(lines.getValue(p)["accruedInterestNet"].asString())
+        assertTrue(accrued(livretA).signum() > 0)
+        assertEquals(0, accrued(livretA).compareTo(net(livretA)))
+        assertTrue((accrued(taxable) * BigDecimal("0.814") - net(taxable)).abs() < BigDecimal("0.000001"))
+        assertTrue((accrued(fund) * BigDecimal("0.828") - net(fund)).abs() < BigDecimal("0.000001"))
+
+        val s = get(admin, "/api/v1/dashboard/summary?period=ALL")
+        val expected = net(livretA) + net(taxable) + net(fund)
+        assertEquals(0, expected.compareTo(BigDecimal(s["estimatedInterestNet"].asString())))
+        val a = get(admin, "/api/v1/accounts/$acc")["figures"]
+        assertEquals(0, (net(livretA) + net(taxable)).compareTo(BigDecimal(a["accruedInterestNet"].asString())))
+        assertEquals(0, BigDecimal("0.186").compareTo(BigDecimal(get(admin, "/api/v1/positions/$taxable")["position"]["socialChargesRate"].asString())))
+
+        val asset = get(admin, "/api/v1/positions/$fund")["position"]["assetId"].asLong()
+        put(admin, "/api/v1/assets/$asset", mapOf("name" to "FE", "code" to "FE", "assetClassId" to listId(admin, "ASSET_CLASS", "EURO_FUND"),
+            "interestMethod" to "DAILY", "socialChargesRate" to "1.5"), 400)
+    }
+
+    @Test
     fun `transfer is neutral on workspace net deposits`() {
         val admin = newWorkspace()
         val a = position(admin, account(admin, "Livret", "SAVINGS"), "LA", "SAVINGS")

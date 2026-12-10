@@ -172,7 +172,7 @@ server {
 1. Open `PUBLIC_URL` and sign in with an e-mail listed in `SERVER_ADMIN_EMAILS`. A first workspace is created for you.
 2. In **Users and holders**, add the other people by e-mail and choose their role (Administrator, User, Reader).
    They can sign in with any enabled provider that gives the same e-mail.
-3. In **Parameters**, set the summary e-mail and the social charges rate.
+3. In **Parameters**, set the summary e-mail and the default social charges rate (each asset can have its own, e.g. 0 % for Livret A, LDDS and LEP).
 
 ## 7. Backups
 

@@ -60,7 +60,7 @@ export default function PositionDetail() {
         {num(s.income) !== 0 && fig(t('positions.income'), app.fmt.money(s.income, p.currency))}
         {num(s.feesAndTaxes) !== 0 && fig(t('positions.feesTaxes'), app.fmt.money(s.feesAndTaxes, p.currency))}
         {!market && p.interestMethod !== 'NONE' && fig(t('positions.accrued'), app.fmt.money(s.accruedInterest, p.currency, 2),
-          t('dash.interestNet', { amount: app.fmt.money(num(s.accruedInterest) * (1 - num(app.workspace?.socialChargesRate ?? 0.172)), p.currency, 2) }))}
+          t('dash.interestNet', { amount: app.fmt.money(num(s.accruedInterest) * (1 - num(p.socialChargesRate)), p.currency, 2) }))}
         {num(s.withdrawalGainShare) !== 0 && fig(t('positions.withdrawalGain'), app.fmt.money(s.withdrawalGainShare, p.currency), t('positions.withdrawalGainHint'))}
       </section>
       <div className="grid-2" style={{ alignItems: 'flex-start' }}>

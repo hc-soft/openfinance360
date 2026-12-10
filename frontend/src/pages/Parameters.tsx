@@ -41,7 +41,7 @@ function WorkspaceSettings() {
         </div>
         <div className="row">
           <Field label={t('params.timezone')}><input value={f.timezone} onChange={(e) => setF({ ...f, timezone: e.target.value })} /></Field>
-          <Field label={t('params.socialCharges')}><input type="number" step="any" value={+(num(f.socialChargesRate) * 100).toFixed(4)} onChange={(e) => setF({ ...f, socialChargesRate: Number(e.target.value) / 100 })} /></Field>
+          <Field label={t('params.socialCharges')} hint={t('params.socialChargesHint')}><input type="number" step="any" value={+(num(f.socialChargesRate) * 100).toFixed(4)} onChange={(e) => setF({ ...f, socialChargesRate: Number(e.target.value) / 100 })} /></Field>
           <Field label={t('params.threshold')}><input type="number" step="any" value={f.closedPositionThreshold} onChange={(e) => setF({ ...f, closedPositionThreshold: e.target.value })} /></Field>
         </div>
         <label className="check"><input type="checkbox" checked={f.enabledPriceConnectors.includes('YAHOO')} onChange={(e) => setF({ ...f, enabledPriceConnectors: e.target.checked ? ['YAHOO'] : [] })} />{t('params.connectors')}: Yahoo Finance</label>

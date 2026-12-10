@@ -11,10 +11,11 @@ fun IntegrationTest.account(c: IntegrationTest.Caller, name: String, type: Strin
 
 fun IntegrationTest.position(
     c: IntegrationTest.Caller, accountId: Long, code: String, assetClass: String, interest: String = "NONE", priceSource: String = "MANUAL",
+    socialChargesRate: String? = null,
 ): Long {
     val asset = mapOf(
         "name" to "$code asset", "code" to code, "assetClassId" to listId(c, "ASSET_CLASS", assetClass),
-        "interestMethod" to interest, "priceSource" to priceSource,
+        "interestMethod" to interest, "priceSource" to priceSource, "socialChargesRate" to socialChargesRate,
     )
     return post(c, "/api/v1/accounts/$accountId/positions", mapOf("newAsset" to asset), 201)["positionId"].asLong()
 }

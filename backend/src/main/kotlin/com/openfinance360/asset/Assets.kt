@@ -36,6 +36,8 @@ data class Asset(
     val url: String?,
     val interestMethod: InterestMethod,
     val capitalisation: String,
+    /** Social charges rate on interest (0.172 = 17.2 %); null = the workspace rate. */
+    val socialChargesRate: BigDecimal?,
     val lastPrice: BigDecimal?,
     val lastPriceDate: LocalDate?,
     val lastFetchFailed: Boolean,
@@ -58,6 +60,8 @@ data class AssetRequest(
     val url: String? = null,
     val interestMethod: InterestMethod = InterestMethod.NONE,
     val capitalisation: String = "YEAR_END",
+    /** Social charges rate on interest, 0 to 1; null = the workspace rate. */
+    val socialChargesRate: BigDecimal? = null,
     /** Category values (TAG list), one per dimension at most; null keeps the current ones. */
     val categoryTagIds: List<Long>? = null,
 )
@@ -87,7 +91,7 @@ class AssetService(
         rs.getLong("asset_class_id"), rs.getString("class_code"), ValuationMode.valueOf(rs.getString("valuation_mode")),
         rs.getString("price_source"), rs.getString("currency"), rs.longOrNull("family_id"), rs.stringArray("tags"),
         rs.getString("url"), InterestMethod.valueOf(rs.getString("interest_method")), rs.getString("capitalisation"),
-        rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
+        rs.getBigDecimal("social_charges_rate"), rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
         rs.longArray("category_tag_ids"),
     )
 
@@ -110,6 +114,9 @@ class AssetService(
         if (req.priceSource != "MANUAL" && req.priceKey.isNullOrBlank()) throw BadRequestException("price_key_required", "A price key is required for automatic prices")
         if (req.capitalisation !in listOf("YEAR_END", "ANNIVERSARY")) throw BadRequestException("invalid_capitalisation", "Invalid capitalisation")
         req.categoryTagIds?.let { categories.validate(ws.workspaceId, it) }
+        req.socialChargesRate?.let {
+            if (it.signum() < 0 || it > BigDecimal.ONE) throw BadRequestException("invalid_social_charges_rate", "The social charges rate must be between 0 and 100 %")
+        }
         val currency = req.currency ?: workspaces.get(ws.workspaceId).defaultCurrency
         lists.requireCurrency(ws.workspaceId, currency)
         val classValue = lists.get(ws.workspaceId, req.assetClassId)
@@ -126,12 +133,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         val id = jdbc.sql(
             """insert into asset (workspace_id, name, code, isin, price_key, asset_class_id, valuation_mode, price_source, currency,
-               family_id, tags, url, interest_method, capitalisation, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
+               family_id, tags, url, interest_method, capitalisation, social_charges_rate, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
         ).args(
             ws.workspaceId, req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null },
             req.assetClassId, mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, ws.actor, ws.actor,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, ws.actor, ws.actor,
         ).query(Long::class.java).single()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         return get(ws.workspaceId, id)
@@ -144,12 +151,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         jdbc.sql(
             """update asset set name = ?, code = ?, isin = ?, price_key = ?, asset_class_id = ?, valuation_mode = ?, price_source = ?,
-               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, updated_at = now(), updated_by = ?
+               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, social_charges_rate = ?, updated_at = now(), updated_by = ?
                where asset_id = ? and workspace_id = ?""",
         ).args(
             req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null }, req.assetClassId,
             mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, ws.actor, id, ws.workspaceId,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, ws.actor, id, ws.workspaceId,
         ).update()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         if (before.valuationMode != mode || before.interestMethod != req.interestMethod) queue.enqueueAsset(ws.workspaceId, id, null)

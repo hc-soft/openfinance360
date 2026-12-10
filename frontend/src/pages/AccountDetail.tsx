@@ -37,7 +37,6 @@ export default function AccountDetail() {
   const accountPositions = positions.data ?? []
   const lineById = new Map((lines.data ?? []).map((l) => [l.positionId, l]))
   const visiblePositions = accountPositions.filter((p) => showClosed || !p.closed)
-  const charges = num(app.workspace?.socialChargesRate ?? 0.172)
   return (
     <>
       <header className="page-head">
@@ -62,7 +61,7 @@ export default function AccountDetail() {
         <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>
         {num(f.accruedInterest) > 0 && (
           <div><p className="k">{t('accounts.estimatedInterest')}</p><p className="v num">{app.fmt.money(f.accruedInterest, a.currency)}</p>
-            <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(num(f.accruedInterest) * (1 - charges), a.currency) })}</p></div>
+            <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(f.accruedInterestNet, a.currency) })}</p></div>
         )}
       </section>
       {series.data && series.data.length > 1 && (
