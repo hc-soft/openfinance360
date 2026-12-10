@@ -161,16 +161,16 @@ ${if (summary.otherCurrencies.isNotEmpty()) "<p style='color:#5E636B;font-size:1
 object EmailText {
     private val texts = mapOf(
         "en" to mapOf("subject" to "%s: your weekly summary", "value" to "Total value", "deposits" to "Net deposits", "gain" to "Gain",
-            "accounts" to "Accounts", "interest" to "Estimated interest", "net" to "net of social charges", "priceFailed" to "Price update failed",
+            "accounts" to "Accounts", "interest" to "Estimated interest", "net" to "net of social charges and tax", "priceFailed" to "Price update failed",
             "p1D" to "1 day", "p1W" to "1 week", "p1M" to "1 month", "pYTD" to "Year to date", "otherCurrencies" to "Not included (other currencies)"),
         "fr" to mapOf("subject" to "%s : votre synthèse", "value" to "Valeur totale", "deposits" to "Versements nets", "gain" to "Gain",
-            "accounts" to "Comptes", "interest" to "Intérêts estimés", "net" to "nets de prélèvements sociaux", "priceFailed" to "Échec de mise à jour des cours",
+            "accounts" to "Comptes", "interest" to "Intérêts estimés", "net" to "nets de prélèvements et d'impôt", "priceFailed" to "Échec de mise à jour des cours",
             "p1D" to "1 jour", "p1W" to "1 semaine", "p1M" to "1 mois", "pYTD" to "Depuis le 1er janvier", "otherCurrencies" to "Non inclus (autres devises)"),
         "es" to mapOf("subject" to "%s: su resumen", "value" to "Valor total", "deposits" to "Aportaciones netas", "gain" to "Ganancia",
-            "accounts" to "Cuentas", "interest" to "Intereses estimados", "net" to "netos de cargas sociales", "priceFailed" to "Error al actualizar precios",
+            "accounts" to "Cuentas", "interest" to "Intereses estimados", "net" to "netos de cargas sociales e impuestos", "priceFailed" to "Error al actualizar precios",
             "p1D" to "1 día", "p1W" to "1 semana", "p1M" to "1 mes", "pYTD" to "En lo que va de año", "otherCurrencies" to "No incluido (otras divisas)"),
         "de" to mapOf("subject" to "%s: Ihre Zusammenfassung", "value" to "Gesamtwert", "deposits" to "Nettoeinzahlungen", "gain" to "Gewinn",
-            "accounts" to "Konten", "interest" to "Geschätzte Zinsen", "net" to "nach Sozialabgaben", "priceFailed" to "Kursaktualisierung fehlgeschlagen",
+            "accounts" to "Konten", "interest" to "Geschätzte Zinsen", "net" to "nach Sozialabgaben und Steuern", "priceFailed" to "Kursaktualisierung fehlgeschlagen",
             "p1D" to "1 Tag", "p1W" to "1 Woche", "p1M" to "1 Monat", "pYTD" to "Seit Jahresbeginn", "otherCurrencies" to "Nicht enthalten (andere Währungen)"),
     )
 
