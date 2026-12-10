@@ -19,5 +19,8 @@ export const Icon = {
   chevron: () => <S><path {...P} d="M5 7l4 4 4-4" /></S>,
   menu: () => <S><path {...P} d="M3 5h12M3 9h12M3 13h12" /></S>,
   close: () => <S><path {...P} d="M4.5 4.5l9 9M13.5 4.5l-9 9" /></S>,
+  expand: () => <S><path {...P} d="M10.5 3H15v4.5M15 3l-5 5M7.5 15H3v-4.5M3 15l5-5" /></S>,
+  fullscreen: () => <S><path {...P} d="M2.5 6.5v-4h4M11.5 2.5h4v4M15.5 11.5v4h-4M6.5 15.5h-4v-4" /></S>,
+  fullscreenExit: () => <S><path {...P} d="M6.5 2.5v4h-4M15.5 6.5h-4v-4M11.5 15.5v-4h4M2.5 11.5h4v4" /></S>,
   external: () => <S><path {...P} d="M10 3h5v5M15 3l-7 7M13 11v4H3V5h4" /></S>,
 }

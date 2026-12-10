@@ -131,6 +131,8 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
+.icon-btn.sm { width: 30px; height: 30px; border-color: transparent; color: var(--muted); }
+.icon-btn.sm:hover { border-color: var(--line); color: var(--text); }
 .segmented { display: flex; padding: 3px; border-radius: 9px; background: var(--chip); flex-wrap: wrap; }
 .segmented button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: transparent; color: var(--text-2); }
 .segmented button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-pill); }
@@ -160,6 +162,7 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .card.flush { padding: 0; overflow-x: auto; }
 .card h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .card.flush .card-head { padding: 18px 20px 0; }
 .grid-2 { display: flex; flex-wrap: wrap; gap: 24px; }
 .grid-2 > .card { flex: 1 1 380px; }
@@ -223,6 +226,11 @@ dialog.modal::backdrop { background: rgba(15, 18, 22, 0.35); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
 .modal-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .modal-body { padding: 20px 22px; overflow-y: auto; }
+.modal-actions { display: flex; gap: 8px; }
+/* Enlarged chart: nearly the whole window, or the whole screen once in full screen. */
+dialog.modal.chart-full { width: calc(100vw - 32px); max-width: none; height: calc(100vh - 32px); max-height: none; }
+dialog.modal.chart-full:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
+dialog.modal.chart-full .modal-body { overflow: hidden; }
 
 .dropdown { position: relative; }
 .dropdown-panel { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); min-width: 280px; max-height: 360px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { AccountWithFigures, Member, Operation, Position, PositionLine, SeriesPoint } from '../api/types'
-import { ValueChart } from '../components/Charts'
+import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
 import { AccountForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
@@ -65,7 +65,18 @@ export default function AccountDetail() {
         )}
       </section>
       {series.data && series.data.length > 1 && (
-        <section className="card"><ValueChart points={series.data as unknown as SeriesPoint[]} height={200} /></section>
+        <section className="card">
+          <div className="card-head">
+            <h2>{t('dash.evolution')}</h2>
+            <div className="card-tools">
+              <ValueLegend />
+              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`}>
+                {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} /></>}
+              </ExpandChart>
+            </div>
+          </div>
+          <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} />
+        </section>
       )}
       <Tabs label={a.name} value={tab} onChange={setTab} tabs={[
         { id: 'positions', label: t('accounts.positions') }, { id: 'operations', label: t('accounts.operations') }, { id: 'access', label: t('accounts.access') },
