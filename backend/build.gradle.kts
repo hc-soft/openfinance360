@@ -51,5 +51,23 @@ tasks.withType<Test> {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
+// Version shown in the app. A release build (CI on a v* tag) passes RELEASE_VERSION and shows "0.0.1";
+// any other build shows the base version plus the commit, e.g. "0.0.1+abc1234".
+// The commit comes from GIT_COMMIT (Docker builds) or from git itself (local builds).
+val releaseVersion = providers.environmentVariable("RELEASE_VERSION").orNull?.trim()?.removePrefix("v")?.ifBlank { null }
+val gitCommit = (providers.environmentVariable("GIT_COMMIT").orNull?.trim()?.ifBlank { null }
+    ?: runCatching {
+        providers.exec { commandLine("git", "rev-parse", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
+    }.getOrNull())?.take(7)?.ifBlank { null }
+
+springBoot {
+    buildInfo {
+        properties {
+            version = releaseVersion ?: (project.version.toString() + (gitCommit?.let { "+$it" } ?: "-dev"))
+            additional = mapOf("commit" to (gitCommit ?: ""))
+        }
+    }
+}
+
 tasks.bootJar { archiveFileName = "openfinance360.jar" }
 tasks.jar { enabled = false }
