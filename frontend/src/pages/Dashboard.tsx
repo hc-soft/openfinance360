@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
 import type { GlobalDashboard, Position } from '../api/types'
 import { PeriodBar } from '../components/Layout'
+import { DueTemplates } from '../components/OperationTools'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { useCategories } from '../components/Forms'
 import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, ValueCard } from '../components/Widgets'
@@ -55,6 +56,7 @@ export default function Dashboard() {
           <CategoryFilter value={tags} onChange={setTags} />
         </PeriodBar>
       </header>
+      <DueTemplates />
       <ErrorBox error={q.error} />
       {!d ? <Loading /> : d.positions.length === 0 && d.series.length === 0 ? (
         <div className="card empty">{t('dash.empty')}</div>

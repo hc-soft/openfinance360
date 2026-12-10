@@ -5,6 +5,7 @@ import { useGet } from '../api/hooks'
 import type { AccountWithFigures } from '../api/types'
 import { AccountForm } from '../components/Forms'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
+import { ExportMenu } from '../components/OperationTools'
 import { ErrorBox, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { tone } from '../lib/format'
@@ -24,6 +25,7 @@ export default function Accounts() {
       <header className="page-head">
         <h1>{t('accounts.title')}</h1>
         <PeriodBar>
+          <ExportMenu />
           {app.permissions?.canCreateAccounts && <button className="btn primary" onClick={() => setCreating(true)}>{t('accounts.new')}</button>}
         </PeriodBar>
       </header>

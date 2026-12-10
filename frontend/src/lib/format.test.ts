@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeFmt, num, tone } from './format'
+import { makeFmt, num, OP_DIGITS, tone, UNIT_PRICE_DIGITS } from './format'
 
 describe('makeFmt', () => {
   const en = makeFmt('en', 'EUR', false)
@@ -14,6 +14,12 @@ describe('makeFmt', () => {
     expect(en.signedMoney(30)).toBe('▲ +€30')
     expect(en.signedMoney(-30)).toBe('▼ −€30')
     expect(en.signedMoney(0)).toBe('€0')
+  })
+
+  it('keeps the cents for operation amounts', () => {
+    expect(en.signedMoney('-1234.5600', 'EUR', OP_DIGITS)).toBe('▼ −€1,234.56')
+    expect(en.money('0.0700', 'EUR', OP_DIGITS)).toBe('€0.07')
+    expect(en.number('12.345678', UNIT_PRICE_DIGITS)).toBe('12.345678')
   })
 
   it('formats percentages with two decimals', () => {
