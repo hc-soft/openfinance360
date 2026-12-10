@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { api, logout } from '../api/client'
+import { useGet } from '../api/hooks'
 import { PERIODS, type PeriodCode } from '../api/types'
 import { useApp } from '../lib/app'
 import { LANGUAGES } from '../i18n'
@@ -93,10 +94,30 @@ export function Layout() {
             </div>
           )}
         </div>
+        <AppVersion />
       </nav>
       <main className="content">
         <Outlet />
       </main>
+    </div>
+  )
+}
+
+interface VersionInfo { version: string; commit?: string; buildTime?: string }
+
+/** Version at the bottom of the menu; the tooltip details the interface and server builds. */
+export function AppVersion() {
+  const { t, i18n } = useTranslation()
+  const server = useGet<VersionInfo>('/version').data
+  const when = (iso?: string | null) => (iso ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '')
+  const line = (label: string, v: string, iso?: string | null) => `${label} ${v}${iso ? ` (${t('nav.versionBuilt', { date: when(iso) })})` : ''}`
+  const details = [line(t('nav.versionUi'), __APP_VERSION__, __APP_BUILD_TIME__)]
+  if (server) details.push(line(t('nav.versionServer'), server.version, server.buildTime))
+  const differs = server != null && server.version !== __APP_VERSION__
+  return (
+    <div className="app-version label" title={details.join('\n')}>
+      {t('nav.version', { version: __APP_VERSION__ })}
+      {differs && <><br />{t('nav.versionServer')} {server.version}</>}
     </div>
   )
 }

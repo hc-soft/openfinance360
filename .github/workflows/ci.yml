@@ -109,5 +109,9 @@ jobs:
           context: ${{ matrix.image }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+          # A v* tag is a release: the app shows "0.0.1"; other builds show "0.0.1+<commit>".
+          build-args: |
+            GIT_COMMIT=${{ github.sha }}
+            RELEASE_VERSION=${{ github.ref_type == 'tag' && github.ref_name || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max

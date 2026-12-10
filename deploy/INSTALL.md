@@ -197,6 +197,8 @@ Each workspace can also export its data (CSV and JSON) from **Operations › Exp
 docker compose pull && docker compose up -d --wait
 ```
 
+The running version is shown at the bottom of the left menu (hover it for the interface and server build dates). A released image shows `0.0.1`; an image built from a commit (`latest` from `main`, or `docker compose up --build` from a clone) shows `0.0.1+<commit>`, e.g. `0.0.1+b465411`. A build without the repository's `.git` shows `0.0.1-dev`.
+
 ## 9. Troubleshooting
 
 - `docker compose logs backend` shows sign-in, price update and e-mail errors.
