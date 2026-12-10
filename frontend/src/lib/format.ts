@@ -6,7 +6,7 @@ const MASK = '•••'
 
 export interface Fmt {
   money: (v: Dec | null | undefined, currency?: string, digits?: number) => string
-  signedMoney: (v: Dec | null | undefined, currency?: string) => string
+  signedMoney: (v: Dec | null | undefined, currency?: string, arrow?: boolean) => string
   pct: (v: Dec | null | undefined, signed?: boolean) => string
   number: (v: Dec | null | undefined, digits?: number) => string
   date: (iso: string | null | undefined, style?: 'short' | 'medium' | 'long') => string
@@ -21,10 +21,10 @@ export function makeFmt(locale: string, defaultCurrency: string, hidden: boolean
     v == null ? '—' : hidden ? MASK : moneyFmt(currency, digits).format(num(v))
   return {
     money,
-    signedMoney: (v, currency = defaultCurrency) => {
+    signedMoney: (v, currency = defaultCurrency, withArrow = true) => {
       if (v == null) return '—'
       const n = num(v)
-      const arrow = n > 0 ? '▲ ' : n < 0 ? '▼ ' : ''
+      const arrow = !withArrow ? '' : n > 0 ? '▲ ' : n < 0 ? '▼ ' : ''
       if (hidden) return arrow + MASK
       const s = moneyFmt(currency, 0).format(Math.abs(n))
       return `${arrow}${n > 0 ? '+' : n < 0 ? '−' : ''}${s}`

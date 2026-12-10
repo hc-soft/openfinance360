@@ -14,6 +14,7 @@ describe('makeFmt', () => {
     expect(en.signedMoney(30)).toBe('▲ +€30')
     expect(en.signedMoney(-30)).toBe('▼ −€30')
     expect(en.signedMoney(0)).toBe('€0')
+    expect(en.signedMoney(-30, 'EUR', false)).toBe('−€30')
   })
 
   it('formats percentages with two decimals', () => {
