@@ -65,6 +65,8 @@ data class PositionLine(
     val netDeposits: BigDecimal,
     val totalGain: BigDecimal,
     val accruedInterest: BigDecimal,
+    /** Accrued interest net of the position's social charges rate. */
+    val accruedInterestNet: BigDecimal,
     val quantity: BigDecimal?,
     val price: BigDecimal?,
     val estimated: Boolean,
@@ -136,7 +138,6 @@ class DashboardService(
         val today = history.today(ws.workspaceId)
         val latest = figures.latest(ws.workspaceId, ids)
         val accrued = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.accruedInterest }
-        val charges = workspaces.get(ws.workspaceId).socialChargesRate
         val value = last?.value ?: BigDecimal.ZERO
         val deposits = last?.cumulativeNetDeposits ?: BigDecimal.ZERO
         val gain = value - deposits
@@ -151,7 +152,7 @@ class DashboardService(
             periodGain = figures.periodGain(series, start(ws, s)),
             gainsByPeriod = Period.entries.associate { it.code to figures.periodGain(series, it.start(today)) },
             estimatedInterest = accrued,
-            estimatedInterestNet = accrued.multiply(BigDecimal.ONE - charges, mc),
+            estimatedInterestNet = netAccruedInterest(ps, latest),
             otherCurrencies = all.map { it.currency }.filter { it != cur }.distinct().sorted(),
             priceWarnings = priceJob.failures(ws.workspaceId).filter { a -> ps.any { it.assetId == a.assetId } }.map { it.code },
             pendingRecompute = queue.pending(ws.workspaceId),
@@ -202,7 +203,7 @@ class DashboardService(
             PositionLine(
                 p.positionId, p.accountId, p.accountName, p.assetId, p.assetName, p.assetCode, p.assetClassId, p.assetClassCode, p.familyId,
                 p.currency, p.closed, v, f?.netDeposits ?: BigDecimal.ZERO, f?.totalGain ?: BigDecimal.ZERO,
-                f?.accruedInterest ?: BigDecimal.ZERO, f?.quantity, f?.price, f?.estimated ?: false,
+                f?.accruedInterest ?: BigDecimal.ZERO, netAccruedInterest(listOf(p), latest), f?.quantity, f?.price, f?.estimated ?: false,
                 if (total.signum() > 0) v.divide(total, mc) else null, p.categoryTagIds,
             )
         }.sortedByDescending { it.value }

@@ -2,6 +2,7 @@ package com.openfinance360.account
 
 import com.openfinance360.calc.PositionSummary
 import com.openfinance360.dashboard.Figures
+import com.openfinance360.dashboard.netAccruedInterest
 import com.openfinance360.dashboard.PeriodGain
 import com.openfinance360.dashboard.Period
 import com.openfinance360.calc.Returns
@@ -31,6 +32,8 @@ data class AccountFigures(
     val twr: BigDecimal?,
     val xirr: BigDecimal?,
     val accruedInterest: BigDecimal,
+    /** Accrued interest net of social charges, each position at its own rate. */
+    val accruedInterestNet: BigDecimal,
     val periodGain: PeriodGain?,
 )
 
@@ -47,18 +50,21 @@ class AccountController(
 ) {
     private val mc = MathContext.DECIMAL64
 
-    private fun figuresOf(ws: Ws, ids: List<Long>, period: String?, withXirr: Boolean): AccountFigures {
+    private fun figuresOf(ws: Ws, ps: List<Position>, period: String?, withXirr: Boolean): AccountFigures {
+        val ids = ps.map { it.positionId }
         val series = figures.totals(ws.workspaceId, ids, null, null)
         val last = series.lastOrNull()
         val value = last?.value ?: BigDecimal.ZERO
         val deposits = last?.cumulativeNetDeposits ?: BigDecimal.ZERO
-        val accrued = figures.latest(ws.workspaceId, ids).values.fold(BigDecimal.ZERO) { a, f -> a + f.accruedInterest }
+        val latest = figures.latest(ws.workspaceId, ids)
+        val accrued = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.accruedInterest }
         val gain = value - deposits
         return AccountFigures(
             value, deposits, gain, if (deposits.signum() > 0) gain.divide(deposits, mc) else null,
             figures.twr(series, null),
             if (withXirr) Returns.xirr(series.filter { it.flow.signum() != 0 }.map { it.date to it.flow.negate() } + listOfNotNull(last?.let { it.date to it.value })) else null,
             accrued,
+            netAccruedInterest(ps, latest),
             period?.let { figures.periodGain(series, Period.of(it).start(history.today(ws.workspaceId))) },
         )
     }
@@ -69,7 +75,7 @@ class AccountController(
         val byAccount = positions.visible(ws).groupBy { it.accountId }
         return accounts.list(ws).map { a ->
             val ps = byAccount[a.accountId].orEmpty().filter { it.currency == a.currency }
-            AccountWithFigures(a, figuresOf(ws, ps.map { it.positionId }, period ?: "YTD", false), byAccount[a.accountId]?.size ?: 0)
+            AccountWithFigures(a, figuresOf(ws, ps, period ?: "YTD", false), byAccount[a.accountId]?.size ?: 0)
         }
     }
 
@@ -77,7 +83,7 @@ class AccountController(
     fun get(ws: Ws, @PathVariable id: Long): AccountWithFigures {
         val a = accounts.get(ws, id)
         val ps = positions.byAccount(ws, id)
-        return AccountWithFigures(a, figuresOf(ws, ps.filter { it.currency == a.currency }.map { it.positionId }, "YTD", true), ps.size)
+        return AccountWithFigures(a, figuresOf(ws, ps.filter { it.currency == a.currency }, "YTD", true), ps.size)
     }
 
     @GetMapping("/{id}/series")

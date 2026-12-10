@@ -1,5 +1,6 @@
 package com.openfinance360.dashboard
 
+import com.openfinance360.account.Position
 import com.openfinance360.common.args
 import com.openfinance360.common.date
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -119,3 +120,10 @@ class Figures(private val jdbc: JdbcClient) {
         return if (any) acc - BigDecimal.ONE else null
     }
 }
+
+/** Accrued interest net of social charges: each position at its own rate (asset's, else workspace's). */
+fun netAccruedInterest(positions: Collection<Position>, latest: Map<Long, PositionFigures>): BigDecimal =
+    positions.fold(BigDecimal.ZERO) { a, p ->
+        val accrued = latest[p.positionId]?.accruedInterest ?: BigDecimal.ZERO
+        a + accrued.multiply(BigDecimal.ONE - p.socialChargesRate, MathContext.DECIMAL64)
+    }

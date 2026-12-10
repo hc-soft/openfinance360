@@ -205,7 +205,7 @@ Positions with a residual quantity under a configurable threshold (e.g. 0.001 un
   - `FORTNIGHT`: regulated savings rule (livret A, LDDS…): interest runs by fortnight (1st–15th, 16th–end of month); a deposit earns from the next fortnight start, a withdrawal stops earning from the start of the current fortnight.
   - `NONE`: no interest (market-price assets).
 - **Capitalisation**: interest accrued during the year is credited on the anniversary or on 31 December (parameter on the asset). Until then it is shown as "estimated interest". When the real interest is credited (Interest operation), it replaces the estimate for that period.
-- Show estimated interest gross and net of French social charges (rate = workspace parameter, default 17.2 %).
+- Show estimated interest gross and net of French social charges. The rate is set per asset (e.g. 0 % for Livret A, LDDS and LEP); an asset without its own rate uses the workspace parameter (default 17.2 %).
 
 ## 4.7 Operations
 Every movement is an **operation**. Statements and valuations are operations too (no separate table).

@@ -44,6 +44,8 @@ data class Position(
     val categoryTagIds: List<Long> = emptyList(),
     /** Category values set on the position itself, overriding the asset's. */
     val categoryOverrideIds: List<Long> = emptyList(),
+    /** Effective social charges rate on interest: the asset's, else the workspace's. */
+    val socialChargesRate: BigDecimal = BigDecimal.ZERO,
 ) {
     val displayName get() = "$accountName › $assetCode"
 }
@@ -76,8 +78,10 @@ class PositionService(
     private val select = """
         select p.*, ${CategoryService.POSITION_TAGS} as category_tag_ids, ${CategoryService.POSITION_OVERRIDES} as category_override_ids, ac.name as account_name, ac.currency as account_currency, a.name as asset_name, a.code as asset_code,
                a.asset_class_id, c.code as class_code, a.family_id, a.currency as asset_currency, a.valuation_mode,
-               a.interest_method as asset_interest_method, a.capitalisation
+               a.interest_method as asset_interest_method, a.capitalisation,
+               coalesce(a.social_charges_rate, w.social_charges_rate) as effective_social_charges_rate
         from position p join account ac on ac.account_id = p.account_id join asset a on a.asset_id = p.asset_id
+        join workspace w on w.workspace_id = p.workspace_id
         join list_value c on c.list_value_id = a.asset_class_id"""
 
     private fun map(rs: ResultSet, @Suppress("UNUSED_PARAMETER") n: Int): Position {
@@ -88,7 +92,7 @@ class PositionService(
             rs.longOrNull("family_id"), rs.getString("asset_currency"), ValuationMode.valueOf(rs.getString("valuation_mode")),
             override ?: InterestMethod.valueOf(rs.getString("asset_interest_method")), override,
             rs.getString("rate_cycle") ?: rs.getString("capitalisation"), rs.longOrNull("income_destination_position_id"), rs.getBoolean("closed"),
-            rs.longArray("category_tag_ids"), rs.longArray("category_override_ids"),
+            rs.longArray("category_tag_ids"), rs.longArray("category_override_ids"), rs.getBigDecimal("effective_social_charges_rate"),
         )
     }
 
