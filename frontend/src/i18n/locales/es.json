@@ -123,7 +123,11 @@
     "assets": "Activos",
     "families": "Familias",
     "allAssets": "Todos los activos",
-    "clear": "Borrar selección"
+    "clear": "Borrar selección",
+    "categories": "Categorías",
+    "allCategories": "Todas las categorías",
+    "nCategories_one": "{{count}} categoría",
+    "nCategories": "{{count}} categorías"
   },
   "dash": {
     "title": "Panel",
@@ -154,7 +158,10 @@
     "detailedTitle": "Vista detallada",
     "valueByFamily": "Valor por familia",
     "weight": "Peso",
-    "perf": "Rentabilidad"
+    "perf": "Rentabilidad",
+    "byCategory": "Distribución por categoría",
+    "untagged": "Sin clasificar",
+    "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones."
   },
   "custom": {
     "title": "Mis paneles",
@@ -173,7 +180,8 @@
       "allocationClass": "Distribución por clase",
       "allocationAccount": "Distribución por cuenta",
       "positionsValue": "Posiciones · valor",
-      "positionsGain": "Posiciones · ganancia"
+      "positionsGain": "Posiciones · ganancia",
+      "allocationCategory": "Distribución por categoría"
     }
   },
   "accounts": {
@@ -361,7 +369,8 @@
     "positions_one": "En {{count}} posición",
     "positions": "En {{count}} posiciones",
     "filters": "Filtros",
-    "unitLinked": "Unit linked"
+    "unitLinked": "Unit linked",
+    "categories": "Categorías"
   },
   "lists": {
     "title": "Listas",
@@ -369,14 +378,16 @@
     "ASSET_CLASS": "Clases de activo",
     "OPERATION_TYPE": "Tipos de operación",
     "FAMILY": "Familias",
-    "TAG": "Etiquetas",
+    "TAG": "Valores de categoría",
     "CURRENCY": "Divisas",
     "system": "Valor del sistema: su código no puede cambiar",
     "label": "Etiqueta ({{lang}})",
     "order": "Orden",
     "symbol": "Símbolo",
     "decimals": "Decimales",
-    "new": "Nuevo valor"
+    "new": "Nuevo valor",
+    "TAG_DIMENSION": "Categorías",
+    "dimension": "Categoría"
   },
   "users": {
     "title": "Usuarios y titulares",
@@ -459,5 +470,9 @@
     "fr": "Français",
     "es": "Español",
     "de": "Deutsch"
+  },
+  "categories": {
+    "inherit": "Como el activo ({{value}})",
+    "positionHint": "Categorías propias de esta posición. Por defecto toma las de su activo."
   }
 }

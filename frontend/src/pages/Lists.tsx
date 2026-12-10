@@ -7,7 +7,7 @@ import { ErrorBox, Field, Modal, Tabs } from '../components/Ui'
 import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
 
-const TYPES = ['ACCOUNT_TYPE', 'ASSET_CLASS', 'OPERATION_TYPE', 'FAMILY', 'TAG', 'CURRENCY'] as const
+const TYPES = ['ACCOUNT_TYPE', 'ASSET_CLASS', 'OPERATION_TYPE', 'FAMILY', 'TAG_DIMENSION', 'TAG', 'CURRENCY'] as const
 type T = (typeof TYPES)[number]
 
 export default function Lists() {
@@ -29,9 +29,11 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<Partial<ListValue> | null>(null)
   const values = app.lists[type] ?? []
+  const isTag = type === 'TAG'
+  const dimensions = app.lists.TAG_DIMENSION ?? []
   const save = useWrite(() => {
     const v = editing!
-    const body = { code: v.code, sortOrder: v.sortOrder ?? 0, active: v.active ?? true, attributes: v.attributes ?? {}, labels: v.labels ?? {} }
+    const body = { code: v.code, sortOrder: v.sortOrder ?? 0, active: v.active ?? true, attributes: v.attributes ?? {}, labels: v.labels ?? {}, parentId: v.parentId ?? null }
     return v.listValueId ? api('PUT', `/lists/${type}/${v.listValueId}`, body) : api('POST', `/lists/${type}`, body)
   }, () => setEditing(null))
   const del = useWrite((id: number) => api('DELETE', `/lists/${type}/${id}`))
@@ -39,11 +41,12 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
     <section className="card flush">
       <ErrorBox error={del.error} />
       <table className="data">
-        <thead><tr><th>{t('app.code')}</th>{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
+        <thead><tr><th>{t('app.code')}</th>{isTag && <th className="left">{t('lists.dimension')}</th>}{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
         <tbody>
-          {values.map((v) => (
+          {(isTag ? sortByDimension(values, dimensions) : values).map((v) => (
             <tr key={v.listValueId}>
               <td className="name">{v.code}{v.system && <span className="sub" title={t('lists.system')}>●</span>}</td>
+              {isTag && <td className="left">{v.parentId ? app.label(v.parentId) : '—'}</td>}
               {LANGUAGES.map((l) => <td key={l} className="left">{v.labels[l] ?? ''}</td>)}
               {type === 'ASSET_CLASS' && <td>{v.attributes.unit_linked ? '✓' : ''}</td>}
               <td>{v.active ? '✓' : ''}</td>
@@ -55,7 +58,7 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
           ))}
         </tbody>
       </table>
-      {admin && <div style={{ padding: '12px 20px' }}><button className="btn small" onClick={() => setEditing({ code: '', labels: {}, attributes: {}, active: true, sortOrder: (values.length + 1) * 10 })}>+ {t('lists.new')}</button></div>}
+      {admin && <div style={{ padding: '12px 20px' }}><button className="btn small" onClick={() => setEditing({ code: '', labels: {}, attributes: {}, active: true, sortOrder: (values.length + 1) * 10, parentId: isTag ? dimensions[0]?.listValueId : null })}>+ {t('lists.new')}</button></div>}
       <Modal title={t(`lists.${type}`)} open={editing != null} onClose={() => setEditing(null)}>
         {editing && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
@@ -66,6 +69,14 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
               </Field>
               <Field label={t('lists.order')}><input type="number" value={editing.sortOrder ?? 0} onChange={(e) => setEditing({ ...editing, sortOrder: Number(e.target.value) })} /></Field>
             </div>
+            {isTag && (
+              <Field label={t('lists.dimension')}>
+                <select required disabled={!!editing.listValueId} value={editing.parentId ?? ''} onChange={(e) => setEditing({ ...editing, parentId: Number(e.target.value) })}>
+                  <option value="">—</option>
+                  {dimensions.map((d) => <option key={d.listValueId} value={d.listValueId}>{app.label(d)}</option>)}
+                </select>
+              </Field>
+            )}
             {LANGUAGES.map((l) => (
               <Field key={l} label={t('lists.label', { lang: t(`lang.${l}`) })}>
                 <input value={editing.labels?.[l] ?? ''} onChange={(e) => setEditing({ ...editing, labels: { ...editing.labels, [l]: e.target.value } })} />
@@ -81,6 +92,12 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
       </Modal>
     </section>
   )
+}
+
+/** Category values grouped by category, in category order. */
+function sortByDimension(values: ListValue[], dimensions: ListValue[]): ListValue[] {
+  const rank = new Map(dimensions.map((d, i) => [d.listValueId, i]))
+  return [...values].sort((a, b) => (rank.get(a.parentId ?? -1) ?? 1e9) - (rank.get(b.parentId ?? -1) ?? 1e9) || a.sortOrder - b.sortOrder)
 }
 
 function Currencies({ admin }: { admin: boolean }) {

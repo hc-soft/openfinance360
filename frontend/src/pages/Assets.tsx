@@ -33,12 +33,13 @@ export default function Assets() {
       {!q.data ? <Loading /> : (
         <section className="card flush">
           <table className="data num">
-            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('accounts.positions')}</th></tr></thead>
+            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assets.categories')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('accounts.positions')}</th></tr></thead>
             <tbody>
               {rows.map((a) => (
                 <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
                   <td className="name"><Link to={`/assets/${a.assetId}`}>{a.name}</Link><span className="sub">{[a.code, a.isin].filter(Boolean).join(' · ')}</span></td>
                   <td className="left">{app.label(a.assetClassId)}<span className="sub">{t(`assets.${a.valuationMode}`)}</span></td>
+                  <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
                   <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
                   <td>{a.lastPrice != null ? `${app.fmt.number(a.lastPrice, 4)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
                   <td className="muted">{a.positionCount}</td>

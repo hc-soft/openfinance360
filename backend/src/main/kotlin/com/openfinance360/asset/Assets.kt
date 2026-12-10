@@ -6,6 +6,7 @@ import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.dateOrNull
+import com.openfinance360.common.longArray
 import com.openfinance360.common.longOrNull
 import com.openfinance360.common.stringArray
 import com.openfinance360.history.RecomputeQueue
@@ -39,6 +40,8 @@ data class Asset(
     val lastPriceDate: LocalDate?,
     val lastFetchFailed: Boolean,
     val positionCount: Int,
+    /** Category values (TAG list), at most one per dimension. */
+    val categoryTagIds: List<Long> = emptyList(),
 )
 
 data class AssetRequest(
@@ -55,6 +58,8 @@ data class AssetRequest(
     val url: String? = null,
     val interestMethod: InterestMethod = InterestMethod.NONE,
     val capitalisation: String = "YEAR_END",
+    /** Category values (TAG list), one per dimension at most; null keeps the current ones. */
+    val categoryTagIds: List<Long>? = null,
 )
 
 val PRICE_SOURCES = listOf("MANUAL", "YAHOO")
@@ -65,9 +70,10 @@ class AssetService(
     private val lists: ListService,
     private val workspaces: com.openfinance360.workspace.WorkspaceService,
     private val queue: RecomputeQueue,
+    private val categories: CategoryService,
 ) {
     private val select = """
-        select a.*, c.code as class_code, lp.price as last_price, lp.price_date as last_price_date,
+        select a.*, c.code as class_code, ${CategoryService.ASSET_TAGS} as category_tag_ids, lp.price as last_price, lp.price_date as last_price_date,
                coalesce(fl.success = false, false) as last_failed,
                (select count(*) from position p where p.asset_id = a.asset_id) as position_count
         from asset a
@@ -82,6 +88,7 @@ class AssetService(
         rs.getString("price_source"), rs.getString("currency"), rs.longOrNull("family_id"), rs.stringArray("tags"),
         rs.getString("url"), InterestMethod.valueOf(rs.getString("interest_method")), rs.getString("capitalisation"),
         rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
+        rs.longArray("category_tag_ids"),
     )
 
     fun list(workspaceId: Long): List<Asset> =
@@ -102,6 +109,7 @@ class AssetService(
         if (req.priceSource !in PRICE_SOURCES) throw BadRequestException("invalid_price_source", "Unknown price source")
         if (req.priceSource != "MANUAL" && req.priceKey.isNullOrBlank()) throw BadRequestException("price_key_required", "A price key is required for automatic prices")
         if (req.capitalisation !in listOf("YEAR_END", "ANNIVERSARY")) throw BadRequestException("invalid_capitalisation", "Invalid capitalisation")
+        req.categoryTagIds?.let { categories.validate(ws.workspaceId, it) }
         val currency = req.currency ?: workspaces.get(ws.workspaceId).defaultCurrency
         lists.requireCurrency(ws.workspaceId, currency)
         val classValue = lists.get(ws.workspaceId, req.assetClassId)
@@ -125,6 +133,7 @@ class AssetService(
             req.assetClassId, mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
             req.interestMethod.name, req.capitalisation, ws.actor, ws.actor,
         ).query(Long::class.java).single()
+        req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         return get(ws.workspaceId, id)
     }
 
@@ -142,6 +151,7 @@ class AssetService(
             mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
             req.interestMethod.name, req.capitalisation, ws.actor, id, ws.workspaceId,
         ).update()
+        req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         if (before.valuationMode != mode || before.interestMethod != req.interestMethod) queue.enqueueAsset(ws.workspaceId, id, null)
         return get(ws.workspaceId, id)
     }

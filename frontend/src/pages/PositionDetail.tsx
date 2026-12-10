@@ -71,6 +71,9 @@ export default function PositionDetail() {
               <p style={{ margin: 0 }}><Link to={`/assets/${asset.data.assetId}`}>{asset.data.name}</Link></p>
               <p className="small muted" style={{ margin: 0 }}>{t(`assets.${asset.data.valuationMode}`)} · {t(`assets.${asset.data.priceSource}`)}{asset.data.priceKey ? ` · ${asset.data.priceKey}` : ''}</p>
               {asset.data.lastPrice != null && <p className="small" style={{ margin: 0 }}>{t('assets.lastPrice')}: <span className="num">{app.fmt.number(asset.data.lastPrice, 4)}</span> · {app.fmt.date(asset.data.lastPriceDate)}</p>}
+              {q.data.position.categoryTagIds.length > 0 && (
+                <p className="small" style={{ margin: 0 }}>{t('assets.categories')}: {q.data.position.categoryTagIds.map((c) => app.label(c)).join(' · ')}</p>
+              )}
               {asset.data.url && <a href={asset.data.url} target="_blank" rel="noreferrer" className="small" style={{ color: 'var(--accent)', display: 'inline-flex', gap: 4 }}>{t('positions.openLink')} <Icon.external /></a>}
             </div>
           )}

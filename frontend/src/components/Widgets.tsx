@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { PERIODS, type GlobalDashboard } from '../api/types'
@@ -113,6 +114,38 @@ export function AllocationCard({ d, by }: { d: GlobalDashboard; by: 'class' | 'a
   )
 }
 
+/** Allocation over the values of one category (purpose, risk level…), with a tab per category. */
+export function CategoryAllocationCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const app = useApp()
+  const dims = (app.lists.TAG_DIMENSION ?? []).filter((x) => x.active)
+  const available = dims.filter((x) => d.allocationByCategory?.some((c) => c.dimensionId === x.listValueId))
+  const [picked, setPicked] = useState<string>('')
+  const current = available.find((x) => String(x.listValueId) === picked) ?? available[0]
+  const items = d.allocationByCategory?.find((c) => c.dimensionId === current?.listValueId)?.items ?? []
+  const allUntagged = items.every((a) => a.id == null)
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{t('dash.byCategory')}</h2>
+        {available.length > 1 && (
+          <div role="group" className="segmented" aria-label={t('filter.categories')}>
+            {available.map((x) => (
+              <button key={x.listValueId} type="button" aria-pressed={x === current} onClick={() => setPicked(String(x.listValueId))}>{app.label(x)}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      {!current || allUntagged ? <p className="muted small">{t('dash.noCategories')}</p> : (
+        <>
+          {available.length === 1 && <p className="small muted" style={{ margin: '0 0 12px' }}>{app.label(current)}</p>}
+          <AllocationList items={items} labelOf={(a) => (a.id != null ? app.label(a.id) : t('dash.untagged'))} />
+        </>
+      )}
+    </section>
+  )
+}
+
 export function PositionsValueCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const nav = useNavigate()
@@ -142,6 +175,7 @@ export const WIDGETS: Record<string, (p: { d: GlobalDashboard }) => React.ReactE
   gainByClass: GainByClassCard,
   allocationClass: ({ d }) => <AllocationCard d={d} by="class" />,
   allocationAccount: ({ d }) => <AllocationCard d={d} by="account" />,
+  allocationCategory: CategoryAllocationCard,
   positionsValue: PositionsValueCard,
   positionsGain: PositionsGainCard,
 }

@@ -123,7 +123,11 @@
     "assets": "Supports",
     "families": "Familles",
     "allAssets": "Tous les supports",
-    "clear": "Effacer la sélection"
+    "clear": "Effacer la sélection",
+    "categories": "Catégories",
+    "allCategories": "Toutes les catégories",
+    "nCategories_one": "{{count}} catégorie",
+    "nCategories": "{{count}} catégories"
   },
   "dash": {
     "title": "Tableau de bord",
@@ -154,7 +158,10 @@
     "detailedTitle": "Vue détaillée",
     "valueByFamily": "Valeur par famille",
     "weight": "Poids",
-    "perf": "Performance"
+    "perf": "Performance",
+    "byCategory": "Répartition par catégorie",
+    "untagged": "Non classé",
+    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours."
   },
   "custom": {
     "title": "Mes tableaux",
@@ -173,7 +180,8 @@
       "allocationClass": "Répartition par classe",
       "allocationAccount": "Répartition par compte",
       "positionsValue": "Lignes · valeur",
-      "positionsGain": "Lignes · gain"
+      "positionsGain": "Lignes · gain",
+      "allocationCategory": "Répartition par catégorie"
     }
   },
   "accounts": {
@@ -361,7 +369,8 @@
     "positions_one": "Détenu dans {{count}} ligne",
     "positions": "Détenu dans {{count}} lignes",
     "filters": "Filtres",
-    "unitLinked": "Unités de compte"
+    "unitLinked": "Unités de compte",
+    "categories": "Catégories"
   },
   "lists": {
     "title": "Listes",
@@ -369,14 +378,16 @@
     "ASSET_CLASS": "Classes d'actifs",
     "OPERATION_TYPE": "Types d'opération",
     "FAMILY": "Familles",
-    "TAG": "Étiquettes",
+    "TAG": "Valeurs de catégorie",
     "CURRENCY": "Devises",
     "system": "Valeur système : son code ne peut pas changer",
     "label": "Libellé ({{lang}})",
     "order": "Ordre",
     "symbol": "Symbole",
     "decimals": "Décimales",
-    "new": "Nouvelle valeur"
+    "new": "Nouvelle valeur",
+    "TAG_DIMENSION": "Catégories",
+    "dimension": "Catégorie"
   },
   "users": {
     "title": "Utilisateurs et titulaires",
@@ -459,5 +470,9 @@
     "fr": "Français",
     "es": "Español",
     "de": "Deutsch"
+  },
+  "categories": {
+    "inherit": "Comme le support ({{value}})",
+    "positionHint": "Catégories propres à cette ligne. Par défaut, elle prend celles du support."
   }
 }

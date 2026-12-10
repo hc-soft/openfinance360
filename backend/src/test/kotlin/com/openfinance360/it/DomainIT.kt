@@ -172,6 +172,70 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `assets are tagged by category and the dashboard breaks the value down`() {
+        val admin = newWorkspace()
+        // Template categories are copied into new workspaces, with their values attached.
+        val purpose = get(admin, "/api/v1/lists/TAG_DIMENSION").first { it["code"].asString() == "PURPOSE" }
+        assertEquals("Objectif", purpose["labels"]["fr"].asString())
+        val tags = get(admin, "/api/v1/lists/TAG")
+        val safety = tags.first { it["code"].asString() == "EMERGENCY_FUND" }
+        assertEquals(purpose["listValueId"].asLong(), safety["parentId"].asLong())
+        assertEquals("Matelas de sécurité", safety["labels"]["fr"].asString())
+        val invest = listId(admin, "TAG", "INVESTMENT")
+        val defensive = listId(admin, "TAG", "DEFENSIVE")
+        val aggressive = listId(admin, "TAG", "AGGRESSIVE")
+        // A tag needs a category.
+        post(admin, "/api/v1/lists/TAG", mapOf("code" to "LOOSE"), 400)
+
+        val acc = account(admin, "Alpha Vie")
+        val fund = position(admin, acc, "EURO", "EURO_FUND")
+        val etf = position(admin, acc, "WORLD", "ETF_EQUITY")
+        val fundAsset = get(admin, "/api/v1/positions/$fund")["position"]["assetId"].asLong()
+        val etfAsset = get(admin, "/api/v1/positions/$etf")["position"]["assetId"].asLong()
+        fun tagAsset(assetId: Long, ids: List<Long>, expect: Int = 200) {
+            val a = get(admin, "/api/v1/assets/$assetId")
+            put(admin, "/api/v1/assets/$assetId", mapOf(
+                "name" to a["name"].asString(), "code" to a["code"].asString(), "assetClassId" to a["assetClassId"].asLong(),
+                "categoryTagIds" to ids,
+            ), expect)
+        }
+        tagAsset(fundAsset, listOf(safety["listValueId"].asLong(), defensive))
+        tagAsset(etfAsset, listOf(invest, aggressive))
+        // One value per category.
+        tagAsset(etfAsset, listOf(defensive, aggressive), 400)
+        assertEquals(2, get(admin, "/api/v1/assets/$etfAsset")["categoryTagIds"].size())
+
+        val d = LocalDate.now().minusDays(5).toString()
+        op(admin, fund, d, "DEPOSIT", "3000")
+        op(admin, etf, d, "DEPOSIT", "1000", "10")
+        history.processQueue()
+
+        fun byCategory(code: String, query: String = ""): Map<Long?, BigDecimal> = get(admin, "/api/v1/dashboard/global?period=ALL$query")["allocationByCategory"]
+            .first { it["dimensionId"].asLong() == listId(admin, "TAG_DIMENSION", code) }["items"]
+            .associate<tools.jackson.databind.JsonNode, Long?, BigDecimal> { (if (it["id"] == null || it["id"].isNull) null else it["id"].asLong()) to dec(it["value"]) }
+        assertEquals(mapOf<Long?, BigDecimal>(defensive to BigDecimal("3000").stripTrailingZeros(), aggressive to BigDecimal("1000").stripTrailingZeros()), byCategory("RISK"))
+
+        // A position overrides its asset's value for a category; other categories still come from the asset.
+        put(admin, "/api/v1/positions/$etf", mapOf("categoryOverrideIds" to listOf(listId(admin, "TAG", "BALANCED"))))
+        val etfPos = get(admin, "/api/v1/positions/$etf")["position"]
+        assertEquals(setOf(invest, listId(admin, "TAG", "BALANCED")), (0 until etfPos["categoryTagIds"].size()).map { etfPos["categoryTagIds"][it].asLong() }.toSet())
+        assertEquals(1000.0, byCategory("RISK")[listId(admin, "TAG", "BALANCED")]!!.toDouble())
+
+        // Filter on a category value.
+        val s = get(admin, "/api/v1/dashboard/summary?period=ALL&tags=${safety["listValueId"].asLong()}")
+        assertEquals(BigDecimal("3000").stripTrailingZeros(), dec(s["value"]))
+
+        // Untagged positions are grouped under a null id.
+        position(admin, acc, "CASH", "EURO_FUND").also { op(admin, it, d, "DEPOSIT", "500") }
+        history.processQueue()
+        assertEquals(BigDecimal("500").stripTrailingZeros(), byCategory("PURPOSE")[null])
+
+        // Deleting a category removes its values and the assets' tags.
+        delete(admin, "/api/v1/lists/TAG_DIMENSION/${purpose["listValueId"].asLong()}")
+        assertEquals(1, get(admin, "/api/v1/assets/$fundAsset")["categoryTagIds"].size())
+    }
+
+    @Test
     fun `lists are translated and system values protected`() {
         val admin = newWorkspace()
         val deposit = get(admin, "/api/v1/lists/OPERATION_TYPE").first { it["code"].asString() == "DEPOSIT" }

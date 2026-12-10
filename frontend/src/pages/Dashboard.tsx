@@ -4,7 +4,8 @@ import { useGet } from '../api/hooks'
 import type { GlobalDashboard, Position } from '../api/types'
 import { PeriodBar } from '../components/Layout'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
-import { AllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, ValueCard } from '../components/Widgets'
+import { useCategories } from '../components/Forms'
+import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, ValueCard } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
 
 export function SelectionFilter({ accounts, positions, onChange }: { accounts: number[]; positions: number[]; onChange: (a: number[], p: number[]) => void }) {
@@ -21,12 +22,25 @@ export function SelectionFilter({ accounts, positions, onChange }: { accounts: n
   )
 }
 
+/** Filter on category values (purpose, risk level…): within a category any chosen value matches; across categories all must. */
+export function CategoryFilter({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const { t } = useTranslation()
+  const app = useApp()
+  const cats = useCategories()
+  if (cats.length === 0) return null
+  const options = cats.flatMap(({ dimension, values }) => values.map((v) => ({ id: v.listValueId, label: app.label(v), group: app.label(dimension) })))
+  return (
+    <MultiSelect label={value.length === 0 ? t('filter.allCategories') : t('filter.nCategories', { count: value.length })} options={options} value={value} onChange={onChange} />
+  )
+}
+
 export default function Dashboard() {
   const app = useApp()
   const { t } = useTranslation()
   const [accounts, setAccounts] = useState<number[]>([])
   const [positions, setPositions] = useState<number[]>([])
-  const q = useGet<GlobalDashboard>(`/dashboard/global?${scopeQuery(app, { accounts, positions })}`, { refetchInterval: 60_000 })
+  const [tags, setTags] = useState<number[]>([])
+  const q = useGet<GlobalDashboard>(`/dashboard/global?${scopeQuery(app, { accounts, positions, tags })}`, { refetchInterval: 60_000 })
   const d = q.data
   const now = new Intl.DateTimeFormat(app.lang, { dateStyle: 'full' }).format(new Date())
   return (
@@ -38,6 +52,7 @@ export default function Dashboard() {
         </div>
         <PeriodBar>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
+          <CategoryFilter value={tags} onChange={setTags} />
         </PeriodBar>
       </header>
       <ErrorBox error={q.error} />
@@ -57,7 +72,10 @@ export default function Dashboard() {
             <GainByClassCard d={d} />
             <AllocationCard d={d} by="account" />
           </div>
-          <div className="grid-2"><PositionsGainCard d={d} /></div>
+          <div className="grid-2">
+            <CategoryAllocationCard d={d} />
+            <PositionsGainCard d={d} />
+          </div>
         </>
       )}
     </>

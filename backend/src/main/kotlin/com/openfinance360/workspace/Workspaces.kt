@@ -59,6 +59,13 @@ class WorkspaceService(private val jdbc: JdbcClient) {
                join list_value w on w.workspace_id = ? and w.list_type_id = t.list_type_id and w.code = t.code
                where t.workspace_id is null""",
         ).args(id, actor, actor, id).update()
+        // Tag values point at their dimension: map template parents to the workspace's copies.
+        jdbc.sql(
+            """update list_value w set parent_id = wp.list_value_id
+               from list_value t join list_value tp on tp.list_value_id = t.parent_id
+               join list_value wp on wp.workspace_id = ? and wp.list_type_id = tp.list_type_id and wp.code = tp.code
+               where t.workspace_id is null and w.workspace_id = ? and w.list_type_id = t.list_type_id and w.code = t.code""",
+        ).args(id, id).update()
         for ((code, symbol) in listOf("EUR" to "€", "GBP" to "£", "USD" to "$")) {
             jdbc.sql("insert into currency (workspace_id, code, symbol, created_by, updated_by) values (?, ?, ?, ?, ?)")
                 .args(id, code, symbol, actor, actor).update()

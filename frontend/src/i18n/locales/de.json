@@ -123,7 +123,11 @@
     "assets": "Anlagen",
     "families": "Familien",
     "allAssets": "Alle Anlagen",
-    "clear": "Auswahl löschen"
+    "clear": "Auswahl löschen",
+    "categories": "Kategorien",
+    "allCategories": "Alle Kategorien",
+    "nCategories_one": "{{count}} Kategorie",
+    "nCategories": "{{count}} Kategorien"
   },
   "dash": {
     "title": "Übersicht",
@@ -154,7 +158,10 @@
     "detailedTitle": "Detailansicht",
     "valueByFamily": "Wert nach Familie",
     "weight": "Gewicht",
-    "perf": "Rendite"
+    "perf": "Rendite",
+    "byCategory": "Aufteilung nach Kategorie",
+    "untagged": "Nicht zugeordnet",
+    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu."
   },
   "custom": {
     "title": "Meine Übersichten",
@@ -173,7 +180,8 @@
       "allocationClass": "Aufteilung nach Klasse",
       "allocationAccount": "Aufteilung nach Konto",
       "positionsValue": "Positionen · Wert",
-      "positionsGain": "Positionen · Gewinn"
+      "positionsGain": "Positionen · Gewinn",
+      "allocationCategory": "Aufteilung nach Kategorie"
     }
   },
   "accounts": {
@@ -361,7 +369,8 @@
     "positions_one": "In {{count}} Position gehalten",
     "positions": "In {{count}} Positionen gehalten",
     "filters": "Filter",
-    "unitLinked": "Fondsgebunden"
+    "unitLinked": "Fondsgebunden",
+    "categories": "Kategorien"
   },
   "lists": {
     "title": "Listen",
@@ -369,14 +378,16 @@
     "ASSET_CLASS": "Anlageklassen",
     "OPERATION_TYPE": "Buchungsarten",
     "FAMILY": "Familien",
-    "TAG": "Schlagwörter",
+    "TAG": "Kategoriewerte",
     "CURRENCY": "Währungen",
     "system": "Systemwert: der Code kann nicht geändert werden",
     "label": "Bezeichnung ({{lang}})",
     "order": "Reihenfolge",
     "symbol": "Symbol",
     "decimals": "Dezimalstellen",
-    "new": "Neuer Wert"
+    "new": "Neuer Wert",
+    "TAG_DIMENSION": "Kategorien",
+    "dimension": "Kategorie"
   },
   "users": {
     "title": "Benutzer und Inhaber",
@@ -459,5 +470,9 @@
     "fr": "Français",
     "es": "Español",
     "de": "Deutsch"
+  },
+  "categories": {
+    "inherit": "Wie die Anlage ({{value}})",
+    "positionHint": "Kategorien nur für diese Position. Standardmäßig gelten die der Anlage."
   }
 }
