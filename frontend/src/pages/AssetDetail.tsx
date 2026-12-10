@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetPrice } from '../api/types'
-import { PriceChart } from '../components/Charts'
+import { ExpandChart, PriceChart } from '../components/Charts'
 import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
@@ -52,7 +52,13 @@ export default function AssetDetail() {
       <ErrorBox error={backfill.error ?? delPrice.error ?? del.error} />
       {asset.lastFetchFailed && <div className="alert warn">{t('assets.fetchFailed')}</div>}
       <section className="card">
-        <div className="card-head"><h2>{t('assets.prices')}</h2><span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span></div>
+        <div className="card-head">
+          <h2>{t('assets.prices')}</h2>
+          <div className="card-tools">
+            <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
+            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`}>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+          </div>
+        </div>
         {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t('assets.noPrice')}</p>}
         {asset.priceSource !== 'MANUAL' && canEdit && (
           <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>

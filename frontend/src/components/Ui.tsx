@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import type { Dec } from '../api/types'
@@ -16,8 +16,14 @@ export function Pct({ v }: { v: Dec | null | undefined }) {
   return <span className={`num ${tone(v)}`}>{fmt.pct(v)}</span>
 }
 
-export function Modal({ title, open, onClose, children, wide }: { title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null)
+export function Modal({ title, open, onClose, children, wide, className, actions, dialogRef }: {
+  title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean
+  /** Extra class on the dialog (e.g. `chart-full`). */ className?: string
+  /** Buttons shown in the header, before the close button. */ actions?: ReactNode
+  dialogRef?: RefObject<HTMLDialogElement | null>
+}) {
+  const ownRef = useRef<HTMLDialogElement>(null)
+  const ref = dialogRef ?? ownRef
   const { t } = useTranslation()
   useEffect(() => {
     const d = ref.current
@@ -30,10 +36,13 @@ export function Modal({ title, open, onClose, children, wide }: { title: string;
   }, [open])
   if (!open) return null
   return (
-    <dialog ref={ref} className={`modal${wide ? ' wide' : ''}`} onClose={onClose} onCancel={onClose} aria-label={title}>
+    <dialog ref={ref} className={`modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} onClose={onClose} onCancel={onClose} aria-label={title}>
       <div className="modal-head">
         <h2>{title}</h2>
-        <button className="icon-btn" onClick={onClose} aria-label={t('app.close')}><Icon.close /></button>
+        <div className="modal-actions">
+          {actions}
+          <button className="icon-btn" onClick={onClose} aria-label={t('app.close')}><Icon.close /></button>
+        </div>
       </div>
       <div className="modal-body">{children}</div>
     </dialog>

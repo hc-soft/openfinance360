@@ -5,7 +5,7 @@ import { PERIODS, type GlobalDashboard } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
-import { AllocationList, GainBars, PositionBars, StackedChart, ValueChart } from './Charts'
+import { AllocationList, ExpandChart, GainBars, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
 
 export function KeyFigures({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
@@ -60,9 +60,11 @@ export function ValueCard({ d }: { d: GlobalDashboard }) {
     <section className="card">
       <div className="card-head">
         <h2>{t('dash.evolution')}</h2>
-        <div className="legend">
-          <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('dash.value')}</span>
-          <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>
+        <div className="card-tools">
+          <ValueLegend />
+          <ExpandChart title={t('dash.evolution')}>
+            {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
+          </ExpandChart>
         </div>
       </div>
       <ValueChart points={d.series} />
@@ -94,10 +96,18 @@ export function GainsStrip({ d }: { d: GlobalDashboard }) {
 export function GainByClassCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const app = useApp()
+  const period = usePeriodLabel()
+  const labelOf = (k: string) => app.label(app.byCode('ASSET_CLASS', k)) || k
   return (
     <section className="card">
-      <div className="card-head"><h2>{t('dash.gainByClass')}</h2><span className="small muted">{usePeriodLabel()}</span></div>
-      <StackedChart series={d.gainByClass} stacked={false} labelOf={(k) => app.label(app.byCode('ASSET_CLASS', k)) || k} />
+      <div className="card-head">
+        <h2>{t('dash.gainByClass')}</h2>
+        <div className="card-tools">
+          <span className="small muted">{period}</span>
+          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} height={h} />}</ExpandChart>
+        </div>
+      </div>
+      <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} />
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
 import { PERIODS, type Asset, type DetailedDashboard } from '../api/types'
-import { StackedChart } from '../components/Charts'
+import { ExpandChart, StackedChart } from '../components/Charts'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { scopeQuery, useApp } from '../lib/app'
@@ -37,7 +37,15 @@ export default function Detailed() {
       {!d ? <Loading /> : (
         <>
           <section className="card">
-            <div className="card-head"><h2>{t('dash.valueByFamily')}</h2><span className="small muted">{period}</span></div>
+            <div className="card-head">
+              <h2>{t('dash.valueByFamily')}</h2>
+              <div className="card-tools">
+                <span className="small muted">{period}</span>
+                <ExpandChart title={`${t('dash.valueByFamily')} · ${period}`}>
+                  {(h) => <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} height={h} />}
+                </ExpandChart>
+              </div>
+            </div>
             <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} />
           </section>
           <section className="card flush">

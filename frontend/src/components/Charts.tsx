@@ -1,8 +1,11 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
+import { Icon } from './Icons'
+import { Modal } from './Ui'
 
 export const PALETTE = ['var(--accent)', '#5AA9F0', '#0B2545', '#8A8F96', '#C28A3A', '#D6D3C9', '#3E7C6B', '#9C6B9E', '#6C8EBF', '#B5A16A']
 const darkSafe = (c: string) => (c === '#0B2545' && document.documentElement.dataset.theme === 'dark' ? '#DCEBFB' : c)
@@ -25,6 +28,60 @@ function useAxis() {
     return { tickFormatter: date, ticks: firsts.filter((_, i) => i % step === 0), interval: 0 as const }
   }
   return { fmt, date, xAxis }
+}
+
+/**
+ * Small button for a card header that opens the chart in a large dialog, to read the curve better.
+ * The dialog can also switch to the browser's full screen. `children` draws the chart at the given height.
+ */
+export function ExpandChart({ title, children }: { title: string; children: (height: number) => ReactNode }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const [full, setFull] = useState(false)
+  const [height, setHeight] = useState(480)
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!open) return
+    // Room left for the chart once the dialog header, padding and legend are taken.
+    const measure = () => setHeight(Math.max(260, window.innerHeight - (document.fullscreenElement ? 130 : 180)))
+    const onFullscreen = () => { setFull(!!ref.current && document.fullscreenElement === ref.current); measure() }
+    measure()
+    window.addEventListener('resize', measure)
+    document.addEventListener('fullscreenchange', onFullscreen)
+    return () => { window.removeEventListener('resize', measure); document.removeEventListener('fullscreenchange', onFullscreen) }
+  }, [open])
+  const close = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
+    setFull(false)
+    setOpen(false)
+  }
+  const toggleFull = () => {
+    if (full) document.exitFullscreen().catch(() => undefined)
+    else ref.current?.requestFullscreen?.().catch(() => undefined)
+  }
+  return (
+    <>
+      <button type="button" className="icon-btn sm" onClick={() => setOpen(true)} aria-label={t('app.expandChart')} title={t('app.expandChart')}><Icon.expand /></button>
+      <Modal title={title} open={open} onClose={close} className="chart-full" dialogRef={ref} actions={document.fullscreenEnabled ? (
+        <button type="button" className="icon-btn" onClick={toggleFull} aria-pressed={full}
+          aria-label={full ? t('app.exitFullscreen') : t('app.fullscreen')} title={full ? t('app.exitFullscreen') : t('app.fullscreen')}>
+          {full ? <Icon.fullscreenExit /> : <Icon.fullscreen />}
+        </button>) : null}>
+        {open && children(height)}
+      </Modal>
+    </>
+  )
+}
+
+/** Legend of the value chart: value (line) and net deposits (dashed). */
+export function ValueLegend() {
+  const { t } = useTranslation()
+  return (
+    <div className="legend">
+      <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('dash.value')}</span>
+      <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>
+    </div>
+  )
 }
 
 /** Value (line + light fill) and net deposits (dashed) over the period. */
@@ -95,10 +152,10 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
   )
 }
 
-export function PriceChart({ points }: { points: { d: string; p: number }[] }) {
+export function PriceChart({ points, height = 220 }: { points: { d: string; p: number }[]; height?: number }) {
   const { fmt, xAxis } = useAxis()
   return (
-    <ResponsiveContainer width="100%" height={220}>
+    <ResponsiveContainer width="100%" height={height}>
       <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--line-soft)" />
         <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
