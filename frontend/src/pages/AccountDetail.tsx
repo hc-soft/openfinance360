@@ -8,6 +8,7 @@ import { ValueChart } from '../components/Charts'
 import { AccountForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
+import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { Confirm, ErrorBox, Field, Loading, Modal, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS, tone } from '../lib/format'
@@ -20,7 +21,7 @@ export default function AccountDetail() {
   const { t } = useTranslation()
   const nav = useNavigate()
   const [tab, setTab] = useState<Tab>('positions')
-  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | null>(null)
+  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
   const positions = useGet<Position[]>(`/accounts/${id}/positions`)
@@ -114,13 +115,24 @@ export default function AccountDetail() {
           </section>
         </div>
       )}
-      {tab === 'operations' && <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} /></section>}
+      {tab === 'operations' && <>
+        <DueTemplates positionIds={accountPositions.map((p) => p.positionId)} />
+        {write && accountPositions.length > 0 && (
+          <div className="toolbar">
+            <button className="btn" onClick={() => setModal('import')}>{t('app.import')}</button>
+            <button className="btn" onClick={() => setModal('recurring')}>{t('ops.recurring')}</button>
+          </div>
+        )}
+        <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} /></section>
+      </>}
       {tab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
       {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('app.delete')}</button></div>}
 
       <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={accountPositions.filter((p) => !p.closed).concat(writable.filter((p) => p.accountId !== id))} positionId={visiblePositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={accountPositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.importTitle')} open={modal === 'import'} onClose={() => setModal(null)} wide><ImportForm positions={accountPositions.filter((p) => !p.closed)} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.recurring')} open={modal === 'recurring'} onClose={() => setModal(null)} wide><RecurringEditor positions={accountPositions.filter((p) => !p.closed)} destinations={writable} /></Modal>
       <Modal title={t('positions.new')} open={modal === 'position'} onClose={() => setModal(null)}><PositionForm accountId={id} onDone={() => setModal(null)} /></Modal>
       {modal === 'delete' && <Confirm text={t('accounts.deleteConfirm', { name: a.name })} onClose={() => setModal(null)} onConfirm={() => del.mutate(undefined)} />}
     </>
