@@ -19,6 +19,8 @@ function useAxis() {
     if (spanDays <= 92) return { tickFormatter: day, minTickGap: 40 }
     const firsts: string[] = []
     dates.forEach((d) => { if (!firsts.length || d.slice(0, 7) !== firsts[firsts.length - 1].slice(0, 7)) firsts.push(d) })
+    // The first point may fall just before a month start (e.g. 31 May then 1 June): its label would overlap the next one.
+    if (firsts.length > 1 && (Date.parse(firsts[1]) - Date.parse(firsts[0])) / 86_400_000 < 15) firsts.shift()
     const step = Math.ceil(firsts.length / 8)
     return { tickFormatter: date, ticks: firsts.filter((_, i) => i % step === 0), interval: 0 as const }
   }

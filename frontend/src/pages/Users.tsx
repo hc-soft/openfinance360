@@ -73,7 +73,7 @@ export default function Users() {
           </form>
         )}
       </Modal>
-      <Modal title={t('users.newHolder')} open={holder != null} onClose={() => setHolder(null)}>
+      <Modal title={holder?.holderId ? t('users.editHolder') : t('users.newHolder')} open={holder != null} onClose={() => setHolder(null)}>
         {holder && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); saveHolder.mutate(undefined) }}>
             <ErrorBox error={saveHolder.error} />
