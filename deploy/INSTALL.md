@@ -3,6 +3,31 @@
 OpenFinance360 runs as three containers: PostgreSQL, the Spring Boot backend and the React frontend (nginx).
 Only the frontend is published; it forwards `/api` and the OAuth callbacks to the backend.
 
+## Quick start on a Windows PC
+
+For a single PC (no domain, no HTTPS), double-click `deploy\openfinance360.bat` in your clone of the repository. It:
+
+1. installs Docker Desktop with `winget` if it is missing (and WSL 2 if needed; Windows may then ask for a restart: run the script again afterwards);
+2. starts Docker Desktop and waits for the engine;
+3. creates `deploy\.env` if there is none, asking only for your e-mail. That file is for local use: `PUBLIC_URL=http://localhost:8080`, the port bound to
+   `127.0.0.1` only, e-mail sign-in (`DEV_LOGIN_ENABLED=true`, `COOKIE_SECURE=false`) and random secrets. An existing `.env` is never changed;
+4. pulls the images, or, when the registry refuses (private images, no network), uses the images already on the PC or builds them from the source;
+5. starts the stack (`docker compose up -d --wait`) and opens the application in the browser.
+
+Other commands, from a terminal in `deploy`:
+
+| Command | Does |
+|---|---|
+| `openfinance360.bat rebuild` | Rebuilds the images from the current source (after a `git pull`), then starts |
+| `openfinance360.bat stop` | Stops the containers; the data is kept |
+| `openfinance360.bat logs` | Follows the backend log |
+
+The data stays in the Docker volume `openfinance360_db-data`: the script never runs `docker compose down -v` or deletes a volume.
+The containers restart with Docker Desktop, so after a reboot the application is back once Docker Desktop is running.
+Keep `deploy\.env`: it holds the database password and the key that encrypts the stored SMTP passwords.
+
+The rest of this guide is for a server open to other people.
+
 ## 1. Requirements
 
 - A Linux host (or a NAS) with Docker Engine 27+ and the Compose plugin.
