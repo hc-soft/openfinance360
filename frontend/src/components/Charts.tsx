@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
@@ -30,11 +30,36 @@ function useAxis() {
   return { fmt, date, xAxis }
 }
 
+/** Y axis starting at zero (instead of fitting the data), remembered in the browser and shared by every value chart. */
+const Y_ZERO_KEY = 'of360.yFromZero'
+const yZeroListeners = new Set<() => void>()
+const readYZero = () => localStorage.getItem(Y_ZERO_KEY) === '1'
+export function setYFromZero(on: boolean) {
+  localStorage.setItem(Y_ZERO_KEY, on ? '1' : '0')
+  yZeroListeners.forEach((l) => l())
+}
+export function useYFromZero(): boolean {
+  return useSyncExternalStore((l) => { yZeroListeners.add(l); return () => yZeroListeners.delete(l) }, readYZero)
+}
+/** Y axis domain: from zero when asked (Recharts still extends it below zero for negative values), else fitted to the data. */
+const yDomain = (fromZero: boolean): [number | 'auto', 'auto'] => [fromZero ? 0 : 'auto', 'auto']
+
+/** Toggle button: start the Y axis at zero or fit it to the data. */
+export function YZeroToggle() {
+  const { t } = useTranslation()
+  const on = useYFromZero()
+  return (
+    <button type="button" className="icon-btn sm" onClick={() => setYFromZero(!on)} aria-pressed={on} aria-label={t('app.yAxisFromZero')} title={t('app.yAxisFromZero')}>
+      <Icon.axisZero />
+    </button>
+  )
+}
+
 /**
  * Small button for a card header that opens the chart in a large dialog, to read the curve better.
  * The dialog can also switch to the browser's full screen. `children` draws the chart at the given height.
  */
-export function ExpandChart({ title, children }: { title: string; children: (height: number) => ReactNode }) {
+export function ExpandChart({ title, children, zeroToggle = false }: { title: string; children: (height: number) => ReactNode; zeroToggle?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [full, setFull] = useState(false)
@@ -61,12 +86,16 @@ export function ExpandChart({ title, children }: { title: string; children: (hei
   }
   return (
     <>
+      {zeroToggle && <YZeroToggle />}
       <button type="button" className="icon-btn sm" onClick={() => setOpen(true)} aria-label={t('app.expandChart')} title={t('app.expandChart')}><Icon.expand /></button>
-      <Modal title={title} open={open} onClose={close} className="chart-full" dialogRef={ref} actions={document.fullscreenEnabled ? (
-        <button type="button" className="icon-btn" onClick={toggleFull} aria-pressed={full}
-          aria-label={full ? t('app.exitFullscreen') : t('app.fullscreen')} title={full ? t('app.exitFullscreen') : t('app.fullscreen')}>
-          {full ? <Icon.fullscreenExit /> : <Icon.fullscreen />}
-        </button>) : null}>
+      <Modal title={title} open={open} onClose={close} className="chart-full" dialogRef={ref} actions={zeroToggle || document.fullscreenEnabled ? (<>
+        {zeroToggle && <YZeroToggle />}
+        {document.fullscreenEnabled && (
+          <button type="button" className="icon-btn" onClick={toggleFull} aria-pressed={full}
+            aria-label={full ? t('app.exitFullscreen') : t('app.fullscreen')} title={full ? t('app.exitFullscreen') : t('app.fullscreen')}>
+            {full ? <Icon.fullscreenExit /> : <Icon.fullscreen />}
+          </button>)}
+      </>) : null}>
         {open && children(height)}
       </Modal>
     </>
@@ -88,6 +117,7 @@ export function ValueLegend() {
 export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; height?: number }) {
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
+  const fromZero = useYFromZero()
   const data = points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) }))
   const first = data[0], last = data[data.length - 1]
   return (
@@ -96,7 +126,7 @@ export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; he
         <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke="var(--line-soft)" />
           <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
-          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={['auto', 'auto']} />
+          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} />
           <Tooltip content={({ active, payload }) => active && payload?.length ? (
             <div className="chart-tip num">
               <p>{fmt.date(String(payload[0].payload.d))}</p>
@@ -154,12 +184,13 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
 
 export function PriceChart({ points, height = 220 }: { points: { d: string; p: number }[]; height?: number }) {
   const { fmt, xAxis } = useAxis()
+  const fromZero = useYFromZero()
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--line-soft)" />
         <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
-        <YAxis tickLine={false} axisLine={false} width={56} domain={['auto', 'auto']} tickFormatter={(v) => fmt.number(v, 2)} />
+        <YAxis tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} tickFormatter={(v) => fmt.number(v, 2)} />
         <Tooltip formatter={(v) => fmt.number(v as number, 4)} labelFormatter={(l) => fmt.date(String(l))} />
         <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
       </LineChart>
