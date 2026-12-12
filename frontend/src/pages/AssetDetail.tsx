@@ -56,7 +56,7 @@ export default function AssetDetail() {
           <h2>{t('assets.prices')}</h2>
           <div className="card-tools">
             <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
-            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`}>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
           </div>
         </div>
         {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t('assets.noPrice')}</p>}

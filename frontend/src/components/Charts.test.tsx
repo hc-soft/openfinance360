@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { ExpandChart } from './Charts'
+
+afterEach(cleanup)
 
 describe('ExpandChart', () => {
   it('opens the chart in a large dialog, drawn taller than in the card, and closes it', async () => {
@@ -14,5 +16,24 @@ describe('ExpandChart', () => {
     expect(Number(screen.getByText(/^chart/).textContent!.split(' ')[1])).toBeGreaterThanOrEqual(260)
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByText(/^chart/)).toBeNull()
+  })
+})
+
+describe('YZeroToggle', () => {
+  it('remembers the choice and shows it in the card and the enlarged chart', async () => {
+    await i18n.changeLanguage('en')
+    localStorage.removeItem('of360.yFromZero')
+    render(<ExpandChart title="Value over time" zeroToggle>{() => <p>chart</p>}</ExpandChart>)
+    const toggle = screen.getByRole('button', { name: 'Start the axis at zero' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(localStorage.getItem('of360.yFromZero')).toBe('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Enlarge chart' }))
+    const toggles = screen.getAllByRole('button', { name: 'Start the axis at zero', hidden: true })
+    expect(toggles).toHaveLength(2)
+    toggles.forEach((b) => expect(b).toHaveAttribute('aria-pressed', 'true'))
+    await userEvent.click(toggles[1])
+    expect(localStorage.getItem('of360.yFromZero')).toBe('0')
   })
 })

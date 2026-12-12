@@ -12,6 +12,7 @@
     "expandChart": "Diagramm vergrößern",
     "fullscreen": "Vollbild",
     "exitFullscreen": "Vollbild beenden",
+    "yAxisFromZero": "Achse bei null beginnen",
     "confirmDelete": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
     "yes": "Ja",
     "no": "Nein",

@@ -12,6 +12,7 @@
     "expandChart": "Agrandir le graphique",
     "fullscreen": "Plein écran",
     "exitFullscreen": "Quitter le plein écran",
+    "yAxisFromZero": "Faire partir l'axe de zéro",
     "confirmDelete": "Supprimer « {{name}} » ? Cette action est définitive.",
     "yes": "Oui",
     "no": "Non",

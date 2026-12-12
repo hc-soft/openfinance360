@@ -12,6 +12,7 @@
     "expandChart": "Ampliar el gráfico",
     "fullscreen": "Pantalla completa",
     "exitFullscreen": "Salir de pantalla completa",
+    "yAxisFromZero": "Empezar el eje en cero",
     "confirmDelete": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
     "yes": "Sí",
     "no": "No",
