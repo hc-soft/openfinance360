@@ -11,14 +11,18 @@ For a single PC (no domain, no HTTPS), double-click `deploy\openfinance360.bat` 
 2. starts Docker Desktop and waits for the engine;
 3. creates `deploy\.env` if there is none, asking only for your e-mail. That file is for local use: `PUBLIC_URL=http://localhost:8080`, the port bound to
    `127.0.0.1` only, e-mail sign-in (`DEV_LOGIN_ENABLED=true`, `COOKIE_SECURE=false`) and random secrets. An existing `.env` is never changed;
-4. pulls the images, or, when the registry refuses (private images, no network), uses the images already on the PC or builds them from the source;
-5. starts the stack (`docker compose up -d --wait`) and opens the application in the browser.
+4. when the folder is a git clone: backs up the database to `deploy\backups` (the last 30 dumps are kept, same format as `backup.sh`),
+   then runs `git -c http.sslBackend=schannel pull --ff-only` (schannel uses the Windows certificate store). If new commits arrived,
+   the images are rebuilt from the source. A failed backup or pull is reported and the current version starts;
+5. otherwise pulls the images, or, when the registry refuses (private images, no network), uses the images already on the PC or builds them from the source;
+6. starts the stack (`docker compose up -d --wait`) and opens the application in the browser.
 
 Other commands, from a terminal in `deploy`:
 
 | Command | Does |
 |---|---|
-| `openfinance360.bat rebuild` | Rebuilds the images from the current source (after a `git pull`), then starts |
+| `openfinance360.bat rebuild` | Same as a double-click, but always rebuilds the images |
+| `openfinance360.bat noupdate` | Starts without the backup and the `git pull` |
 | `openfinance360.bat stop` | Stops the containers; the data is kept |
 | `openfinance360.bat logs` | Follows the backend log |
 
