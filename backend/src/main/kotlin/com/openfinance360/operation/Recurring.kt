@@ -8,6 +8,7 @@ import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.date
+import com.openfinance360.common.dateOrNull
 import com.openfinance360.common.longOrNull
 import com.openfinance360.list.ListService
 import com.openfinance360.security.PermissionService
@@ -25,11 +26,20 @@ data class RecurringTemplate(
     val recurringTemplateId: Long, val positionId: Long, val operationTypeId: Long, val operationTypeCode: String,
     val destinationPositionId: Long?, val amount: BigDecimal, val frequency: String, val nextDate: LocalDate,
     val comment: String?, val active: Boolean,
-)
+    /** Last date an occurrence may fall on (end of a DCA plan); null = no end. */
+    val endDate: LocalDate? = null,
+) {
+    /** Months between two occurrences. */
+    val months: Int get() = monthsOf(frequency)
+}
+
+/** Months between two occurrences of a frequency. */
+fun monthsOf(frequency: String) = when (frequency) { "MONTHLY" -> 1; "SEMIANNUAL" -> 6; "YEARLY" -> 12; else -> 3 }
 
 data class RecurringRequest(
     val positionId: Long, val operationTypeId: Long, val destinationPositionId: Long? = null, val amount: BigDecimal,
     val frequency: String = "QUARTERLY", val nextDate: LocalDate, val comment: String? = null, val active: Boolean = true,
+    val endDate: LocalDate? = null,
 )
 
 /**
@@ -54,7 +64,7 @@ class RecurringService(
     private val positions: PositionService,
     private val prices: PriceService,
 ) {
-    private val frequencies = setOf("MONTHLY", "QUARTERLY", "YEARLY")
+    private val frequencies = setOf("MONTHLY", "QUARTERLY", "SEMIANNUAL", "YEARLY")
 
     fun list(ws: Ws): List<RecurringTemplate> {
         val visible = permissions.visibleAccountIds(ws)
@@ -65,7 +75,7 @@ class RecurringService(
             rs.getLong("account_id") to RecurringTemplate(
                 rs.getLong("recurring_template_id"), rs.getLong("position_id"), rs.getLong("operation_type_id"), rs.getString("type_code"),
                 rs.longOrNull("destination_position_id"), rs.getBigDecimal("amount"), rs.getString("frequency"), rs.date("next_date"),
-                rs.getString("comment"), rs.getBoolean("active"),
+                rs.getString("comment"), rs.getBoolean("active"), rs.dateOrNull("end_date"),
             )
         }.list().filter { it.first in visible }.map { it.second }
     }
@@ -78,18 +88,19 @@ class RecurringService(
         r.destinationPositionId?.let { permissions.requireWritePosition(ws, it) }
         lists.requireOf(ws.workspaceId, "OPERATION_TYPE", r.operationTypeId)
         if (r.frequency !in frequencies) throw BadRequestException("invalid_frequency", "Invalid frequency")
+        if (r.endDate != null && r.endDate.isBefore(r.nextDate)) throw BadRequestException("invalid_dates", "End date before the next date")
         val newId = if (id == null) {
             jdbc.sql(
-                """insert into recurring_template (workspace_id, position_id, operation_type_id, destination_position_id, amount, frequency, next_date, comment, active, created_by, updated_by)
-                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning recurring_template_id""",
-            ).args(ws.workspaceId, r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.comment, r.active, ws.actor, ws.actor)
+                """insert into recurring_template (workspace_id, position_id, operation_type_id, destination_position_id, amount, frequency, next_date, end_date, comment, active, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning recurring_template_id""",
+            ).args(ws.workspaceId, r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.endDate, r.comment, r.active, ws.actor, ws.actor)
                 .query(Long::class.java).single()
         } else {
             get(ws, id)
             jdbc.sql(
                 """update recurring_template set position_id = ?, operation_type_id = ?, destination_position_id = ?, amount = ?, frequency = ?, next_date = ?,
-                   comment = ?, active = ?, updated_at = now(), updated_by = ? where recurring_template_id = ? and workspace_id = ?""",
-            ).args(r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.comment, r.active, ws.actor, id, ws.workspaceId).update()
+                   end_date = ?, comment = ?, active = ?, updated_at = now(), updated_by = ? where recurring_template_id = ? and workspace_id = ?""",
+            ).args(r.positionId, r.operationTypeId, r.destinationPositionId, r.amount, r.frequency, r.nextDate, r.endDate, r.comment, r.active, ws.actor, id, ws.workspaceId).update()
             id
         }
         return get(ws, newId)
@@ -117,8 +128,11 @@ class RecurringService(
             operations.create(ws, OperationRequest(t.positionId, date, null, t.operationTypeId, signed, quantity = quantity, comment = t.comment,
                 counterpartPositionId = t.destinationPositionId.takeIf { t.operationTypeCode == OpType.TRANSFER }))
         }
-        val next = when (t.frequency) { "MONTHLY" -> t.nextDate.plusMonths(1); "YEARLY" -> t.nextDate.plusYears(1); else -> t.nextDate.plusMonths(3) }
-        jdbc.sql("update recurring_template set next_date = ?, updated_at = now(), updated_by = ? where recurring_template_id = ?").args(next, ws.actor, id).update()
+        val next = t.nextDate.plusMonths(t.months.toLong())
+        // A plan past its end date stops.
+        val active = t.endDate == null || !next.isAfter(t.endDate)
+        jdbc.sql("update recurring_template set next_date = ?, active = ?, updated_at = now(), updated_by = ? where recurring_template_id = ?")
+            .args(next, active, ws.actor, id).update()
         return ops
     }
 

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, Currency, Dec, Holder, Member, Operation, Position } from '../api/types'
+import type { Account, Asset, AssetType, Currency, Dec, Holder, Member, Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { ErrorBox, Field, InOut } from './Ui'
@@ -138,6 +138,7 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
   const cls = app.lists.ASSET_CLASS?.find((c) => c.listValueId === value.assetClassId)
   const mode = value.valuationMode ?? (cls?.attributes.valuation_mode as string) ?? 'BALANCE'
   const set = (p: Partial<AssetDraft>) => onChange({ ...value, ...p })
+  const types = useGet<AssetType[]>('/asset-types')
   return (
     <>
       <div className="row">
@@ -207,6 +208,13 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
         </Field>
         <Field label={t('assets.tags')}><input value={value.tags.join(', ')} onChange={(e) => set({ tags: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} /></Field>
       </div>
+      <Field label={t('assetTypes.type')} hint={t('assetTypes.fieldHint')}>
+        <select value={value.assetTypeId ?? ''} onChange={(e) => set({ assetTypeId: e.target.value ? Number(e.target.value) : null })}>
+          <option value="">{t('assetTypes.none')}</option>
+          {(types.data ?? []).filter((x) => x.assetClassId === value.assetClassId || x.assetTypeId === value.assetTypeId)
+            .map((x) => <option key={x.assetTypeId} value={x.assetTypeId}>{x.name}</option>)}
+        </select>
+      </Field>
       <CategoryFields value={value.categoryTagIds ?? []} onChange={(categoryTagIds) => set({ categoryTagIds })} />
       <Field label={t('assets.url')}><input type="url" value={value.url ?? ''} onChange={(e) => set({ url: e.target.value })} /></Field>
     </>
@@ -218,6 +226,7 @@ export interface AssetDraft {
   priceSource: string; currency?: string; familyId?: number | null; tags: string[]; url?: string | null
   interestMethod: string; capitalisation: string; categoryTagIds?: number[]
   socialChargesRate?: Dec | null
+  assetTypeId?: number | null
 }
 
 export function assetDraft(a?: Asset, defaultClass?: number): AssetDraft {

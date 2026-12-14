@@ -59,6 +59,7 @@ export function Layout() {
             <div className="nav-sep" />
             <NavItem to="/accounts" icon={<Icon.accounts />}>{t('nav.accounts')}</NavItem>
             <NavItem to="/assets" icon={<Icon.assets />}>{t('nav.assets')}</NavItem>
+            <NavItem to="/asset-types" icon={<Icon.assetTypes />}>{t('nav.assetTypes')}</NavItem>
             <div className="nav-sep" />
             <NavItem to="/lists" icon={<Icon.lists />}>{t('nav.lists')}</NavItem>
             {role === 'ADMIN' && <NavItem to="/users" icon={<Icon.users />}>{t('nav.users')}</NavItem>}

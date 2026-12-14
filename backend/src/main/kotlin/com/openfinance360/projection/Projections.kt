@@ -1,5 +1,6 @@
 package com.openfinance360.projection
 
+import com.openfinance360.account.Position
 import com.openfinance360.account.PositionService
 import com.openfinance360.asset.AssetService
 import com.openfinance360.asset.PriceJob
@@ -14,6 +15,9 @@ import com.openfinance360.common.dateOrNull
 import com.openfinance360.dashboard.DashboardService
 import com.openfinance360.dashboard.Scope
 import com.openfinance360.history.HistoryService
+import com.openfinance360.history.RecomputeQueue
+import com.openfinance360.list.ListService
+import com.openfinance360.operation.monthsOf
 import com.openfinance360.operation.RecurringService
 import com.openfinance360.security.Ws
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -23,6 +27,7 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.sql.ResultSet
 import java.time.LocalDate
+import jakarta.validation.constraints.NotBlank
 import java.time.temporal.ChronoUnit
 import kotlin.math.pow
 
@@ -36,12 +41,18 @@ data class ScenarioRates(val prudent: BigDecimal?, val central: BigDecimal?, val
     }
 }
 
-data class ProjectionRate(val projectionRateId: Long, val assetId: Long, val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate?, val comment: String?)
+/** A dated rate of an asset or of an asset type ([ownerId]). */
+data class ProjectionRate(val projectionRateId: Long, val ownerId: Long, val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate?, val comment: String?)
 data class ProjectionRateRequest(val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate? = null, val comment: String? = null)
 
-/** The projection assumptions of an asset: its own values (null = default) and the defaults of its class. */
+/**
+ * The projection assumptions of an asset or of an asset type: its own values (null = follow the default)
+ * and what an empty value follows: for an asset, its type's value, else the default of its class; for a type, the class default.
+ */
 data class AssetProjection(
-    val assetId: Long,
+    val assetId: Long?,
+    val assetTypeId: Long?,
+    val assetTypeName: String?,
     val kind: ProjectionKind,
     val growth: ScenarioRates,
     val yield: ScenarioRates,
@@ -49,12 +60,37 @@ data class AssetProjection(
     val defaultYield: ScenarioRates,
     val comment: String?,
     val rates: List<ProjectionRate>,
+    /** Asset: the dated rates of its type, which apply too (the asset's own rate wins on the same start date). */
+    val typeRates: List<ProjectionRate> = emptyList(),
 )
 
 data class AssetProjectionRequest(
     val growth: ScenarioRates = ScenarioRates(null, null, null),
     val yield: ScenarioRates = ScenarioRates(null, null, null),
     val comment: String? = null,
+)
+
+data class AssetRef(val assetId: Long, val name: String, val code: String)
+
+/** An asset type (e.g. "Livret A", "LDD", "ETF World"): projection assumptions entered once for all the assets that follow it. */
+data class AssetType(
+    val assetTypeId: Long,
+    val name: String,
+    val assetClassId: Long,
+    val assetClassCode: String,
+    val kind: ProjectionKind,
+    val growth: ScenarioRates,
+    val yield: ScenarioRates,
+    val comment: String?,
+    val rates: List<ProjectionRate>,
+    val assets: List<AssetRef>,
+)
+
+data class AssetTypeRequest(
+    @field:NotBlank val name: String,
+    val assetClassId: Long,
+    /** The assets that follow this type; null keeps the current ones. */
+    val assetIds: List<Long>? = null,
 )
 
 /** Annualised price change over the available history (up to 30 years). */
@@ -72,9 +108,35 @@ data class PositionProjection(
     val growth: ScenarioRates,
     val yield: ScenarioRates,
     val customised: Boolean,
+    val assetTypeName: String? = null,
 )
 
-data class ProjectedFlowLine(val positionId: Long?, val fromPositionId: Long?, val amount: BigDecimal, val months: Int, val next: LocalDate, val source: String)
+/** A future flow: [source] RECURRING (recurring operation, DCA plan), MONTHLY (extra monthly amount) or SIMULATION (DCA simulation). */
+data class ProjectedFlowLine(
+    val positionId: Long?, val fromPositionId: Long?, val amount: BigDecimal, val months: Int, val next: LocalDate, val source: String,
+    val until: LocalDate? = null,
+)
+
+/**
+ * A DCA simulation: [yearlyAmount] a year paid in every [frequency] into the selected positions of an asset class
+ * ([target] CLASS, [id] its list value) or of an asset (ASSET), split by current value.
+ */
+data class DcaSimulation(val target: String, val id: Long, val yearlyAmount: BigDecimal, val frequency: String = "MONTHLY") {
+    companion object {
+        /** Parses "CLASS:12:1200:MONTHLY". */
+        fun parse(text: String): DcaSimulation {
+            val parts = text.split(':')
+            val sim = runCatching {
+                DcaSimulation(parts[0].uppercase(), parts[1].toLong(), BigDecimal(parts[2]), parts.getOrNull(3)?.uppercase() ?: "MONTHLY")
+            }.getOrNull()
+            if (sim == null || sim.target !in setOf("CLASS", "ASSET") || sim.frequency !in FREQUENCIES || sim.yearlyAmount.signum() <= 0) {
+                throw BadRequestException("invalid_simulation", "Invalid DCA simulation: $text")
+            }
+            return sim
+        }
+        val FREQUENCIES = setOf("MONTHLY", "QUARTERLY", "SEMIANNUAL", "YEARLY")
+    }
+}
 
 data class ProjectionResult(
     val asOf: LocalDate,
@@ -86,6 +148,10 @@ data class ProjectionResult(
     val positions: List<PositionProjection>,
     val flows: List<ProjectedFlowLine>,
     val otherCurrencies: List<String>,
+    /** With DCA simulations: the central scenario without them, to show their effect. */
+    val baseline: List<ProjectionPoint>? = null,
+    /** Indexes of the simulations that match no selected position. */
+    val unmatchedSimulations: List<Int> = emptyList(),
 )
 
 data class ProjectionParams(
@@ -93,6 +159,7 @@ data class ProjectionParams(
     val recurring: Boolean = true,
     val monthlyAmount: BigDecimal? = null,
     val monthlyPositionId: Long? = null,
+    val simulations: List<DcaSimulation> = emptyList(),
 )
 
 @Service
@@ -105,36 +172,69 @@ class ProjectionService(
     private val history: HistoryService,
     private val prices: PriceService,
     private val priceJob: PriceJob,
+    private val lists: ListService,
+    private val queue: RecomputeQueue,
 ) {
     // ---------------------------------------------------------------- assumptions
     private fun kindOf(mode: ValuationMode) = if (mode == ValuationMode.BALANCE) ProjectionKind.RATE else ProjectionKind.MARKET
 
-    private data class Stored(val growth: ScenarioRates, val yield: ScenarioRates, val comment: String?)
+    private data class Stored(val growth: ScenarioRates, val yield: ScenarioRates, val comment: String?) {
+        fun growth() = growth.toTriple()
+        fun yield() = yield.toTriple()
+    }
 
-    private fun stored(workspaceId: Long, assetIds: Collection<Long>? = null): Map<Long, Stored> =
-        jdbc.sql("select * from asset_projection where workspace_id = ?").param(workspaceId).query { rs, _ ->
-            rs.getLong("asset_id") to Stored(
-                ScenarioRates(rs.getBigDecimal("growth_prudent"), rs.getBigDecimal("growth_central"), rs.getBigDecimal("growth_optimistic")),
-                ScenarioRates(rs.getBigDecimal("yield_prudent"), rs.getBigDecimal("yield_central"), rs.getBigDecimal("yield_optimistic")),
-                rs.getString("comment"),
-            )
-        }.list().filter { assetIds == null || it.first in assetIds }.toMap()
-
-    private fun mapRate(rs: ResultSet, @Suppress("UNUSED_PARAMETER") n: Int) = ProjectionRate(
-        rs.getLong("asset_projection_rate_id"), rs.getLong("asset_id"), rs.getBigDecimal("annual_rate"), rs.date("effective_date"),
-        rs.dateOrNull("end_date"), rs.getString("comment"),
+    private fun storedOf(rs: ResultSet) = Stored(
+        ScenarioRates(rs.getBigDecimal("growth_prudent"), rs.getBigDecimal("growth_central"), rs.getBigDecimal("growth_optimistic")),
+        ScenarioRates(rs.getBigDecimal("yield_prudent"), rs.getBigDecimal("yield_central"), rs.getBigDecimal("yield_optimistic")),
+        rs.getString("comment"),
     )
 
-    private fun rates(workspaceId: Long): Map<Long, List<ProjectionRate>> =
-        jdbc.sql("select * from asset_projection_rate where workspace_id = ? order by effective_date").param(workspaceId).query(::mapRate).list().groupBy { it.assetId }
+    /** Own values of the assets that have some. */
+    private fun stored(workspaceId: Long): Map<Long, Stored> =
+        jdbc.sql("select * from asset_projection where workspace_id = ?").param(workspaceId)
+            .query { rs, _ -> rs.getLong("asset_id") to storedOf(rs) }.list().toMap()
+
+    /** Where dated rates and values are kept: on assets or on asset types. */
+    private enum class Owner(val rateTable: String, val rateId: String, val ownerColumn: String) {
+        ASSET("asset_projection_rate", "asset_projection_rate_id", "asset_id"),
+        TYPE("asset_type_rate", "asset_type_rate_id", "asset_type_id"),
+    }
+
+    private fun rates(workspaceId: Long, owner: Owner = Owner.ASSET): Map<Long, List<ProjectionRate>> =
+        jdbc.sql("select * from ${owner.rateTable} where workspace_id = ? order by effective_date").param(workspaceId).query { rs, _ ->
+            ProjectionRate(
+                rs.getLong(owner.rateId), rs.getLong(owner.ownerColumn), rs.getBigDecimal("annual_rate"), rs.date("effective_date"),
+                rs.dateOrNull("end_date"), rs.getString("comment"),
+            )
+        }.list().groupBy { it.ownerId }
+
+    private data class TypeRow(val id: Long, val name: String, val classId: Long, val classCode: String, val mode: ValuationMode, val values: Stored)
+
+    private fun typeRows(workspaceId: Long): Map<Long, TypeRow> =
+        jdbc.sql(
+            """select t.*, c.code as class_code, c.attributes ->> 'valuation_mode' as mode
+               from asset_type t join list_value c on c.list_value_id = t.asset_class_id where t.workspace_id = ? order by t.name""",
+        ).param(workspaceId).query { rs, _ ->
+            TypeRow(
+                rs.getLong("asset_type_id"), rs.getString("name"), rs.getLong("asset_class_id"), rs.getString("class_code"),
+                ValuationMode.valueOf(rs.getString("mode") ?: "BALANCE"), storedOf(rs),
+            )
+        }.list().associateBy { it.id }
+
+    private fun typeRow(workspaceId: Long, id: Long) = typeRows(workspaceId)[id] ?: throw NotFoundException("Asset type")
 
     fun get(workspaceId: Long, assetId: Long): AssetProjection {
         val asset = assets.get(workspaceId, assetId)
-        val s = stored(workspaceId, listOf(assetId))[assetId]
+        val s = stored(workspaceId)[assetId]
         val d = ProjectionDefaults.of(asset.assetClassCode)
+        val type = asset.assetTypeId?.let { typeRows(workspaceId)[it] }
+        val inheritedGrowth = (type?.values?.growth() ?: Triple3.NONE).orElse(d.growth)
+        val inheritedYield = (type?.values?.yield() ?: Triple3.NONE).orElse(d.yield)
         return AssetProjection(
-            assetId, kindOf(asset.valuationMode), s?.growth ?: ScenarioRates(null, null, null), s?.yield ?: ScenarioRates(null, null, null),
-            ScenarioRates.of(d.growth), ScenarioRates.of(d.yield), s?.comment, rates(workspaceId)[assetId].orEmpty(),
+            assetId, type?.id, type?.name, kindOf(asset.valuationMode),
+            s?.growth ?: ScenarioRates(null, null, null), s?.yield ?: ScenarioRates(null, null, null),
+            ScenarioRates.of(inheritedGrowth), ScenarioRates.of(inheritedYield), s?.comment, rates(workspaceId)[assetId].orEmpty(),
+            type?.let { rates(workspaceId, Owner.TYPE)[it.id] }.orEmpty(),
         )
     }
 
@@ -142,11 +242,14 @@ class ProjectionService(
         if (r != null && (r < BigDecimal("-0.9") || r > BigDecimal.ONE)) throw BadRequestException("invalid_rate", "Rates must be between -90 % and 100 %")
     }
 
+    private fun checkValues(req: AssetProjectionRequest) =
+        listOf(req.growth, req.yield).forEach { listOf(it.prudent, it.central, it.optimistic).forEach(::checkRate) }
+
     @Transactional
     fun save(ws: Ws, assetId: Long, req: AssetProjectionRequest): AssetProjection {
         ws.requireNotReader()
         assets.get(ws.workspaceId, assetId)
-        listOf(req.growth, req.yield).forEach { listOf(it.prudent, it.central, it.optimistic).forEach(::checkRate) }
+        checkValues(req)
         jdbc.sql(
             """insert into asset_projection (workspace_id, asset_id, growth_prudent, growth_central, growth_optimistic,
                  yield_prudent, yield_central, yield_optimistic, comment, created_by, updated_by)
@@ -161,35 +264,147 @@ class ProjectionService(
         return get(ws.workspaceId, assetId)
     }
 
+    /** Saves a dated rate; returns the first date whose interest changes. */
+    private fun saveRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long?, req: ProjectionRateRequest): LocalDate {
+        checkRate(req.annualRate)
+        if (req.endDate != null && req.endDate.isBefore(req.effectiveDate)) throw BadRequestException("invalid_dates", "End date before effective date")
+        val existing = rates(ws.workspaceId, owner)[ownerId].orEmpty()
+        val clash = existing.any { it.effectiveDate == req.effectiveDate && it.projectionRateId != rateId }
+        if (clash) throw BadRequestException("duplicate_rate", "A rate already starts on that date")
+        if (rateId == null) {
+            jdbc.sql(
+                """insert into ${owner.rateTable} (workspace_id, ${owner.ownerColumn}, annual_rate, effective_date, end_date, comment, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?)""",
+            ).args(ws.workspaceId, ownerId, req.annualRate, req.effectiveDate, req.endDate, req.comment?.ifBlank { null }, ws.actor, ws.actor).update()
+        } else {
+            val n = jdbc.sql(
+                """update ${owner.rateTable} set annual_rate = ?, effective_date = ?, end_date = ?, comment = ?, updated_at = now(), updated_by = ?
+                   where ${owner.rateId} = ? and ${owner.ownerColumn} = ? and workspace_id = ?""",
+            ).args(req.annualRate, req.effectiveDate, req.endDate, req.comment?.ifBlank { null }, ws.actor, rateId, ownerId, ws.workspaceId).update()
+            if (n == 0) throw NotFoundException("Rate")
+        }
+        return listOfNotNull(req.effectiveDate, existing.firstOrNull { it.projectionRateId == rateId }?.effectiveDate).min()
+    }
+
+    /** Deletes a dated rate; returns its start date. */
+    private fun deleteRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long): LocalDate {
+        ws.requireNotReader()
+        val old = rates(ws.workspaceId, owner)[ownerId].orEmpty().firstOrNull { it.projectionRateId == rateId } ?: throw NotFoundException("Rate")
+        val n = jdbc.sql("delete from ${owner.rateTable} where ${owner.rateId} = ? and ${owner.ownerColumn} = ? and workspace_id = ?")
+            .args(rateId, ownerId, ws.workspaceId).update()
+        if (n == 0) throw NotFoundException("Rate")
+        return old.effectiveDate
+    }
+
+    /** Dated rates of assets and types also drive the real interest of the positions: recompute them from [from]. */
+    private fun recomputeType(ws: Ws, typeId: Long, from: LocalDate?) =
+        assets.list(ws.workspaceId).filter { it.assetTypeId == typeId }.forEach { queue.enqueueAsset(ws.workspaceId, it.assetId, from) }
+
     @Transactional
     fun saveRate(ws: Ws, assetId: Long, rateId: Long?, req: ProjectionRateRequest): AssetProjection {
         ws.requireNotReader()
         assets.get(ws.workspaceId, assetId)
-        checkRate(req.annualRate)
-        if (req.endDate != null && req.endDate.isBefore(req.effectiveDate)) throw BadRequestException("invalid_dates", "End date before effective date")
-        val clash = rates(ws.workspaceId)[assetId].orEmpty().any { it.effectiveDate == req.effectiveDate && it.projectionRateId != rateId }
-        if (clash) throw BadRequestException("duplicate_rate", "A rate already starts on that date")
-        if (rateId == null) {
-            jdbc.sql(
-                """insert into asset_projection_rate (workspace_id, asset_id, annual_rate, effective_date, end_date, comment, created_by, updated_by)
-                   values (?, ?, ?, ?, ?, ?, ?, ?)""",
-            ).args(ws.workspaceId, assetId, req.annualRate, req.effectiveDate, req.endDate, req.comment?.ifBlank { null }, ws.actor, ws.actor).update()
-        } else {
-            val n = jdbc.sql(
-                """update asset_projection_rate set annual_rate = ?, effective_date = ?, end_date = ?, comment = ?, updated_at = now(), updated_by = ?
-                   where asset_projection_rate_id = ? and asset_id = ? and workspace_id = ?""",
-            ).args(req.annualRate, req.effectiveDate, req.endDate, req.comment?.ifBlank { null }, ws.actor, rateId, assetId, ws.workspaceId).update()
-            if (n == 0) throw NotFoundException("Rate")
-        }
+        queue.enqueueAsset(ws.workspaceId, assetId, saveRate(ws, Owner.ASSET, assetId, rateId, req))
         return get(ws.workspaceId, assetId)
     }
 
-    fun deleteRate(ws: Ws, assetId: Long, rateId: Long) {
-        ws.requireNotReader()
-        val n = jdbc.sql("delete from asset_projection_rate where asset_projection_rate_id = ? and asset_id = ? and workspace_id = ?")
-            .args(rateId, assetId, ws.workspaceId).update()
-        if (n == 0) throw NotFoundException("Rate")
+    @Transactional
+    fun deleteRate(ws: Ws, assetId: Long, rateId: Long) = queue.enqueueAsset(ws.workspaceId, assetId, deleteRate(ws, Owner.ASSET, assetId, rateId))
+
+    // ---------------------------------------------------------------- asset types
+    fun types(ws: Ws): List<AssetType> {
+        val rates = rates(ws.workspaceId, Owner.TYPE)
+        val members = assets.list(ws.workspaceId).filter { it.assetTypeId != null }.groupBy { it.assetTypeId!! }
+        return typeRows(ws.workspaceId).values.map { t ->
+            AssetType(
+                t.id, t.name, t.classId, t.classCode, kindOf(t.mode), t.values.growth, t.values.yield, t.values.comment,
+                rates[t.id].orEmpty(), members[t.id].orEmpty().map { AssetRef(it.assetId, it.name, it.code) },
+            )
+        }
     }
+
+    fun type(ws: Ws, id: Long): AssetType = types(ws).firstOrNull { it.assetTypeId == id } ?: throw NotFoundException("Asset type")
+
+    @Transactional
+    fun saveType(ws: Ws, id: Long?, req: AssetTypeRequest): AssetType {
+        ws.requireNotReader()
+        lists.requireOf(ws.workspaceId, "ASSET_CLASS", req.assetClassId)
+        val name = req.name.trim()
+        if (typeRows(ws.workspaceId).values.any { it.name.equals(name, ignoreCase = true) && it.id != id }) {
+            throw BadRequestException("duplicate_name", "An asset type already has this name")
+        }
+        val typeId = if (id == null) {
+            jdbc.sql("insert into asset_type (workspace_id, name, asset_class_id, created_by, updated_by) values (?, ?, ?, ?, ?) returning asset_type_id")
+                .args(ws.workspaceId, name, req.assetClassId, ws.actor, ws.actor).query(Long::class.java).single()
+        } else {
+            typeRow(ws.workspaceId, id)
+            jdbc.sql("update asset_type set name = ?, asset_class_id = ?, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?")
+                .args(name, req.assetClassId, ws.actor, id, ws.workspaceId).update()
+            id
+        }
+        req.assetIds?.let { ids ->
+            val all = assets.list(ws.workspaceId)
+            val known = all.map { it.assetId }.toSet()
+            if (!known.containsAll(ids)) throw NotFoundException("Asset")
+            // Assets joining or leaving the type: their positions' interest follows other dated rates.
+            val before = all.filter { it.assetTypeId == typeId }.map { it.assetId }.toSet()
+            val firstRate = rates(ws.workspaceId, Owner.TYPE)[typeId].orEmpty().minOfOrNull { it.effectiveDate }
+            val leaving = all.filter { it.assetId in ids && it.assetTypeId != null && it.assetTypeId != typeId }
+            ((before - ids.toSet()) + (ids.toSet() - before)).forEach { queue.enqueueAsset(ws.workspaceId, it, firstRate) }
+            leaving.forEach { queue.enqueueAsset(ws.workspaceId, it.assetId, null) }
+            jdbc.sql("update asset set asset_type_id = null, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?")
+                .args(ws.actor, typeId, ws.workspaceId).update()
+            if (ids.isNotEmpty()) {
+                jdbc.sql("update asset set asset_type_id = ?, updated_at = now(), updated_by = ? where workspace_id = ? and asset_id = any(?)")
+                    .args(typeId, ws.actor, ws.workspaceId, ids.toTypedArray()).update()
+            }
+        }
+        return type(ws, typeId)
+    }
+
+    @Transactional
+    fun deleteType(ws: Ws, id: Long) {
+        ws.requireNotReader()
+        rates(ws.workspaceId, Owner.TYPE)[id].orEmpty().minOfOrNull { it.effectiveDate }?.let { recomputeType(ws, id, it) }
+        val n = jdbc.sql("delete from asset_type where asset_type_id = ? and workspace_id = ?").args(id, ws.workspaceId).update()
+        if (n == 0) throw NotFoundException("Asset type")
+    }
+
+    /** The assumptions of a type, in the same shape as an asset's (the defaults are those of its class). */
+    fun typeProjection(ws: Ws, id: Long): AssetProjection {
+        val t = typeRow(ws.workspaceId, id)
+        val d = ProjectionDefaults.of(t.classCode)
+        return AssetProjection(
+            null, t.id, t.name, kindOf(t.mode), t.values.growth, t.values.yield, ScenarioRates.of(d.growth), ScenarioRates.of(d.yield),
+            t.values.comment, rates(ws.workspaceId, Owner.TYPE)[t.id].orEmpty(),
+        )
+    }
+
+    @Transactional
+    fun saveTypeProjection(ws: Ws, id: Long, req: AssetProjectionRequest): AssetProjection {
+        ws.requireNotReader()
+        typeRow(ws.workspaceId, id)
+        checkValues(req)
+        jdbc.sql(
+            """update asset_type set growth_prudent = ?, growth_central = ?, growth_optimistic = ?, yield_prudent = ?, yield_central = ?,
+                 yield_optimistic = ?, comment = ?, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?""",
+        ).args(
+            req.growth.prudent, req.growth.central, req.growth.optimistic, req.yield.prudent, req.yield.central, req.yield.optimistic,
+            req.comment?.ifBlank { null }, ws.actor, id, ws.workspaceId,
+        ).update()
+        return typeProjection(ws, id)
+    }
+
+    @Transactional
+    fun saveTypeRate(ws: Ws, id: Long, rateId: Long?, req: ProjectionRateRequest): AssetProjection {
+        ws.requireNotReader()
+        typeRow(ws.workspaceId, id)
+        recomputeType(ws, id, saveRate(ws, Owner.TYPE, id, rateId, req))
+        return typeProjection(ws, id)
+    }
+
+    @Transactional
+    fun deleteTypeRate(ws: Ws, id: Long, rateId: Long) = recomputeType(ws, id, deleteRate(ws, Owner.TYPE, id, rateId))
 
     /**
      * Annualised price change of the asset over up to 30 years: from its price source when it has one
@@ -221,28 +436,37 @@ class ProjectionService(
         val ids = selected.map { it.first.positionId }.toSet()
         val own = stored(ws.workspaceId)
         val assetRates = rates(ws.workspaceId)
+        val typeRates = rates(ws.workspaceId, Owner.TYPE)
+        val types = typeRows(ws.workspaceId)
+        val typeOf = assets.list(ws.workspaceId).filter { it.assetTypeId != null }.associate { it.assetId to types[it.assetTypeId] }
 
         val inputs = selected.map { (pos, line) ->
             val d = ProjectionDefaults.of(pos.assetClassCode)
             val s = own[pos.assetId]
+            val type = typeOf[pos.assetId]
             val kind = kindOf(pos.valuationMode)
+            // On the same start date the position's rate wins over the asset's, and the asset's over its type's.
             val steps = if (kind == ProjectionKind.RATE) {
-                positions.rates(ws.workspaceId, pos.positionId).map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) } +
-                    assetRates[pos.assetId].orEmpty().map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) }
+                (positions.rates(ws.workspaceId, pos.positionId).map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) } +
+                    assetRates[pos.assetId].orEmpty().map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) } +
+                    type?.let { typeRates[it.id] }.orEmpty().map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) })
             } else emptyList()
             ProjectedPosition(
                 pos.positionId, pos.assetClassId.toString(), kind, line.value.toDouble(),
                 accrued = if (kind == ProjectionKind.RATE) line.accruedInterestNet.toDouble() else 0.0,
                 steps = steps,
-                growth = (s?.growth?.toTriple() ?: Triple3.NONE).orElse(d.growth),
-                yield = (s?.yield?.toTriple() ?: Triple3.NONE).orElse(d.yield),
+                growth = (s?.growth() ?: Triple3.NONE).orElse(type?.values?.growth() ?: Triple3.NONE).orElse(d.growth),
+                yield = (s?.yield() ?: Triple3.NONE).orElse(type?.values?.yield() ?: Triple3.NONE).orElse(d.yield),
                 chargesRate = pos.socialChargesRate.toDouble(),
                 incomeDestinationId = pos.incomeDestinationPositionId?.takeIf { it in ids },
             )
         }
-        val flows = flows(ws, p, ids, today)
-        val engineFlows = flows.map { ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next) }
-        val runs = Scenario.entries.associateWith { ProjectionEngine.run(today, years, it, inputs, engineFlows) }
+        val (flows, unmatched) = flows(ws, p, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today)
+        fun engineFlows(f: List<ProjectedFlowLine>) = f.map { ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next, it.until) }
+        val runs = Scenario.entries.associateWith { ProjectionEngine.run(today, years, it, inputs, engineFlows(flows)) }
+        val baseline = if (flows.any { it.source == "SIMULATION" }) {
+            ProjectionEngine.run(today, years, Scenario.CENTRAL, inputs, engineFlows(flows.filter { it.source != "SIMULATION" })).map(::point)
+        } else null
         val horizons = listOf(5, 10, 15, 20, 25, 30, 40).filter { it <= years }.ifEmpty { listOf(years) }
 
         val start = inputs.sumOf { it.value + it.accrued }
@@ -252,9 +476,7 @@ class ProjectionService(
             years = years,
             horizons = horizons,
             startValue = money(start),
-            scenarios = runs.map { (s, pts) ->
-                ScenarioResult(s, pts.map { ProjectionPoint(it.date, money(it.total), money(it.contributions), it.byGroup.mapValues { (_, v) -> money(v) }) })
-            },
+            scenarios = runs.map { (s, pts) -> ScenarioResult(s, pts.map(::point)) },
             positions = selected.zip(inputs).map { (pl, input) ->
                 val (pos, line) = pl
                 val nowRate = if (input.kind == ProjectionKind.RATE) ProjectionEngine.rateOn(today, input.steps) else null
@@ -263,30 +485,42 @@ class ProjectionService(
                     runs.mapValues { (_, pts) -> horizons.map { h -> money(pts[h].byPosition.getValue(pos.positionId)) } },
                     if (nowRate != null) ScenarioRates.of(Triple3(nowRate, nowRate, nowRate)) else ScenarioRates.of(input.growth),
                     ScenarioRates.of(input.yield),
-                    own.containsKey(pos.assetId) || assetRates.containsKey(pos.assetId),
+                    own.containsKey(pos.assetId) || assetRates.containsKey(pos.assetId) || typeOf[pos.assetId] != null,
+                    typeOf[pos.assetId]?.name,
                 )
             }.sortedByDescending { it.value },
             flows = flows,
             otherCurrencies = dashboards.selected(ws, scope).map { it.currency }.filter { it != currency }.distinct().sorted(),
+            baseline = baseline,
+            unmatchedSimulations = unmatched,
         )
     }
 
-    /** Future flows: the active recurring templates of the selected positions, plus an optional monthly amount. */
-    private fun flows(ws: Ws, p: ProjectionParams, ids: Set<Long>, today: LocalDate): List<ProjectedFlowLine> {
+    private fun point(it: YearPoint) = ProjectionPoint(it.date, money(it.total), money(it.contributions), it.byGroup.mapValues { (_, v) -> money(v) })
+
+    /**
+     * Future flows: the active recurring templates of the selected positions (DCA plans, transfers), an optional
+     * monthly amount, and the DCA simulations; with the indexes of the simulations that match no selected position.
+     */
+    private fun flows(ws: Ws, p: ProjectionParams, selected: List<Position>, values: Map<Long, BigDecimal>, today: LocalDate): Pair<List<ProjectedFlowLine>, List<Int>> {
+        val ids = selected.map { it.positionId }.toSet()
         val out = mutableListOf<ProjectedFlowLine>()
         if (p.recurring) {
             for (t in recurring.list(ws).filter { it.active }) {
-                val months = when (t.frequency) { "MONTHLY" -> 1; "YEARLY" -> 12; else -> 3 }
+                val months = t.months
                 val a = t.amount.abs()
                 val flow = when (t.operationTypeCode) {
-                    OpType.DEPOSIT, OpType.BUY -> ProjectedFlowLine(t.positionId, null, a, months, t.nextDate, "RECURRING")
-                    OpType.WITHDRAWAL, OpType.SELL -> ProjectedFlowLine(null, t.positionId, a, months, t.nextDate, "RECURRING")
+                    OpType.DEPOSIT, OpType.BUY -> ProjectedFlowLine(t.positionId, null, a, months, t.nextDate, "RECURRING", t.endDate)
+                    OpType.WITHDRAWAL, OpType.SELL -> ProjectedFlowLine(null, t.positionId, a, months, t.nextDate, "RECURRING", t.endDate)
                     // Confirming a recurring transfer pays into the template's position, out of its destination.
-                    OpType.TRANSFER -> ProjectedFlowLine(t.positionId, t.destinationPositionId, a, months, t.nextDate, "RECURRING")
+                    OpType.TRANSFER -> ProjectedFlowLine(t.positionId, t.destinationPositionId, a, months, t.nextDate, "RECURRING", t.endDate)
                     // Interest and dividends come from the rates and yields; fees and taxes are left out.
                     else -> null
                 } ?: continue
-                if (flow.positionId in ids || flow.fromPositionId in ids) out += flow.copy(next = rollForward(flow.next, months, today))
+                if (flow.positionId in ids || flow.fromPositionId in ids) {
+                    val next = rollForward(flow.next, months, today)
+                    if (flow.until == null || !next.isAfter(flow.until)) out += flow.copy(next = next)
+                }
             }
         }
         val monthly = p.monthlyAmount?.takeIf { it.signum() > 0 }
@@ -295,7 +529,21 @@ class ProjectionService(
             if (target !in ids) throw BadRequestException("invalid_position", "This position is not in the selection")
             out += ProjectedFlowLine(target, null, monthly, 1, today.plusMonths(1), "MONTHLY")
         }
-        return out
+        val unmatched = mutableListOf<Int>()
+        p.simulations.forEachIndexed { i, sim ->
+            val targets = selected.filter { !it.closed && if (sim.target == "CLASS") it.assetClassId == sim.id else it.assetId == sim.id }
+            if (targets.isEmpty()) { unmatched += i; return@forEachIndexed }
+            val months = monthsOf(sim.frequency)
+            val perOccurrence = sim.yearlyAmount.toDouble() * months / 12
+            // Split by current value, evenly when nothing is held yet.
+            val weights = targets.map { (values[it.positionId]?.toDouble() ?: 0.0).coerceAtLeast(0.0) }
+            val total = weights.sum()
+            targets.forEachIndexed { k, t ->
+                val share = if (total > 0) weights[k] / total else 1.0 / targets.size
+                if (share > 0) out += ProjectedFlowLine(t.positionId, null, BigDecimal(perOccurrence * share).setScale(2, RoundingMode.HALF_EVEN), months, today.plusMonths(1), "SIMULATION")
+            }
+        }
+        return out to unmatched
     }
 
     /** An occurrence already due is counted from the next month. */
