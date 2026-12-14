@@ -264,7 +264,9 @@
     "endDate": "Enddatum",
     "addRate": "Zinssatz hinzufügen",
     "noRates": "Noch kein Zinssatz.",
-    "noPositions": "Noch keine Position in diesem Konto."
+    "noPositions": "Noch keine Position in diesem Konto.",
+    "fromAsset": "Asset {{name}}",
+    "inheritedHint": "Die Zinsen des Assets und seiner Anlageart gelten ebenfalls. Um sie für diese Position zu überschreiben, fügen Sie hier einen Zins hinzu: an einem Datum gilt der zuletzt begonnene (der dieser Position gewinnt am selben Tag)."
   },
   "ops": {
     "title": "Buchungen",
@@ -533,9 +535,9 @@
     "kindMarket": "Börsennotiertes Asset",
     "kindRate": "Verzinstes Guthaben",
     "marketIntro": "Von Prognosen verwendet. Vorbelegt mit langfristigen Durchschnitten (etwa 30 Jahre) der Anlageklasse: ersetzen Sie sie durch eigene Schätzungen.",
-    "rateIntro": "Von Prognosen verwendet. Erfassen Sie bekannte und erwartete Zinsen dieses Assets (z. B. Aktionszins bis zu einem Datum, erwartete Erhöhung); sie gelten für alle Positionen, die es halten.",
+    "rateIntro": "Gelten für die Zinsen aller Positionen mit diesem Asset und für Projektionen. Geben Sie bekannte und erwartete Zinssätze ein (z. B. Bonuszins bis zu einem Datum, erwartete Erhöhung).",
     "datedRates": "Datierte Zinsen (vergangen und künftig)",
-    "noDatedRates": "Kein datierter Zins am Asset: die Zinsen jeder Position gelten.",
+    "noDatedRates": "Kein datierter Zins am Asset: die Zinsen seiner Art und jeder Position gelten.",
     "datedRatesHint": "Kombiniert mit den Zinsen der Anlageart, des Assets und jeder Position: an einem Datum gilt der zuletzt begonnene, nicht beendete Zins.",
     "growth": "Jährliche Kursänderung (%)",
     "growthHint": "ETF, Fonds, Aktie: Gesamtrendite mit reinvestierten Dividenden. SCPI: Aufwertung des Anteilspreises.",
@@ -579,7 +581,7 @@
     "editType": "Art bearbeiten",
     "noTypeHint": "Um sie mit ähnlichen Assets zu teilen, ordnen Sie es einer Anlageart zu (Bearbeiten).",
     "marketIntro": "Gelten für alle Assets dieser Art. Vorbelegt mit langfristigen Durchschnittswerten (etwa 30 Jahre) der Anlageklasse.",
-    "rateIntro": "Gelten für alle Assets dieser Art in allen Konten: Geben Sie bekannte und erwartete Zinssätze einmal ein (z. B. Livret-A-Satz ab 1. Februar).",
+    "rateIntro": "Gelten für die Zinsen aller Positionen dieser Art in allen Konten und für Projektionen: Geben Sie bekannte und erwartete Zinssätze einmal ein (z. B. Livret-A-Satz ab 1. Februar). Eine Position kann sie mit einem eigenen Zins überschreiben.",
     "noDatedRates": "Noch kein datierter Zinssatz.",
     "fromType": "Art {{name}}",
     "inheritedValue": "Art: {{value}} %"

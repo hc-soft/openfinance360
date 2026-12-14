@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Asset, Operation, Position, PositionDetail as Detail, PositionRate } from '../api/types'
+import type { Asset, InheritedRate, Operation, Position, PositionDetail as Detail, PositionRate } from '../api/types'
 import { IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
 import { PrivacyToggle } from '../components/Layout'
@@ -79,7 +79,7 @@ export default function PositionDetail() {
             </div>
           )}
         </section>
-        {!market && <Rates positionId={id} rates={q.data.rates} write={write} />}
+        {!market && <Rates positionId={id} rates={q.data.rates} inherited={q.data.inheritedRates ?? []} write={write} />}
       </div>
       <DcaPlan position={p} sources={writable} write={write} />
       <section className="card flush">
@@ -97,7 +97,7 @@ export default function PositionDetail() {
   )
 }
 
-function Rates({ positionId, rates, write }: { positionId: number; rates: PositionRate[]; write: boolean }) {
+function Rates({ positionId, rates, inherited, write }: { positionId: number; rates: PositionRate[]; inherited: InheritedRate[]; write: boolean }) {
   const app = useApp()
   const { t } = useTranslation()
   const [f, setF] = useState({ annualRate: '', effectiveDate: '', endDate: '', comment: '' })
@@ -109,7 +109,15 @@ function Rates({ positionId, rates, write }: { positionId: number; rates: Positi
     <section className="card">
       <h2 style={{ marginBottom: 12 }}>{t('positions.rateHistory')}</h2>
       <ErrorBox error={add.error} />
-      {rates.length === 0 && <p className="muted">{t('positions.noRates')}</p>}
+      {rates.length === 0 && inherited.length === 0 && <p className="muted">{t('positions.noRates')}</p>}
+      {[...inherited].reverse().map((r, i) => (
+        <div key={`inh-${i}`} className="alloc-row">
+          <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>
+          <span className="grow small">{app.fmt.date(r.effectiveDate)}{r.endDate ? ` → ${app.fmt.date(r.endDate)}` : ''}{r.comment ? ` · ${r.comment}` : ''}</span>
+          <span className="small muted">{t(r.source === 'TYPE' ? 'assetTypes.fromType' : 'positions.fromAsset', { name: r.ownerName })}</span>
+        </div>
+      ))}
+      {inherited.length > 0 && <p className="small muted" style={{ margin: '6px 0 0' }}>{t('positions.inheritedHint')}</p>}
       {[...rates].reverse().map((r) => (
         <div key={r.positionRateId} className="alloc-row">
           <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>

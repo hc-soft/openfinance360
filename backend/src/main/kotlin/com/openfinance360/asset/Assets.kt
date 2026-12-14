@@ -169,7 +169,10 @@ class AssetService(
             req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.assetTypeId, ws.actor, id, ws.workspaceId,
         ).update()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
-        if (before.valuationMode != mode || before.interestMethod != req.interestMethod) queue.enqueueAsset(ws.workspaceId, id, null)
+        // A new asset type brings other dated rates, used by the interest of its positions.
+        if (before.valuationMode != mode || before.interestMethod != req.interestMethod || before.assetTypeId != req.assetTypeId) {
+            queue.enqueueAsset(ws.workspaceId, id, null)
+        }
         return get(ws.workspaceId, id)
     }
 

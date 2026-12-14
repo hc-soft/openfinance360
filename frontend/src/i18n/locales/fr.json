@@ -264,7 +264,9 @@
     "endDate": "Date de fin",
     "addRate": "Ajouter un taux",
     "noRates": "Aucun taux pour l'instant.",
-    "noPositions": "Aucune ligne dans ce compte pour l'instant."
+    "noPositions": "Aucune ligne dans ce compte pour l'instant.",
+    "fromAsset": "support {{name}}",
+    "inheritedHint": "Les taux du support et de son type d’actif s’appliquent aussi. Pour les surcharger sur cette ligne, ajoutez un taux ici : à une date, le taux qui a commencé en dernier s’applique (celui de la ligne l’emporte le même jour)."
   },
   "ops": {
     "title": "Opérations",
@@ -533,9 +535,9 @@
     "kindMarket": "Support coté",
     "kindRate": "Solde rémunéré",
     "marketIntro": "Utilisées par Projections. Pré-remplies avec des moyennes de long terme (environ 30 ans) de la classe d’actif : remplacez-les par vos propres estimations.",
-    "rateIntro": "Utilisées par Projections. Saisissez les taux connus et attendus de ce support (ex. taux bonifié jusqu’à une date, hausse attendue) ; ils valent pour toutes les positions qui le détiennent.",
+    "rateIntro": "Utilisés pour les intérêts de toutes les positions qui détiennent ce support et par Projections. Saisissez les taux connus et attendus (ex. taux bonifié jusqu’à une date, hausse attendue).",
     "datedRates": "Taux datés (passés et futurs)",
-    "noDatedRates": "Aucun taux daté sur le support : les taux saisis sur chaque position s’appliquent.",
+    "noDatedRates": "Aucun taux daté sur le support : les taux de son type et de chaque position s’appliquent.",
     "datedRatesHint": "Combinés aux taux du type d’actif, du support et de chaque position : à une date, le taux qui a commencé en dernier et n’est pas terminé s’applique.",
     "growth": "Évolution annuelle du prix (%)",
     "growthHint": "ETF, fonds, action : rendement total dividendes réinvestis. SCPI : revalorisation du prix de la part.",
@@ -579,7 +581,7 @@
     "editType": "Modifier le type",
     "noTypeHint": "Pour les partager avec des supports semblables, rattachez-le à un type d’actif (Modifier).",
     "marketIntro": "Suivies par tous les supports de ce type. Pré-remplies avec des moyennes de long terme (environ 30 ans) de la classe d’actif.",
-    "rateIntro": "Suivies par tous les supports de ce type, dans tous les comptes : saisissez une seule fois les taux connus et attendus (ex. taux du Livret A au 1er février).",
+    "rateIntro": "Utilisés pour les intérêts de toutes les positions de ce type, dans tous les comptes, et par Projections : saisissez une seule fois les taux connus et attendus (ex. taux du Livret A au 1er février). Une position peut les surcharger avec son propre taux.",
     "noDatedRates": "Aucun taux daté pour l’instant.",
     "fromType": "type {{name}}",
     "inheritedValue": "Type : {{value}} %"

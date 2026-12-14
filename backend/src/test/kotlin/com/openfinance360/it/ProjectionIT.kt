@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 
 class ProjectionIT : IntegrationTest() {
     @Autowired lateinit var history: HistoryService
+    @Autowired lateinit var jdbc: org.springframework.jdbc.core.simple.JdbcClient
 
     private fun dec(n: tools.jackson.databind.JsonNode) = BigDecimal(n.asString()).stripTrailingZeros()
 
@@ -166,5 +167,43 @@ class ProjectionIT : IntegrationTest() {
         assertTrue(dec(central["total"]) > dec(baseline["total"]))
         get(admin, "/api/v1/projection?dca=CLASS:$cls:-5:MONTHLY", 400)
         get(admin, "/api/v1/projection?dca=FOO:1:5", 400)
+    }
+
+    @Test
+    fun `dated rates of the asset type drive the real interest, a position rate overrides them`() {
+        val admin = newWorkspace()
+        val bank = account(admin, "Banque", "SAVINGS")
+        val bank2 = account(admin, "Banque 2", "SAVINGS")
+        val p1 = position(admin, bank, "FE1", "EURO_FUND", "DAILY", socialChargesRate = "0")
+        val p2 = position(admin, bank2, "FE2", "EURO_FUND", "DAILY", socialChargesRate = "0")
+        val a1 = get(admin, "/api/v1/positions/$p1")["position"]["assetId"].asLong()
+        val a2 = get(admin, "/api/v1/positions/$p2")["position"]["assetId"].asLong()
+        val d = LocalDate.now().minusDays(40).toString()
+        op(admin, p1, d, "DEPOSIT", "36500")
+        op(admin, p2, d, "DEPOSIT", "36500")
+        history.processQueue()
+        fun accrued(p: Long) = BigDecimal(get(admin, "/api/v1/positions/$p")["summary"]["accruedInterest"].asString())
+        assertEquals(0, accrued(p1).signum())
+
+        // One rate on the type: both positions earn it, in their summary and in their stored history.
+        val euro = listId(admin, "ASSET_CLASS", "EURO_FUND")
+        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Fonds euros", "assetClassId" to euro, "assetIds" to listOf(a1, a2)), 201)["assetTypeId"].asLong()
+        post(admin, "/api/v1/asset-types/$type/projection/rates", mapOf("annualRate" to "0.03", "effectiveDate" to "2000-01-01"), 201)
+        assertTrue(accrued(p1) > BigDecimal("100"), "accrued ${accrued(p1)}")
+        assertEquals(0, accrued(p1).compareTo(accrued(p2)))
+        assertEquals("TYPE", get(admin, "/api/v1/positions/$p1")["inheritedRates"].first()["source"].asString())
+        history.processQueue()
+        val stored = jdbc.sql("select accrued_interest from daily_position_value where position_id = ? order by value_date desc limit 1")
+            .param(p1).query(BigDecimal::class.java).single()
+        assertTrue(stored > BigDecimal("100"), "stored $stored")
+
+        // A rate on the position starting the same day wins over the type for that position only.
+        post(admin, "/api/v1/positions/$p2/rates", mapOf("annualRate" to "0", "effectiveDate" to "2000-01-01"), 201)
+        assertEquals(0, accrued(p2).signum())
+        assertTrue(accrued(p1) > BigDecimal("100"))
+
+        // Leaving the type: no rate any more.
+        put(admin, "/api/v1/asset-types/$type", mapOf("name" to "Fonds euros", "assetClassId" to euro, "assetIds" to listOf(a2)))
+        assertEquals(0, accrued(p1).signum())
     }
 }

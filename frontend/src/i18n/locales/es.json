@@ -264,7 +264,9 @@
     "endDate": "Fecha de fin",
     "addRate": "Añadir un tipo",
     "noRates": "Aún no hay tipos.",
-    "noPositions": "Aún no hay posiciones en esta cuenta."
+    "noPositions": "Aún no hay posiciones en esta cuenta.",
+    "fromAsset": "activo {{name}}",
+    "inheritedHint": "También se aplican los tipos del activo y de su tipo de activo. Para sustituirlos en esta línea, añada un tipo aquí: en una fecha, se aplica el que empezó último (el de la línea gana el mismo día)."
   },
   "ops": {
     "title": "Operaciones",
@@ -533,9 +535,9 @@
     "kindMarket": "Activo cotizado",
     "kindRate": "Saldo remunerado",
     "marketIntro": "Usadas por Proyecciones. Prellenadas con promedios de largo plazo (unos 30 años) de la clase de activo: sustitúyalas por sus propias estimaciones.",
-    "rateIntro": "Usadas por Proyecciones. Indique los tipos conocidos y esperados de este activo (p. ej. tipo promocional hasta una fecha, subida esperada); valen para todas las posiciones que lo tienen.",
+    "rateIntro": "Se usan para los intereses de todas las posiciones que tienen este activo y en Proyecciones. Introduzca los tipos conocidos y previstos (p. ej. tipo bonificado hasta una fecha, subida prevista).",
     "datedRates": "Tipos fechados (pasados y futuros)",
-    "noDatedRates": "Ningún tipo fechado en el activo: se aplican los tipos de cada posición.",
+    "noDatedRates": "Ningún tipo fechado en el activo: se aplican los de su tipo y de cada posición.",
     "datedRatesHint": "Combinados con los tipos del tipo de activo, del activo y de cada posición: en una fecha, se aplica el tipo que empezó último y no ha terminado.",
     "growth": "Variación anual del precio (%)",
     "growthHint": "ETF, fondo, acción: rentabilidad total con dividendos reinvertidos. SCPI: revalorización del precio de la participación.",
@@ -579,7 +581,7 @@
     "editType": "Editar el tipo",
     "noTypeHint": "Para compartirlas con activos similares, vincúlelo a un tipo de activo (Editar).",
     "marketIntro": "Seguidas por todos los activos de este tipo. Prellenadas con promedios a largo plazo (unos 30 años) de la clase de activo.",
-    "rateIntro": "Seguidas por todos los activos de este tipo, en todas las cuentas: introduzca una sola vez los tipos conocidos y previstos (p. ej. el tipo del Livret A a 1 de febrero).",
+    "rateIntro": "Se usan para los intereses de todas las posiciones de este tipo, en todas las cuentas, y en Proyecciones: introduzca una sola vez los tipos conocidos y previstos (p. ej. el tipo del Livret A a 1 de febrero). Una posición puede sustituirlos con su propio tipo.",
     "noDatedRates": "Aún no hay tipos fechados.",
     "fromType": "tipo {{name}}",
     "inheritedValue": "Tipo: {{value}} %"

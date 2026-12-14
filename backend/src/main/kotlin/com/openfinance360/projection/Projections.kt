@@ -15,6 +15,7 @@ import com.openfinance360.common.dateOrNull
 import com.openfinance360.dashboard.DashboardService
 import com.openfinance360.dashboard.Scope
 import com.openfinance360.history.HistoryService
+import com.openfinance360.history.RecomputeQueue
 import com.openfinance360.list.ListService
 import com.openfinance360.operation.monthsOf
 import com.openfinance360.operation.RecurringService
@@ -172,6 +173,7 @@ class ProjectionService(
     private val prices: PriceService,
     private val priceJob: PriceJob,
     private val lists: ListService,
+    private val queue: RecomputeQueue,
 ) {
     // ---------------------------------------------------------------- assumptions
     private fun kindOf(mode: ValuationMode) = if (mode == ValuationMode.BALANCE) ProjectionKind.RATE else ProjectionKind.MARKET
@@ -262,10 +264,12 @@ class ProjectionService(
         return get(ws.workspaceId, assetId)
     }
 
-    private fun saveRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long?, req: ProjectionRateRequest) {
+    /** Saves a dated rate; returns the first date whose interest changes. */
+    private fun saveRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long?, req: ProjectionRateRequest): LocalDate {
         checkRate(req.annualRate)
         if (req.endDate != null && req.endDate.isBefore(req.effectiveDate)) throw BadRequestException("invalid_dates", "End date before effective date")
-        val clash = rates(ws.workspaceId, owner)[ownerId].orEmpty().any { it.effectiveDate == req.effectiveDate && it.projectionRateId != rateId }
+        val existing = rates(ws.workspaceId, owner)[ownerId].orEmpty()
+        val clash = existing.any { it.effectiveDate == req.effectiveDate && it.projectionRateId != rateId }
         if (clash) throw BadRequestException("duplicate_rate", "A rate already starts on that date")
         if (rateId == null) {
             jdbc.sql(
@@ -279,24 +283,33 @@ class ProjectionService(
             ).args(req.annualRate, req.effectiveDate, req.endDate, req.comment?.ifBlank { null }, ws.actor, rateId, ownerId, ws.workspaceId).update()
             if (n == 0) throw NotFoundException("Rate")
         }
+        return listOfNotNull(req.effectiveDate, existing.firstOrNull { it.projectionRateId == rateId }?.effectiveDate).min()
     }
 
-    private fun deleteRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long) {
+    /** Deletes a dated rate; returns its start date. */
+    private fun deleteRate(ws: Ws, owner: Owner, ownerId: Long, rateId: Long): LocalDate {
         ws.requireNotReader()
+        val old = rates(ws.workspaceId, owner)[ownerId].orEmpty().firstOrNull { it.projectionRateId == rateId } ?: throw NotFoundException("Rate")
         val n = jdbc.sql("delete from ${owner.rateTable} where ${owner.rateId} = ? and ${owner.ownerColumn} = ? and workspace_id = ?")
             .args(rateId, ownerId, ws.workspaceId).update()
         if (n == 0) throw NotFoundException("Rate")
+        return old.effectiveDate
     }
+
+    /** Dated rates of assets and types also drive the real interest of the positions: recompute them from [from]. */
+    private fun recomputeType(ws: Ws, typeId: Long, from: LocalDate?) =
+        assets.list(ws.workspaceId).filter { it.assetTypeId == typeId }.forEach { queue.enqueueAsset(ws.workspaceId, it.assetId, from) }
 
     @Transactional
     fun saveRate(ws: Ws, assetId: Long, rateId: Long?, req: ProjectionRateRequest): AssetProjection {
         ws.requireNotReader()
         assets.get(ws.workspaceId, assetId)
-        saveRate(ws, Owner.ASSET, assetId, rateId, req)
+        queue.enqueueAsset(ws.workspaceId, assetId, saveRate(ws, Owner.ASSET, assetId, rateId, req))
         return get(ws.workspaceId, assetId)
     }
 
-    fun deleteRate(ws: Ws, assetId: Long, rateId: Long) = deleteRate(ws, Owner.ASSET, assetId, rateId)
+    @Transactional
+    fun deleteRate(ws: Ws, assetId: Long, rateId: Long) = queue.enqueueAsset(ws.workspaceId, assetId, deleteRate(ws, Owner.ASSET, assetId, rateId))
 
     // ---------------------------------------------------------------- asset types
     fun types(ws: Ws): List<AssetType> {
@@ -330,8 +343,15 @@ class ProjectionService(
             id
         }
         req.assetIds?.let { ids ->
-            val known = assets.list(ws.workspaceId).map { it.assetId }.toSet()
+            val all = assets.list(ws.workspaceId)
+            val known = all.map { it.assetId }.toSet()
             if (!known.containsAll(ids)) throw NotFoundException("Asset")
+            // Assets joining or leaving the type: their positions' interest follows other dated rates.
+            val before = all.filter { it.assetTypeId == typeId }.map { it.assetId }.toSet()
+            val firstRate = rates(ws.workspaceId, Owner.TYPE)[typeId].orEmpty().minOfOrNull { it.effectiveDate }
+            val leaving = all.filter { it.assetId in ids && it.assetTypeId != null && it.assetTypeId != typeId }
+            ((before - ids.toSet()) + (ids.toSet() - before)).forEach { queue.enqueueAsset(ws.workspaceId, it, firstRate) }
+            leaving.forEach { queue.enqueueAsset(ws.workspaceId, it.assetId, null) }
             jdbc.sql("update asset set asset_type_id = null, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?")
                 .args(ws.actor, typeId, ws.workspaceId).update()
             if (ids.isNotEmpty()) {
@@ -342,8 +362,10 @@ class ProjectionService(
         return type(ws, typeId)
     }
 
+    @Transactional
     fun deleteType(ws: Ws, id: Long) {
         ws.requireNotReader()
+        rates(ws.workspaceId, Owner.TYPE)[id].orEmpty().minOfOrNull { it.effectiveDate }?.let { recomputeType(ws, id, it) }
         val n = jdbc.sql("delete from asset_type where asset_type_id = ? and workspace_id = ?").args(id, ws.workspaceId).update()
         if (n == 0) throw NotFoundException("Asset type")
     }
@@ -377,11 +399,12 @@ class ProjectionService(
     fun saveTypeRate(ws: Ws, id: Long, rateId: Long?, req: ProjectionRateRequest): AssetProjection {
         ws.requireNotReader()
         typeRow(ws.workspaceId, id)
-        saveRate(ws, Owner.TYPE, id, rateId, req)
+        recomputeType(ws, id, saveRate(ws, Owner.TYPE, id, rateId, req))
         return typeProjection(ws, id)
     }
 
-    fun deleteTypeRate(ws: Ws, id: Long, rateId: Long) = deleteRate(ws, Owner.TYPE, id, rateId)
+    @Transactional
+    fun deleteTypeRate(ws: Ws, id: Long, rateId: Long) = recomputeType(ws, id, deleteRate(ws, Owner.TYPE, id, rateId))
 
     /**
      * Annualised price change of the asset over up to 30 years: from its price source when it has one

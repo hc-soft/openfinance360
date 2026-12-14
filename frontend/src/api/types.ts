@@ -67,7 +67,9 @@ export interface PositionSummary {
   simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
 }
 export interface PositionRate { positionRateId: number; positionId: number; annualRate: Dec; effectiveDate: string; endDate: string | null; comment: string | null }
-export interface PositionDetail { position: Position; summary: PositionSummary; rates: PositionRate[] }
+export interface InheritedRate { source: 'ASSET' | 'TYPE'; ownerName: string; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
+/** [inheritedRates]: dated rates of the asset and of its type, which apply too (a position rate wins on the same start date). */
+export interface PositionDetail { position: Position; summary: PositionSummary; rates: PositionRate[]; inheritedRates?: InheritedRate[] }
 export interface Operation {
   operationId: number; positionId: number; accountId: number; accountName: string; assetCode: string
   operationDate: string; valueDate: string; operationTypeId: number; operationTypeCode: string
