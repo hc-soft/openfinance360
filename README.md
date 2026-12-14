@@ -11,8 +11,8 @@
 
 ---
 
-> **Status: version 0.0.1**, the first release. It covers the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
-> (investments and savings, on-premise with Docker Compose).
+> **Status: version 0.2.0.** The first release, 0.0.1, covered the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
+> (investments and savings, on-premise with Docker Compose). What changed since: [CHANGELOG.md](CHANGELOG.md).
 
 ## Demo
 
@@ -37,6 +37,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | Document | Content |
 | --- | --- |
 | [INITIAL-PROMPT.md](INITIAL-PROMPT.md) | Full v1 functional and technical specification (source of truth) |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per release, and those not released yet |
 | [docs/brand/](docs/brand/) | Logo, colours, typefaces |
 | [docs/design/](docs/design/) | Approved v1 UI mock-up and design rules |
 | [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
@@ -174,7 +175,7 @@ deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, resto
 
 ## Installation
 
-Version 0.0.1 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
+Version 0.2.0 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
 
 ```bash
 git clone https://github.com/hc-soft/openfinance360.git
