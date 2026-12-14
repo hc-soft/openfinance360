@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
 import { useApp } from '../lib/app'
@@ -224,6 +224,46 @@ export function AllocationList({ items, labelOf }: { items: Allocation[]; labelO
         </div>
       ))}
     </>
+  )
+}
+
+/** Allocation as a donut, total in the middle, with the same list beside it. */
+export function AllocationDonut({ items, labelOf }: { items: Allocation[]; labelOf: (a: Allocation) => string }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const data = items.filter((a) => num(a.value) > 0).map((a) => ({ key: a.key, value: num(a.value), color: colorAt(items.indexOf(a)), item: a }))
+  const total = items.reduce((s, a) => s + num(a.value), 0)
+  return (
+    <div className="alloc-donut">
+      <div className="donut" role="img" aria-label={items.map((a) => `${labelOf(a)} ${fmt.pct(a.weight, false)}`).join(', ')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="value" nameKey="key" innerRadius="64%" outerRadius="100%" paddingAngle={data.length > 1 ? 1.5 : 0} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
+              {data.map((d) => <Cell key={d.key} fill={d.color} />)}
+            </Pie>
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p style={{ fontWeight: 600 }}>{labelOf(payload[0].payload.item)}</p>
+                <p>{fmt.money(payload[0].payload.item.value)} · {fmt.pct(payload[0].payload.item.weight, false)}</p>
+              </div>) : null} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="donut-center" aria-hidden="true">
+          <span className="small muted">{t('dash.totalShort')}</span>
+          <span className="num">{fmt.money(total)}</span>
+        </div>
+      </div>
+      <div className="grow">
+        {items.map((a, i) => (
+          <div key={a.key} className="alloc-row">
+            <span className="swatch" style={{ background: colorAt(i) }} />
+            <span className="grow">{labelOf(a)}</span>
+            <span className="num muted" style={{ width: 56, textAlign: 'right' }}>{fmt.pct(a.weight, false)}</span>
+            <span className="num" style={{ width: 96, textAlign: 'right', fontWeight: 500 }}>{fmt.money(a.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

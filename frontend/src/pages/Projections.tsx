@@ -102,6 +102,7 @@ export default function Projections() {
           <h1>{t('projection.title')}</h1>
         </div>
         <div className="toolbar">
+          <Link className="btn" to="/projections/compound">{t('compound.open')}</Link>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
           <CategoryFilter value={tags} onChange={setTags} />
         </div>

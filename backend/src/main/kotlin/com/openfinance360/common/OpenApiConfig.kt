@@ -28,7 +28,7 @@ class OpenApiConfig {
 
     @Bean
     fun openApi(): OpenAPI = OpenAPI()
-        .info(Info().title("OpenFinance360 API").version("0.0.1"))
+        .info(Info().title("OpenFinance360 API").version("0.2.0"))
         .components(Components().addSecuritySchemes("bearer", SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")))
         .addSecurityItem(SecurityRequirement().addList("bearer"))
 

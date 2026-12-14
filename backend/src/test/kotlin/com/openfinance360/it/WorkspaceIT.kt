@@ -19,7 +19,7 @@ class WorkspaceIT : IntegrationTest() {
     @Test
     fun `the version comes from the build`() {
         val v = get(newWorkspace(), "/api/v1/version")
-        assertTrue(v["version"].asString().startsWith("0.0.1"), v.toString())
+        assertTrue(v["version"].asString().startsWith("0.2.0"), v.toString())
         assertTrue(v.has("buildTime"))
     }
 
