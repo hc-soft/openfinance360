@@ -44,6 +44,8 @@ export interface Asset {
   socialChargesRate: Dec | null
   lastPrice: Dec | null; lastPriceDate: string | null; lastFetchFailed: boolean; positionCount: number
   categoryTagIds: number[]
+  /** Asset type whose projection assumptions the asset follows. */
+  assetTypeId: number | null; assetTypeName: string | null
 }
 export interface AssetPrice {
   assetPriceId: number; assetId: number; assetCode: string; isin: string | null; priceKey: string | null
@@ -106,6 +108,7 @@ export interface EmailSettings {
 export interface RecurringTemplate {
   recurringTemplateId: number; positionId: number; operationTypeId: number; operationTypeCode: string
   destinationPositionId: number | null; amount: Dec; frequency: string; nextDate: string; comment: string | null; active: boolean
+  endDate?: string | null
 }
 export interface PreviewRow {
   date: string; amount: Dec; quantity: Dec | null; operationTypeId: number; operationTypeCode: string; comment: string | null; duplicate: boolean
@@ -118,20 +121,35 @@ export type Scenario = 'PRUDENT' | 'CENTRAL' | 'OPTIMISTIC'
 export type ProjectionKind = 'RATE' | 'MARKET'
 /** Rates as fractions (0.05 = 5 %); missing = not set. */
 export interface ScenarioRates { prudent?: Dec | null; central?: Dec | null; optimistic?: Dec | null }
-export interface ProjectionRate { projectionRateId: number; assetId: number; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
+export interface ProjectionRate { projectionRateId: number; ownerId: number; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
 export interface AssetProjection {
-  assetId: number; kind: ProjectionKind; growth: ScenarioRates; yield: ScenarioRates
+  assetId: number | null; assetTypeId: number | null; assetTypeName: string | null; kind: ProjectionKind; growth: ScenarioRates; yield: ScenarioRates
+  /** What an empty value follows: the asset type's value, else the class default. */
   defaultGrowth: ScenarioRates; defaultYield: ScenarioRates; comment?: string | null; rates: ProjectionRate[]
+  /** Dated rates of the asset's type, which apply too. */
+  typeRates: ProjectionRate[]
 }
+export interface AssetType {
+  assetTypeId: number; name: string; assetClassId: number; assetClassCode: string; kind: ProjectionKind
+  growth: ScenarioRates; yield: ScenarioRates; comment: string | null; rates: ProjectionRate[]
+  assets: { assetId: number; name: string; code: string }[]
+}
+export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'YEARLY'
+/** A DCA simulation of the Projections page: a yearly amount on an asset class or an asset. */
+export interface DcaSimulation { target: 'CLASS' | 'ASSET'; id: number; yearlyAmount: string; frequency: Frequency }
 export interface HistoricalReturn { from: string; to: string; years: Dec; annualReturn: Dec; source: string }
 export interface ProjectionPoint { date: string; total: Dec; contributions: Dec; byClass: Record<string, Dec> }
 export interface PositionProjection {
   positionId: number; accountName: string; assetId: number; assetName: string; assetCode: string; assetClassId: number
   kind: ProjectionKind; value: Dec; atHorizons: Record<Scenario, Dec[]>; growth: ScenarioRates; yield: ScenarioRates; customised: boolean
+  assetTypeName?: string | null
 }
-export interface ProjectedFlowLine { positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string; source: 'RECURRING' | 'MONTHLY' }
+export interface ProjectedFlowLine { positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string; source: 'RECURRING' | 'MONTHLY' | 'SIMULATION'; until?: string | null }
 export interface ProjectionResult {
   asOf: string; currency: string; years: number; horizons: number[]; startValue: Dec
   scenarios: { scenario: Scenario; points: ProjectionPoint[] }[]
   positions: PositionProjection[]; flows: ProjectedFlowLine[]; otherCurrencies: string[]
+  /** With DCA simulations: the central scenario without them. */
+  baseline?: ProjectionPoint[] | null
+  unmatchedSimulations: number[]
 }

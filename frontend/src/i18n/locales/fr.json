@@ -61,7 +61,8 @@
     "hideAmounts": "Masquer les montants",
     "showAmounts": "Afficher les montants",
     "mainNav": "Navigation principale",
-    "projections": "Projections"
+    "projections": "Projections",
+    "assetTypes": "Types d’actif"
   },
   "role": {
     "ADMIN": "Administrateur",
@@ -332,7 +333,8 @@
     "QUARTERLY": "Trimestrielle",
     "YEARLY": "Annuelle",
     "addTemplate": "Nouvelle opération récurrente",
-    "commentRequired": "Un commentaire est obligatoire pour un ajustement manuel."
+    "commentRequired": "Un commentaire est obligatoire pour un ajustement manuel.",
+    "SEMIANNUAL": "Semestrielle"
   },
   "assets": {
     "title": "Supports et cours",
@@ -487,7 +489,7 @@
   "projection": {
     "title": "Projection du patrimoine",
     "crumb": "Estimation à 5, 10, 15 ans",
-    "disclaimer": "Estimation indicative tirée de vos hypothèses, pas une prévision : taux et marchés évolueront autrement. Réglez les hypothèses de chaque support sur sa fiche (Supports et cours).",
+    "disclaimer": "Estimation indicative tirée de vos hypothèses, pas une prévision : taux et marchés évolueront autrement. Réglez les hypothèses une fois par type d’actif (Types d’actif), ou sur la fiche de chaque support.",
     "prudent": "Prudent",
     "central": "Central",
     "optimistic": "Optimiste",
@@ -515,14 +517,16 @@
     "every": {
       "1": "Chaque mois",
       "3": "Chaque trimestre",
-      "12": "Chaque année"
+      "12": "Chaque année",
+      "6": "Chaque semestre"
     },
     "everyMonths": "Tous les {{count}} mois",
     "outside": "Extérieur",
     "from": "à partir du {{date}}",
     "flowSource": {
       "RECURRING": "Opération récurrente",
-      "MONTHLY": "Versement mensuel supplémentaire"
+      "MONTHLY": "Versement mensuel supplémentaire",
+      "SIMULATION": "Simulation DCA"
     },
     "method": "Méthode : pas mensuel. Les soldes (livrets, fonds euros) rapportent le taux daté qui a commencé en dernier, sinon le taux à long terme, net des prélèvements du support, capitalisé au 31 décembre. Les supports cotés évoluent au taux annuel du scénario ; les distributions (SCPI) sont versées nettes de prélèvements sur la position de destination des revenus, sinon réinvesties. Montants nominaux, non corrigés de l’inflation.",
     "settings": "Hypothèses de projection",
@@ -532,7 +536,7 @@
     "rateIntro": "Utilisées par Projections. Saisissez les taux connus et attendus de ce support (ex. taux bonifié jusqu’à une date, hausse attendue) ; ils valent pour toutes les positions qui le détiennent.",
     "datedRates": "Taux datés (passés et futurs)",
     "noDatedRates": "Aucun taux daté sur le support : les taux saisis sur chaque position s’appliquent.",
-    "datedRatesHint": "Combinés aux taux saisis sur chaque position : à une date, le taux qui a commencé en dernier et n’est pas terminé s’applique.",
+    "datedRatesHint": "Combinés aux taux du type d’actif, du support et de chaque position : à une date, le taux qui a commencé en dernier et n’est pas terminé s’applique.",
     "growth": "Évolution annuelle du prix (%)",
     "growthHint": "ETF, fonds, action : rendement total dividendes réinvestis. SCPI : revalorisation du prix de la part.",
     "longTermRate": "Taux à long terme (%)",
@@ -553,5 +557,58 @@
     "resetDefaults": "Rétablir les valeurs par défaut",
     "saved": "Hypothèses enregistrées.",
     "defaultValue": "Par défaut {{value}} %"
+  },
+  "assetTypes": {
+    "type": "Type d’actif",
+    "none": "Aucun (hypothèses propres)",
+    "fieldHint": "Le support suit les hypothèses de projection de son type (ex. Livret A, ETF World).",
+    "title": "Types d’actif",
+    "intro": "Saisissez une seule fois les hypothèses de projection (taux datés, évolution annuelle, distribution) pour tous les supports du type, dans tous les comptes. Un support peut toujours surcharger une valeur sur sa fiche.",
+    "new": "Nouveau type",
+    "empty": "Aucun type pour l’instant. Créez-en un (ex. « Livret A », « ETF World ») et rattachez-lui ses supports.",
+    "name": "Nom",
+    "namePlaceholder": "ex. Livret A, LDD, ETF World",
+    "assets": "Supports",
+    "assetsHint": "Supports de la même classe d’actif. Un support suit un seul type.",
+    "noCandidates": "Aucun support de cette classe d’actif.",
+    "nowIn": "actuellement dans {{name}}",
+    "ratesCount_one": "{{count}} taux daté",
+    "ratesCount": "{{count}} taux datés",
+    "confirmDelete": "Supprimer le type « {{name}} » ? Ses {{count}} support(s) reviennent à leurs propres hypothèses et aux valeurs de la classe.",
+    "follows": "Ce support suit le type « {{name}} » : les valeurs laissées telles quelles et les taux datés du type s’appliquent. Ne saisissez ici une valeur que pour la surcharger sur ce support.",
+    "editType": "Modifier le type",
+    "noTypeHint": "Pour les partager avec des supports semblables, rattachez-le à un type d’actif (Modifier).",
+    "marketIntro": "Suivies par tous les supports de ce type. Pré-remplies avec des moyennes de long terme (environ 30 ans) de la classe d’actif.",
+    "rateIntro": "Suivies par tous les supports de ce type, dans tous les comptes : saisissez une seule fois les taux connus et attendus (ex. taux du Livret A au 1er février).",
+    "noDatedRates": "Aucun taux daté pour l’instant.",
+    "fromType": "type {{name}}",
+    "inheritedValue": "Type : {{value}} %"
+  },
+  "dca": {
+    "title": "Plan DCA",
+    "perYear": "{{amount}} par an",
+    "intro": "Versements ou achats réguliers sur cette ligne. Chaque échéance vous est proposée à confirmer, et Projections reconduit le plan jusqu’à sa date de fin.",
+    "none": "Aucun plan DCA sur cette ligne.",
+    "next": "prochain le {{date}}",
+    "until": "jusqu’au {{date}}",
+    "paused": "en pause",
+    "pause": "Suspendre",
+    "resume": "Reprendre",
+    "from": "Depuis",
+    "firstDate": "Première échéance",
+    "endDate": "Date de fin",
+    "endDateHint": "Vide : sans fin.",
+    "add": "Ajouter le plan",
+    "withoutSimulation": "Sans simulation",
+    "effect": "Simulation DCA : {{amount}}",
+    "simulation": "Simulation DCA",
+    "simulationIntro": "Testez des montants annuels sur une classe d’actif (répartis entre ses lignes au prorata de leur valeur) ou sur un support (ETF, SCPI…). Rien n’est enregistré dans vos comptes ; la simulation est gardée dans ce navigateur.",
+    "target": "Sur",
+    "unmatched": "Aucune ligne de la sélection ne correspond.",
+    "byClass": "Classe d’actif",
+    "byAsset": "Support",
+    "yearlyAmount": "Montant par an",
+    "addSimulation": "Ajouter une simulation",
+    "simulate": "Simuler"
   }
 }

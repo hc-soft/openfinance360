@@ -69,4 +69,102 @@ class ProjectionIT : IntegrationTest() {
         put(reader, "/api/v1/assets/$etfAsset/projection", mapOf("growth" to mapOf("central" to "0.1")), 403)
         get(reader, "/api/v1/projection")
     }
+
+    @Test
+    fun `asset types share assumptions, assets override them`() {
+        val admin = newWorkspace()
+        val bank = account(admin, "Banque H", "SAVINGS")
+        val bank2 = account(admin, "Banque P", "SAVINGS")
+        val la1 = position(admin, bank, "LA-H", "SAVINGS", "FORTNIGHT", socialChargesRate = "0")
+        val la2 = position(admin, bank2, "LA-P", "SAVINGS", "FORTNIGHT", socialChargesRate = "0")
+        val a1 = get(admin, "/api/v1/positions/$la1")["position"]["assetId"].asLong()
+        val a2 = get(admin, "/api/v1/positions/$la2")["position"]["assetId"].asLong()
+        val d = LocalDate.now().minusDays(20).toString()
+        op(admin, la1, d, "DEPOSIT", "10000")
+        op(admin, la2, d, "DEPOSIT", "10000")
+        history.processQueue()
+        val savings = listId(admin, "ASSET_CLASS", "SAVINGS")
+
+        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Livret A", "assetClassId" to savings, "assetIds" to listOf(a1, a2)), 201)
+        val typeId = type["assetTypeId"].asLong()
+        assertEquals("RATE", type["kind"].asString())
+        assertEquals(2, type["assets"].size())
+        post(admin, "/api/v1/asset-types", mapOf("name" to "livret a", "assetClassId" to savings), 400)
+        post(admin, "/api/v1/asset-types/$typeId/projection/rates", mapOf("annualRate" to "0.02", "effectiveDate" to "2000-01-01"), 201)
+        put(admin, "/api/v1/asset-types/$typeId/projection", mapOf("growth" to mapOf("central" to "0.015")))
+
+        // The asset sees its type's rates and values as what it follows.
+        val p1 = get(admin, "/api/v1/assets/$a1/projection")
+        assertEquals("Livret A", p1["assetTypeName"].asString())
+        assertEquals(1, p1["typeRates"].size())
+        assertEquals(BigDecimal("0.015"), dec(p1["defaultGrowth"]["central"]))
+        assertEquals("Livret A", get(admin, "/api/v1/assets/$a1")["assetTypeName"].asString())
+
+        // Both positions earn the type's 2 %; an asset rate starting later overrides it for that asset only.
+        val r1 = get(admin, "/api/v1/projection?years=5")
+        val rates = r1["positions"].associate { it["positionId"].asLong() to dec(it["growth"]["central"]) }
+        assertEquals(BigDecimal("0.02"), rates[la1])
+        assertEquals(BigDecimal("0.02"), rates[la2])
+        assertEquals("Livret A", r1["positions"].first()["assetTypeName"].asString())
+        post(admin, "/api/v1/assets/$a2/projection/rates", mapOf("annualRate" to "0.03", "effectiveDate" to "2010-01-01"), 201)
+        val r2 = get(admin, "/api/v1/projection?years=5").let { r -> r["positions"].associate { it["positionId"].asLong() to dec(it["growth"]["central"]) } }
+        assertEquals(BigDecimal("0.02"), r2[la1])
+        assertEquals(BigDecimal("0.03"), r2[la2])
+
+        // Removing an asset from the type; deleting the type.
+        put(admin, "/api/v1/asset-types/$typeId", mapOf("name" to "Livret A", "assetClassId" to savings, "assetIds" to listOf(a1)))
+        assertTrue(get(admin, "/api/v1/assets/$a2/projection").path("assetTypeId").let { it.isMissingNode || it.isNull })
+        delete(admin, "/api/v1/asset-types/$typeId")
+        assertTrue(get(admin, "/api/v1/assets/$a1").path("assetTypeId").let { it.isMissingNode || it.isNull })
+        val reader = memberOf(admin, Role.READER)
+        post(reader, "/api/v1/asset-types", mapOf("name" to "X", "assetClassId" to savings), 403)
+    }
+
+    @Test
+    fun `dca plans with an end date and dca simulations by class or asset`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "PEA", "CTO")
+        val w1 = position(admin, acc, "W1", "ETF_EQUITY")
+        val w2 = position(admin, acc, "W2", "ETF_EQUITY")
+        val w1Asset = get(admin, "/api/v1/positions/$w1")["position"]["assetId"].asLong()
+        val w2Asset = get(admin, "/api/v1/positions/$w2")["position"]["assetId"].asLong()
+        val d = LocalDate.now().minusDays(20).toString()
+        op(admin, w1, d, "DEPOSIT", "3000", "30")
+        op(admin, w2, d, "DEPOSIT", "1000", "10")
+        post(admin, "/api/v1/prices", mapOf("assetId" to w1Asset, "priceDate" to d, "price" to "100"), 201)
+        post(admin, "/api/v1/prices", mapOf("assetId" to w2Asset, "priceDate" to d, "price" to "100"), 201)
+        history.processQueue()
+
+        // A half-yearly DCA plan of 600 that ends within two years: 4 occurrences at most.
+        val next = LocalDate.now().plusDays(10)
+        post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to w1, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "600",
+            "frequency" to "SEMIANNUAL", "nextDate" to next.toString(), "endDate" to next.plusMonths(18).toString(),
+        ), 201)
+        post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to w1, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "1",
+            "frequency" to "MONTHLY", "nextDate" to next.toString(), "endDate" to next.minusDays(1).toString(),
+        ), 400)
+        val plan = get(admin, "/api/v1/projection?years=5")
+        val paid = dec(plan["scenarios"].first { it["scenario"].asString() == "CENTRAL" }["points"].last()["contributions"])
+        assertEquals(0, BigDecimal("2400").compareTo(paid))
+        assertTrue(plan.path("baseline").let { it.isMissingNode || it.isNull })
+
+        // 1 200 a year on the equity ETF class, split 3:1 by value, plus 400 a year on W2 alone, quarterly.
+        val cls = listId(admin, "ASSET_CLASS", "ETF_EQUITY")
+        val sim = get(admin, "/api/v1/projection?years=5&recurring=false&dca=CLASS:$cls:1200:MONTHLY&dca=ASSET:$w2Asset:400:QUARTERLY&dca=ASSET:999999:100:YEARLY")
+        val sims = sim["flows"].filter { it["source"].asString() == "SIMULATION" }
+        assertEquals(3, sims.size)
+        val byPos = sims.groupBy { it["positionId"].asLong() }
+        assertEquals(BigDecimal("75"), dec(byPos.getValue(w1).single()["amount"]))
+        assertEquals(setOf(25, 100), byPos.getValue(w2).map { dec(it["amount"]).toInt() }.toSet())
+        assertEquals(listOf(2), sim["unmatchedSimulations"].values().map { it.asInt() }.toList())
+        val central = sim["scenarios"].first { it["scenario"].asString() == "CENTRAL" }["points"].last()
+        assertEquals(0, BigDecimal("8000").compareTo(dec(central["contributions"])))
+        val baseline = sim["baseline"].last()
+        assertEquals(0, dec(baseline["contributions"]).signum())
+        assertTrue(dec(central["total"]) > dec(baseline["total"]))
+        get(admin, "/api/v1/projection?dca=CLASS:$cls:-5:MONTHLY", 400)
+        get(admin, "/api/v1/projection?dca=FOO:1:5", 400)
+    }
 }

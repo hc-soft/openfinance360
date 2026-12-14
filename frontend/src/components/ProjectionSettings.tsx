@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetProjection, HistoricalReturn, ScenarioRates } from '../api/types'
@@ -23,8 +24,8 @@ const fromDraft = (d: Draft, def: ScenarioRates): ScenarioRates =>
     return [k, def[k] != null && Math.abs(f - num(def[k])) < 1e-9 ? null : f]
   })) as ScenarioRates
 
-function ScenarioRow({ label, hint, value, defaults, onChange, disabled }: {
-  label: string; hint?: string; value: Draft; defaults: ScenarioRates; onChange: (d: Draft) => void; disabled: boolean
+function ScenarioRow({ label, hint, value, defaults, onChange, disabled, inherited }: {
+  label: string; hint?: string; value: Draft; defaults: ScenarioRates; onChange: (d: Draft) => void; disabled: boolean; inherited?: boolean
 }) {
   const { t } = useTranslation()
   return (
@@ -32,7 +33,7 @@ function ScenarioRow({ label, hint, value, defaults, onChange, disabled }: {
       <legend>{label}</legend>
       <div className="row">
         {SCENARIOS.map((k) => (
-          <Field key={k} label={t(`projection.${k}`)} hint={defaults[k] != null ? t('projection.defaultValue', { value: toPct(defaults[k]) }) : undefined}>
+          <Field key={k} label={t(`projection.${k}`)} hint={defaults[k] != null ? t(inherited ? 'assetTypes.inheritedValue' : 'projection.defaultValue', { value: toPct(defaults[k]) }) : undefined}>
             <input type="number" step="any" inputMode="decimal" value={value[k]} disabled={disabled} placeholder={toPct(defaults[k])}
               onChange={(e) => onChange({ ...value, [k]: e.target.value })} aria-label={`${label} · ${t(`projection.${k}`)}`} />
           </Field>
@@ -44,14 +45,17 @@ function ScenarioRow({ label, hint, value, defaults, onChange, disabled }: {
 }
 
 /**
- * Projection assumptions of an asset, by type: dated rates and a long-term rate for balances
- * (livrets, euro funds); yearly price change and distribution for market assets (ETF, SCPI).
+ * Projection assumptions of an asset or of an asset type: dated rates and a long-term rate for balances
+ * (livrets, euro funds); yearly price change and distribution for market assets (ETF, SCPI). An asset
+ * follows its type for every value it leaves empty, and the type follows the class defaults.
  */
-export function ProjectionSettings({ asset }: { asset: Asset }) {
+export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: { asset?: Asset; assetTypeId?: number; classCode?: string; embedded?: boolean }) {
   const app = useApp()
   const { t } = useTranslation()
   const canEdit = app.permissions?.role !== 'READER'
-  const q = useGet<AssetProjection>(`/assets/${asset.assetId}/projection`)
+  const base = asset ? `/assets/${asset.assetId}/projection` : `/asset-types/${assetTypeId}/projection`
+  const assetClassCode = asset?.assetClassCode ?? classCode
+  const q = useGet<AssetProjection>(base)
   const p = q.data
   const [growth, setGrowth] = useState<Draft | null>(null)
   const [yld, setYld] = useState<Draft | null>(null)
@@ -64,31 +68,48 @@ export function ProjectionSettings({ asset }: { asset: Asset }) {
     setYld(draftOf(p.yield, p.defaultYield))
     setComment(p.comment ?? '')
   }, [p])
-  const save = useWrite(() => api('PUT', `/assets/${asset.assetId}/projection`, {
+  const save = useWrite(() => api('PUT', base, {
     growth: fromDraft(growth!, p!.defaultGrowth), yield: fromDraft(yld!, p!.defaultYield), comment: comment || null,
   }))
-  const addRate = useWrite(() => api('POST', `/assets/${asset.assetId}/projection/rates`, {
+  const addRate = useWrite(() => api('POST', `${base}/rates`, {
     annualRate: Number(rate.annualRate) / 100, effectiveDate: rate.effectiveDate, endDate: rate.endDate || null, comment: rate.comment || null,
   }), () => setRate({ annualRate: '', effectiveDate: '', endDate: '', comment: '' }))
-  const delRate = useWrite((id: number) => api('DELETE', `/assets/${asset.assetId}/projection/rates/${id}`))
-  const hist = useGet<HistoricalReturn>(historyOn ? `/assets/${asset.assetId}/projection/history` : null)
+  const delRate = useWrite((id: number) => api('DELETE', `${base}/rates/${id}`))
+  const hist = useGet<HistoricalReturn>(historyOn && asset ? `${base}/history` : null)
   if (!p || !growth || !yld) return null
   const market = p.kind === 'MARKET'
-  const showYield = market && (asset.assetClassCode === 'SCPI' || SCENARIOS.some((k) => p.yield[k] != null || p.defaultYield[k] != null) || yld.central !== '')
+  const showYield = market && (assetClassCode === 'SCPI' || SCENARIOS.some((k) => p.yield[k] != null || p.defaultYield[k] != null) || yld.central !== '')
   const reset = () => { setGrowth(draftOf({}, p.defaultGrowth)); setYld(draftOf({}, p.defaultYield)) }
+  const typed = asset && p.assetTypeId != null
   return (
-    <section className="card" aria-labelledby="projection-settings">
-      <div className="card-head">
-        <h2 id="projection-settings">{t('projection.settings')}</h2>
-        <span className="small muted">{t(market ? 'projection.kindMarket' : 'projection.kindRate')}</span>
-      </div>
-      <p className="small muted" style={{ marginTop: 0 }}>{t(market ? 'projection.marketIntro' : 'projection.rateIntro')}</p>
+    <section className={embedded ? undefined : 'card'} aria-labelledby={embedded ? undefined : 'projection-settings'}>
+      {!embedded && (
+        <div className="card-head">
+          <h2 id="projection-settings">{t('projection.settings')}</h2>
+          <span className="small muted">{t(market ? 'projection.kindMarket' : 'projection.kindRate')}</span>
+        </div>
+      )}
+      {typed ? (
+        <div className="alert" role="note" style={{ marginTop: 0 }}>
+          {t('assetTypes.follows', { name: p.assetTypeName })} <Link to={`/asset-types?open=${p.assetTypeId}`} style={{ color: 'var(--accent)' }}>{t('assetTypes.editType')}</Link>
+        </div>
+      ) : (
+        <p className="small muted" style={{ marginTop: 0 }}>{t(asset ? (market ? 'projection.marketIntro' : 'projection.rateIntro') : (market ? 'assetTypes.marketIntro' : 'assetTypes.rateIntro'))}
+          {asset && <> {t('assetTypes.noTypeHint')}</>}</p>
+      )}
       <ErrorBox error={save.error ?? addRate.error ?? delRate.error} />
 
       {!market && (
         <div style={{ marginBottom: 18 }}>
           <h3 className="section-title">{t('projection.datedRates')}</h3>
-          {p.rates.length === 0 && <p className="muted small">{t('projection.noDatedRates')}</p>}
+          {p.rates.length === 0 && p.typeRates?.length === 0 && <p className="muted small">{t(asset ? 'projection.noDatedRates' : 'assetTypes.noDatedRates')}</p>}
+          {[...(p.typeRates ?? [])].reverse().map((r) => (
+            <div key={`type-${r.projectionRateId}`} className="alloc-row">
+              <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>
+              <span className="grow small">{app.fmt.date(r.effectiveDate)}{r.endDate ? ` → ${app.fmt.date(r.endDate)}` : ''}{r.comment ? ` · ${r.comment}` : ''}</span>
+              <span className="small muted">{t('assetTypes.fromType', { name: p.assetTypeName })}</span>
+            </div>
+          ))}
           {[...p.rates].reverse().map((r) => (
             <div key={r.projectionRateId} className="alloc-row">
               <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>
@@ -113,11 +134,11 @@ export function ProjectionSettings({ asset }: { asset: Asset }) {
 
       <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
         <ScenarioRow label={t(market ? 'projection.growth' : 'projection.longTermRate')} hint={t(market ? 'projection.growthHint' : 'projection.longTermHint')}
-          value={growth} defaults={p.defaultGrowth} onChange={setGrowth} disabled={!canEdit} />
+          value={growth} defaults={p.defaultGrowth} onChange={setGrowth} disabled={!canEdit} inherited={!!typed} />
         {market && (showYield ? (
-          <ScenarioRow label={t('projection.yield')} hint={t('projection.yieldHint')} value={yld} defaults={p.defaultYield} onChange={setYld} disabled={!canEdit} />
+          <ScenarioRow label={t('projection.yield')} hint={t('projection.yieldHint')} value={yld} defaults={p.defaultYield} onChange={setYld} disabled={!canEdit} inherited={!!typed} />
         ) : canEdit && <button type="button" className="btn ghost small" style={{ alignSelf: 'start' }} onClick={() => setYld({ ...yld, central: '0' })}>{t('projection.addYield')}</button>)}
-        {market && (
+        {market && asset && (
           <div className="history-box">
             {!historyOn && <button type="button" className="btn small" onClick={() => setHistoryOn(true)}>{t('projection.computeHistory')}</button>}
             {hist.isLoading && <span className="small muted">{t('app.loading')}</span>}

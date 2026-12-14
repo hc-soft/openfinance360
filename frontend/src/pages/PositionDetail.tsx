@@ -7,6 +7,7 @@ import type { Asset, Operation, Position, PositionDetail as Detail, PositionRate
 import { IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
 import { PrivacyToggle } from '../components/Layout'
+import { DcaPlan } from '../components/OperationTools'
 import { OperationTable } from '../components/OperationList'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
@@ -80,6 +81,7 @@ export default function PositionDetail() {
         </section>
         {!market && <Rates positionId={id} rates={q.data.rates} write={write} />}
       </div>
+      <DcaPlan position={p} sources={writable} write={write} />
       <section className="card flush">
         <div className="card-head"><h2>{t('accounts.operations')}</h2></div>
         <OperationTable ops={ops.data ?? []} positions={writable} showAccount={false} />

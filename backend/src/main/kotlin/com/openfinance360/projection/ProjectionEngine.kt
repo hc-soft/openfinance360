@@ -49,8 +49,8 @@ data class ProjectedPosition(
     val incomeDestinationId: Long? = null,
 )
 
-/** A future flow repeated every [months] months from [next]: +amount into [positionId], and -amount out of [fromPositionId]. */
-data class ProjectedFlow(val positionId: Long?, val fromPositionId: Long?, val amount: Double, val months: Int, val next: LocalDate)
+/** A future flow repeated every [months] months from [next] up to [until] included: +amount into [positionId], and -amount out of [fromPositionId]. */
+data class ProjectedFlow(val positionId: Long?, val fromPositionId: Long?, val amount: Double, val months: Int, val next: LocalDate, val until: LocalDate? = null)
 
 data class YearPoint(val date: LocalDate, val total: Double, val contributions: Double, val byGroup: Map<String, Double>, val byPosition: Map<Long, Double>)
 
@@ -81,7 +81,7 @@ object ProjectionEngine {
             // Recurring flows due in (prev, date].
             flows.forEachIndexed { i, f ->
                 while (!nextFlow[i].isAfter(date)) {
-                    if (nextFlow[i].isAfter(prev)) {
+                    if (nextFlow[i].isAfter(prev) && (f.until == null || !nextFlow[i].isAfter(f.until))) {
                         // An outflow cannot take more than the source holds.
                         val available = f.fromPositionId?.let { value[it] } ?: Double.MAX_VALUE
                         val amount = if (f.amount > 0) minOf(f.amount, available) else f.amount
