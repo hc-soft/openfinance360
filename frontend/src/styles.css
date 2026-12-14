@@ -208,6 +208,12 @@ table.data td.name { font-weight: 500; }
 .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .alloc-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; margin-bottom: 18px; }
 .alloc-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+.alloc-donut { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.alloc-donut > .grow { flex: 1 1 240px; min-width: 0; }
+.alloc-donut .alloc-row:first-child { border-top: 0; }
+.donut { position: relative; flex: 0 0 auto; width: 180px; height: 180px; margin: 0 auto; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; text-align: center; }
+.donut-center .num { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .alloc-row .grow { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pos-bars { display: flex; flex-direction: column; gap: 2px; }
 .pos-bar { display: grid; grid-template-columns: minmax(140px, 1.3fr) minmax(100px, 2fr) 96px; align-items: center; gap: 16px; padding: 8px 0; }
@@ -256,3 +262,4 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .scenario-figures .scenario-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .projection-controls .field { flex: 0 1 260px; }
+.compound-controls .field { flex: 0 1 190px; }
