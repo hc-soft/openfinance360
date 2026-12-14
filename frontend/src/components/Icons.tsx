@@ -7,6 +7,7 @@ export const Icon = {
   dashboard: () => <S><path {...P} d="M2.5 15.5h13M4 12.5l3.5-4 3 2.5 4-6" /></S>,
   detail: () => <S><path {...P} d="M3 3.5h12M3 7.5h12M3 11.5h7M3 15h5" /></S>,
   custom: () => <S><rect {...P} x="2.5" y="2.5" width="5.5" height="5.5" rx="1" /><rect {...P} x="10" y="2.5" width="5.5" height="5.5" rx="1" /><rect {...P} x="2.5" y="10" width="13" height="5.5" rx="1" /></S>,
+  projection: () => <S><path {...P} d="M2.5 15.5h13M3.5 12l3.5-3 2.5 1.5L12 8" /><path {...P} strokeDasharray="1.6 1.8" d="M12 8l3.5-4.5M12 8l3.5-1.5" /></S>,
   accounts: () => <S><rect {...P} x="2" y="4" width="14" height="10.5" rx="1.5" /><path {...P} d="M2 7.5h14" /></S>,
   assets: () => <S><path {...P} d="M5 3v12M5 6h2.5v5H5M12 2v14M12 5h2.5v7H12" /></S>,
   operations: () => <S><path {...P} d="M3 6h11l-3-3M15 12H4l3 3" /></S>,

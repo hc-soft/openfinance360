@@ -7,6 +7,7 @@ import type { Asset, AssetPrice } from '../api/types'
 import { ExpandChart, PriceChart } from '../components/Charts'
 import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
+import { ProjectionSettings } from '../components/ProjectionSettings'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
@@ -86,6 +87,7 @@ export default function AssetDetail() {
           </tbody>
         </table>
       </section>
+      <ProjectionSettings asset={asset} />
       {app.permissions?.role === 'ADMIN' && asset.positionCount === 0 && <div><button className="btn danger" onClick={() => setDeleting(true)}>{t('app.delete')}</button></div>}
       <Modal title={t('assets.edit')} open={editing} onClose={() => setEditing(false)} wide><AssetForm asset={asset} onDone={() => setEditing(false)} /></Modal>
       <Modal title={t('assets.addPrice')} open={price != null} onClose={() => setPrice(null)}>
