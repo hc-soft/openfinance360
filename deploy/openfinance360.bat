@@ -2,23 +2,37 @@
 rem ---------------------------------------------------------------------------
 rem OpenFinance360 - install and start on a Windows PC (double-click it).
 rem
-rem   openfinance360.bat          check/install Docker Desktop, start the stack, open the app
-rem   openfinance360.bat rebuild  same, but rebuild the images from this source tree first
-rem   openfinance360.bat stop     stop the containers (data is kept)
-rem   openfinance360.bat logs     follow the backend log (Ctrl+C to quit)
+rem   openfinance360.bat           check/install Docker Desktop, back up the database,
+rem                                update the source (git pull), rebuild the images if the
+rem                                source changed, start the stack, open the app
+rem   openfinance360.bat noupdate  same, without the backup and the git pull
+rem   openfinance360.bat rebuild   same as the default, but always rebuild the images
+rem   openfinance360.bat stop      stop the containers (data is kept)
+rem   openfinance360.bat logs      follow the backend log (Ctrl+C to quit)
 rem
 rem Data lives in the Docker volume "openfinance360_db-data". This script never
-rem deletes volumes: it only uses "docker compose up", "build", "pull" and "stop".
+rem deletes volumes: it only uses "docker compose up", "build", "pull", "exec" and "stop".
+rem Backups go to deploy\backups (the last 30 are kept).
 rem See deploy/INSTALL.md, section "Windows PC".
 rem ---------------------------------------------------------------------------
 setlocal EnableExtensions EnableDelayedExpansion
 title OpenFinance360
-cd /d "%~dp0"
+rem "git pull" may replace this file while it runs, and cmd reads a script line by
+rem line as it goes: run a copy from %TEMP% so that an update cannot derail it.
+if not defined OF360_HOME (
+    set "OF360_HOME=%~dp0"
+    copy /y "%~f0" "%TEMP%\openfinance360-launcher.bat" >nul
+    call "%TEMP%\openfinance360-launcher.bat" %*
+    exit /b !errorlevel!
+)
+cd /d "%OF360_HOME%"
 
 set "ACTION=%~1"
 if /i "%ACTION%"=="" set "ACTION=start"
 set "DOCKER_DESKTOP=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 set "DOCKER_BIN=%ProgramFiles%\Docker\Docker\resources\bin"
+set "BACKUP_KEEP=30"
+set "UPDATED="
 
 echo.
 echo  OpenFinance360
@@ -92,8 +106,12 @@ if not exist ".env" (
     echo [ok] Using the existing deploy\.env.
 )
 
-rem --- 4. Images ---------------------------------------------------------------
+rem --- 4. Backup and update from GitHub ------------------------------------------
+if /i not "%ACTION%"=="noupdate" call :update
+
+rem --- 5. Images ---------------------------------------------------------------
 if /i "%ACTION%"=="rebuild" goto :build
+if defined UPDATED goto :build
 echo [..] Downloading the images...
 docker compose pull --quiet >nul 2>&1
 if not errorlevel 1 goto :images_ok
@@ -115,7 +133,7 @@ if errorlevel 1 (
 )
 :images_ok
 
-rem --- 5. Start -----------------------------------------------------------------
+rem --- 6. Start -----------------------------------------------------------------
 echo [..] Starting OpenFinance360 ^(the backend takes about a minute^)...
 docker compose up -d --wait
 if errorlevel 1 (
@@ -124,7 +142,7 @@ if errorlevel 1 (
     goto :fail
 )
 
-rem --- 6. Open the browser ----------------------------------------------------
+rem --- 7. Open the browser ----------------------------------------------------
 set "APP_URL="
 for /f "usebackq tokens=1,* delims==" %%A in (".env") do (
     if /i "%%A"=="PUBLIC_URL" set "APP_URL=%%B"
@@ -156,6 +174,69 @@ docker compose logs -f --tail 100 backend
 goto :end
 
 rem --- helpers ------------------------------------------------------------------
+rem Backs up the database, then fast-forwards the git clone this script lives in.
+rem Sets UPDATED when new commits arrived. Never fails the launch: on any problem it
+rem says so and the current version starts.
+:update
+where git >nul 2>&1
+if errorlevel 1 (
+    echo [--] git not found: no automatic update.
+    exit /b 0
+)
+git -C .. rev-parse --is-inside-work-tree >nul 2>&1
+if errorlevel 1 (
+    echo [--] This folder is not a git clone: no automatic update.
+    exit /b 0
+)
+call :backup
+if errorlevel 1 (
+    echo [!!] Backup failed: no update, starting the current version.
+    exit /b 0
+)
+set "OLD_HEAD="
+for /f "usebackq delims=" %%H in (`git -C .. rev-parse HEAD`) do set "OLD_HEAD=%%H"
+echo [..] Getting the latest version from GitHub ^(git pull^)...
+rem schannel: Windows certificate store, works behind proxies that re-sign HTTPS.
+git -C .. -c http.sslBackend=schannel pull --ff-only
+if errorlevel 1 (
+    echo [!!] git pull failed ^(no network, or local changes^): starting the current version.
+    exit /b 0
+)
+set "NEW_HEAD="
+for /f "usebackq delims=" %%H in (`git -C .. rev-parse HEAD`) do set "NEW_HEAD=%%H"
+if "%OLD_HEAD%"=="%NEW_HEAD%" (
+    echo [ok] Already up to date.
+) else (
+    echo [ok] Updated: the images will be rebuilt.
+    set "UPDATED=1"
+)
+exit /b 0
+
+rem Dumps the database to deploy\backups (pg_dump custom format, like backup.sh).
+rem Nothing to back up on the first launch, before the database volume exists.
+:backup
+docker volume inspect openfinance360_db-data >nul 2>&1
+if errorlevel 1 (
+    echo [--] No database yet: nothing to back up.
+    exit /b 0
+)
+echo [..] Backing up the database...
+docker compose up -d --wait database >nul 2>&1
+if errorlevel 1 exit /b 1
+if not exist "backups" mkdir "backups"
+set "STAMP="
+for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"`) do set "STAMP=%%T"
+set "BACKUP_FILE=backups\openfinance360-%STAMP%.dump"
+docker compose exec -T database pg_dump -U openfinance360 -d openfinance360 --format=custom --no-owner > "%BACKUP_FILE%.part"
+if errorlevel 1 (
+    del /q "%BACKUP_FILE%.part" >nul 2>&1
+    exit /b 1
+)
+move /y "%BACKUP_FILE%.part" "%BACKUP_FILE%" >nul
+echo [ok] Backup written: deploy\%BACKUP_FILE%
+powershell -NoProfile -Command "Get-ChildItem 'backups\openfinance360-*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -Skip %BACKUP_KEEP% | Remove-Item"
+exit /b 0
+
 :find_docker
 where docker >nul 2>&1 && exit /b 0
 if exist "%DOCKER_BIN%\docker.exe" (
