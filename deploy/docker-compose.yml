@@ -20,7 +20,11 @@ services:
 
   backend:
     image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-backend:${IMAGE_TAG:-latest}
-    build: ../backend
+    build:
+      context: ../backend
+      # The repository's .git, read only to show the commit in the app version.
+      additional_contexts:
+        git: ../.git
     restart: unless-stopped
     depends_on:
       database:
@@ -56,7 +60,11 @@ services:
 
   frontend:
     image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-frontend:${IMAGE_TAG:-latest}
-    build: ../frontend
+    build:
+      context: ../frontend
+      # The repository's .git, read only to show the commit in the app version.
+      additional_contexts:
+        git: ../.git
     restart: unless-stopped
     depends_on: [backend]
     ports:

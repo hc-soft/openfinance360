@@ -5,7 +5,7 @@ import { PERIODS, type GlobalDashboard } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
-import { AllocationList, ExpandChart, GainBars, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
+import { AllocationDonut, AllocationList, ExpandChart, GainBars, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
 
 export function KeyFigures({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
@@ -104,10 +104,10 @@ export function GainByClassCard({ d }: { d: GlobalDashboard }) {
         <h2>{t('dash.gainByClass')}</h2>
         <div className="card-tools">
           <span className="small muted">{period}</span>
-          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} height={h} />}</ExpandChart>
+          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} labelOf={labelOf} height={h} />}</ExpandChart>
         </div>
       </div>
-      <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} />
+      <StackedChart series={d.gainByClass} labelOf={labelOf} />
     </section>
   )
 }
@@ -119,7 +119,9 @@ export function AllocationCard({ d, by }: { d: GlobalDashboard; by: 'class' | 'a
   return (
     <section className="card">
       <h2 style={{ marginBottom: 18 }}>{by === 'class' ? t('dash.byClass') : t('dash.byAccount')}</h2>
-      <AllocationList items={items} labelOf={(a) => (by === 'class' ? app.label(a.id) || a.key : a.key)} />
+      {by === 'class'
+        ? <AllocationDonut items={items} labelOf={(a) => app.label(a.id) || a.key} />
+        : <AllocationList items={items} labelOf={(a) => a.key} />}
     </section>
   )
 }

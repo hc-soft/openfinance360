@@ -62,7 +62,11 @@
     "showAmounts": "Afficher les montants",
     "mainNav": "Navigation principale",
     "projections": "Projections",
-    "assetTypes": "Types d’actif"
+    "assetTypes": "Types d’actif",
+    "version": "Version {{version}}",
+    "versionUi": "Interface",
+    "versionServer": "Serveur",
+    "versionBuilt": "compilée le {{date}}"
   },
   "role": {
     "ADMIN": "Administrateur",
@@ -139,6 +143,7 @@
     "title": "Tableau de bord",
     "asOf": "{{date}}",
     "totalValue": "Valeur totale",
+    "totalShort": "Total",
     "netDeposits": "Versements nets",
     "gainPeriod": "Gain · {{period}}",
     "twr": "Performance pondérée (TWR) · {{period}}",
@@ -167,7 +172,10 @@
     "perf": "Performance",
     "byCategory": "Répartition par catégorie",
     "untagged": "Non classé",
-    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours."
+    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours.",
+    "total": "Total",
+    "byAsset": "Performance par support",
+    "gainOver": "Gain · {{period}}"
   },
   "custom": {
     "title": "Mes tableaux",
@@ -612,5 +620,49 @@
     "yearlyAmount": "Montant par an",
     "addSimulation": "Ajouter une simulation",
     "simulate": "Simuler"
+  },
+  "table": {
+    "columns": "Colonnes ({{shown}}/{{total}})",
+    "columnsTitle": "Colonnes affichées",
+    "defaultColumns": "Colonnes par défaut"
+  },
+  "compound": {
+    "open": "Simulateur d’intérêts composés",
+    "crumb": "Simulateur",
+    "title": "Simulateur d’intérêts composés",
+    "intro": "Calcul indépendant de vos comptes : saisissez un montant, un taux moyen annuel et des versements réguliers. Rien n’est enregistré, sauf vos dernières saisies dans ce navigateur.",
+    "reset": "Réinitialiser",
+    "initial": "Montant initial",
+    "rate": "Taux moyen annuel net (%)",
+    "contribution": "Versement régulier",
+    "frequency": "Fréquence des versements",
+    "freq": {
+      "MONTHLY": "Mensuel",
+      "QUARTERLY": "Trimestriel",
+      "SEMIANNUAL": "Semestriel",
+      "YEARLY": "Annuel"
+    },
+    "years": "Durée (années)",
+    "result": "Résultat de la simulation",
+    "finalValue_one": "Valeur dans {{count}} an",
+    "finalValue": "Valeur dans {{count}} ans",
+    "multiple": "× {{x}} les versements",
+    "totalPaid": "Total versé",
+    "paidSplit": "{{initial}} initial + {{contributions}} de versements",
+    "totalInterest": "Intérêts cumulés",
+    "interestShare": "{{pct}} de la valeur finale",
+    "chart": "Évolution année par année",
+    "byYear": "Année par année",
+    "year": "Année",
+    "paidInYear": "Versé dans l’année",
+    "interestYear": "Intérêts de l’année",
+    "paidIn": "Versements",
+    "interest": "Intérêts",
+    "value": "Valeur",
+    "yearShort_one": "{{count}} an",
+    "yearShort": "{{count}} ans",
+    "afterYears_one": "Après {{count}} an",
+    "afterYears": "Après {{count}} ans",
+    "method": "Méthode : pas mensuel au taux mensuel équivalent au taux annuel (une année sans versement rapporte exactement ce taux). Les versements sont faits en début de période : chaque mois, trimestre, semestre ou chaque janvier. Le taux est le rendement moyen net (de frais et d’impôts) sur toute la durée. Montants nominaux, non corrigés de l’inflation."
   }
 }

@@ -14,6 +14,7 @@ describe('makeFmt', () => {
     expect(en.signedMoney(30)).toBe('▲ +€30')
     expect(en.signedMoney(-30)).toBe('▼ −€30')
     expect(en.signedMoney(0)).toBe('€0')
+    expect(en.signedMoney(-30, 'EUR', 0, false)).toBe('−€30')
   })
 
   it('keeps the cents for operation amounts', () => {

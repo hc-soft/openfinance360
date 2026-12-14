@@ -62,7 +62,11 @@
     "showAmounts": "Beträge anzeigen",
     "mainNav": "Hauptnavigation",
     "projections": "Prognosen",
-    "assetTypes": "Anlagearten"
+    "assetTypes": "Anlagearten",
+    "version": "Version {{version}}",
+    "versionUi": "Oberfläche",
+    "versionServer": "Server",
+    "versionBuilt": "erstellt am {{date}}"
   },
   "role": {
     "ADMIN": "Administrator",
@@ -139,6 +143,7 @@
     "title": "Übersicht",
     "asOf": "{{date}}",
     "totalValue": "Gesamtwert",
+    "totalShort": "Gesamt",
     "netDeposits": "Nettoeinzahlungen",
     "gainPeriod": "Gewinn · {{period}}",
     "twr": "Zeitgewichtete Rendite · {{period}}",
@@ -167,7 +172,10 @@
     "perf": "Rendite",
     "byCategory": "Aufteilung nach Kategorie",
     "untagged": "Nicht zugeordnet",
-    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu."
+    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu.",
+    "total": "Gesamt",
+    "byAsset": "Wertentwicklung je Anlage",
+    "gainOver": "Gewinn · {{period}}"
   },
   "custom": {
     "title": "Meine Übersichten",
@@ -612,5 +620,49 @@
     "yearlyAmount": "Betrag pro Jahr",
     "addSimulation": "Simulation hinzufügen",
     "simulate": "Simulieren"
+  },
+  "table": {
+    "columns": "Spalten ({{shown}}/{{total}})",
+    "columnsTitle": "Angezeigte Spalten",
+    "defaultColumns": "Standardspalten"
+  },
+  "compound": {
+    "open": "Zinseszins-Rechner",
+    "crumb": "Rechner",
+    "title": "Zinseszins-Rechner",
+    "intro": "Eine eigenständige Berechnung, unabhängig von Ihren Konten: Geben Sie einen Betrag, einen durchschnittlichen Jahreszins und regelmäßige Einzahlungen ein. Nichts wird gespeichert, außer Ihren letzten Eingaben in diesem Browser.",
+    "reset": "Zurücksetzen",
+    "initial": "Anfangsbetrag",
+    "rate": "Durchschnittlicher Jahreszins netto (%)",
+    "contribution": "Regelmäßige Einzahlung",
+    "frequency": "Einzahlungsrhythmus",
+    "freq": {
+      "MONTHLY": "Monatlich",
+      "QUARTERLY": "Vierteljährlich",
+      "SEMIANNUAL": "Halbjährlich",
+      "YEARLY": "Jährlich"
+    },
+    "years": "Laufzeit (Jahre)",
+    "result": "Ergebnis der Simulation",
+    "finalValue_one": "Wert nach {{count}} Jahr",
+    "finalValue": "Wert nach {{count}} Jahren",
+    "multiple": "× {{x}} der Einzahlungen",
+    "totalPaid": "Summe der Einzahlungen",
+    "paidSplit": "{{initial}} Anfang + {{contributions}} Einzahlungen",
+    "totalInterest": "Kumulierte Zinsen",
+    "interestShare": "{{pct}} des Endwerts",
+    "chart": "Entwicklung Jahr für Jahr",
+    "byYear": "Jahr für Jahr",
+    "year": "Jahr",
+    "paidInYear": "Im Jahr eingezahlt",
+    "interestYear": "Zinsen des Jahres",
+    "paidIn": "Einzahlungen",
+    "interest": "Zinsen",
+    "value": "Wert",
+    "yearShort_one": "{{count}} J.",
+    "yearShort": "{{count}} J.",
+    "afterYears_one": "Nach {{count}} Jahr",
+    "afterYears": "Nach {{count}} Jahren",
+    "method": "Methode: monatliche Schritte zum Monatszins, der dem Jahreszins entspricht (ein Jahr ohne Einzahlungen bringt genau diesen Zins). Einzahlungen erfolgen zu Beginn jeder Periode: jeden Monat, jedes Quartal, jedes Halbjahr oder jeden Januar. Der Zins ist die durchschnittliche Nettorendite (nach Kosten und Steuern) über die gesamte Laufzeit. Nominalbeträge, nicht inflationsbereinigt."
   }
 }

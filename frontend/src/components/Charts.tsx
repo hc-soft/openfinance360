@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
 import { useApp } from '../lib/app'
@@ -114,7 +114,10 @@ export function ValueLegend() {
 }
 
 /** Value (line + light fill) and net deposits (dashed) over the period. */
-export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; height?: number }) {
+/** Default height of the dashboard charts (in a card; the enlarged dialog passes its own). */
+export const CHART_HEIGHT = 325
+
+export function ValueChart({ points, height = CHART_HEIGHT }: { points: SeriesPoint[]; height?: number }) {
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
@@ -142,8 +145,13 @@ export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; he
   )
 }
 
-/** Stacked areas: one series per group (gain by class, value by family). */
-export function StackedChart({ series, labelOf, height = 260, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
+/**
+ * Stacked areas: one series per group (gain by class, value by family).
+ * Positive and negative values are stacked apart (above and below zero), so a losing class does not hide a winning one;
+ * the tooltip gives each group and the total.
+ */
+export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
+  const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const byDate = new Map<string, Record<string, number | string>>()
   series.forEach((s) => s.points.forEach((p) => {
@@ -164,7 +172,7 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
         {series.map((s, i) => <span key={s.key}><span className="swatch" style={{ background: colorAt(i) }} />{labelOf(s.key)}</span>)}
       </div>
       <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} stackOffset={stacked ? 'sign' : undefined}>
           <CartesianGrid vertical={false} stroke="var(--line-soft)" />
           <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
           <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} />
@@ -172,6 +180,7 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
             <div className="chart-tip num">
               <p>{fmt.date(String(payload[0].payload.d))}</p>
               {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
+              {stacked && payload.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
             </div>) : null} />
           {series.map((s, i) => (
             <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
@@ -215,6 +224,46 @@ export function AllocationList({ items, labelOf }: { items: Allocation[]; labelO
         </div>
       ))}
     </>
+  )
+}
+
+/** Allocation as a donut, total in the middle, with the same list beside it. */
+export function AllocationDonut({ items, labelOf }: { items: Allocation[]; labelOf: (a: Allocation) => string }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const data = items.filter((a) => num(a.value) > 0).map((a) => ({ key: a.key, value: num(a.value), color: colorAt(items.indexOf(a)), item: a }))
+  const total = items.reduce((s, a) => s + num(a.value), 0)
+  return (
+    <div className="alloc-donut">
+      <div className="donut" role="img" aria-label={items.map((a) => `${labelOf(a)} ${fmt.pct(a.weight, false)}`).join(', ')}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie data={data} dataKey="value" nameKey="key" innerRadius="64%" outerRadius="100%" paddingAngle={data.length > 1 ? 1.5 : 0} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
+              {data.map((d) => <Cell key={d.key} fill={d.color} />)}
+            </Pie>
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p style={{ fontWeight: 600 }}>{labelOf(payload[0].payload.item)}</p>
+                <p>{fmt.money(payload[0].payload.item.value)} · {fmt.pct(payload[0].payload.item.weight, false)}</p>
+              </div>) : null} />
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="donut-center" aria-hidden="true">
+          <span className="small muted">{t('dash.totalShort')}</span>
+          <span className="num">{fmt.money(total)}</span>
+        </div>
+      </div>
+      <div className="grow">
+        {items.map((a, i) => (
+          <div key={a.key} className="alloc-row">
+            <span className="swatch" style={{ background: colorAt(i) }} />
+            <span className="grow">{labelOf(a)}</span>
+            <span className="num muted" style={{ width: 56, textAlign: 'right' }}>{fmt.pct(a.weight, false)}</span>
+            <span className="num" style={{ width: 96, textAlign: 'right', fontWeight: 500 }}>{fmt.money(a.value)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 

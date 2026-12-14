@@ -62,7 +62,11 @@
     "showAmounts": "Mostrar importes",
     "mainNav": "Navegación principal",
     "projections": "Proyecciones",
-    "assetTypes": "Tipos de activo"
+    "assetTypes": "Tipos de activo",
+    "version": "Versión {{version}}",
+    "versionUi": "Interfaz",
+    "versionServer": "Servidor",
+    "versionBuilt": "compilada el {{date}}"
   },
   "role": {
     "ADMIN": "Administrador",
@@ -139,6 +143,7 @@
     "title": "Panel",
     "asOf": "{{date}}",
     "totalValue": "Valor total",
+    "totalShort": "Total",
     "netDeposits": "Aportaciones netas",
     "gainPeriod": "Ganancia · {{period}}",
     "twr": "Rentabilidad ponderada en el tiempo · {{period}}",
@@ -167,7 +172,10 @@
     "perf": "Rentabilidad",
     "byCategory": "Distribución por categoría",
     "untagged": "Sin clasificar",
-    "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones."
+    "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones.",
+    "total": "Total",
+    "byAsset": "Rendimiento por activo",
+    "gainOver": "Ganancia · {{period}}"
   },
   "custom": {
     "title": "Mis paneles",
@@ -612,5 +620,49 @@
     "yearlyAmount": "Importe al año",
     "addSimulation": "Añadir una simulación",
     "simulate": "Simular"
+  },
+  "table": {
+    "columns": "Columnas ({{shown}}/{{total}})",
+    "columnsTitle": "Columnas mostradas",
+    "defaultColumns": "Columnas por defecto"
+  },
+  "compound": {
+    "open": "Simulador de interés compuesto",
+    "crumb": "Simulador",
+    "title": "Simulador de interés compuesto",
+    "intro": "Cálculo independiente de sus cuentas: introduzca un importe, un tipo medio anual y aportaciones periódicas. No se guarda nada, salvo sus últimos datos en este navegador.",
+    "reset": "Restablecer",
+    "initial": "Importe inicial",
+    "rate": "Tipo medio anual neto (%)",
+    "contribution": "Aportación periódica",
+    "frequency": "Frecuencia de las aportaciones",
+    "freq": {
+      "MONTHLY": "Mensual",
+      "QUARTERLY": "Trimestral",
+      "SEMIANNUAL": "Semestral",
+      "YEARLY": "Anual"
+    },
+    "years": "Duración (años)",
+    "result": "Resultado de la simulación",
+    "finalValue_one": "Valor dentro de {{count}} año",
+    "finalValue": "Valor dentro de {{count}} años",
+    "multiple": "× {{x}} lo aportado",
+    "totalPaid": "Total aportado",
+    "paidSplit": "{{initial}} inicial + {{contributions}} de aportaciones",
+    "totalInterest": "Intereses acumulados",
+    "interestShare": "{{pct}} del valor final",
+    "chart": "Evolución año a año",
+    "byYear": "Año a año",
+    "year": "Año",
+    "paidInYear": "Aportado en el año",
+    "interestYear": "Intereses del año",
+    "paidIn": "Aportaciones",
+    "interest": "Intereses",
+    "value": "Valor",
+    "yearShort_one": "{{count}} año",
+    "yearShort": "{{count}} años",
+    "afterYears_one": "Tras {{count}} año",
+    "afterYears": "Tras {{count}} años",
+    "method": "Método: paso mensual al tipo mensual equivalente al tipo anual (un año sin aportaciones rinde exactamente ese tipo). Las aportaciones se hacen al inicio de cada periodo: cada mes, trimestre, semestre o cada enero. El tipo es la rentabilidad media neta (de comisiones e impuestos) en todo el periodo. Importes nominales, sin ajustar por inflación."
   }
 }
