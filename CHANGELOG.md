@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Asset types**: a type such as *Livret A*, *LDD* or *ETF World* holds the projection assumptions and dated interest rates once; its assets follow it for every value they leave empty and can still override one. Real interest also uses the type's rates (position, then asset, then type). Existing asset assumptions move to a type named after the asset (migration V6). [#26](https://github.com/hc-soft/openfinance360/pull/26)
+- **DCA plans**: a DCA plan card on each position page (pause, resume, add), half-yearly frequency and an optional end date on recurring operations; projections repeat the plans until their end date. [#26](https://github.com/hc-soft/openfinance360/pull/26)
+- **DCA simulation** in Projections: a yearly amount and a frequency on an asset class or on one market asset, kept in the browser only. [#26](https://github.com/hc-soft/openfinance360/pull/26)
 - **Wealth projections**: estimate the wealth in 5, 10 and 15 years (up to 30), by asset class, with three scenarios (prudent, central, optimistic). Assumptions are entered per asset on the asset page: dated past and future rates plus a long-term rate for balances (livrets, euro funds, term deposits), yearly price change and distribution rate for market assets (ETF, funds, stocks, SCPI). Defaults per asset class are editable; recurring operations are repeated, with an optional extra monthly amount. ([#20](https://github.com/hc-soft/openfinance360/pull/20))
 - **Asset categories**: tag assets by category with several dimensions (templates *Purpose* and *Risk level*, translated EN/FR/ES/DE), with an optional override per position. New dashboard card "Allocation by category", category filter on the dashboard and the detailed view, and a custom-dashboard widget. ([#13](https://github.com/hc-soft/openfinance360/pull/13))
 - **Social charges rate per asset**: each asset can have its own rate (e.g. 0 % for Livret A, LDDS and LEP); empty uses the workspace rate. Net interest is now summed per position. ([#14](https://github.com/hc-soft/openfinance360/pull/14))
@@ -33,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- System values in the lists no longer show a dot under their code. [#27](https://github.com/hc-soft/openfinance360/pull/27)
 - Confirming a recurring operation (DCA) on a market-priced position now records the units, from the quantity entered, the unit price entered or the last known price; it was recording the amount only. ([#6](https://github.com/hc-soft/openfinance360/pull/6))
 - QIF import read French dates such as `06/01/2024` as month/day. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
 - Holder dialog title when editing, singular labels ("1 position") in the four languages, and overlapping month labels on the value chart axis. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
