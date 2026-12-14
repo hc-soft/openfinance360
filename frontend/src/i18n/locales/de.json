@@ -61,7 +61,8 @@
     "hideAmounts": "Beträge ausblenden",
     "showAmounts": "Beträge anzeigen",
     "mainNav": "Hauptnavigation",
-    "projections": "Prognosen"
+    "projections": "Prognosen",
+    "assetTypes": "Anlagearten"
   },
   "role": {
     "ADMIN": "Administrator",
@@ -264,7 +265,9 @@
     "endDate": "Enddatum",
     "addRate": "Zinssatz hinzufügen",
     "noRates": "Noch kein Zinssatz.",
-    "noPositions": "Noch keine Position in diesem Konto."
+    "noPositions": "Noch keine Position in diesem Konto.",
+    "fromAsset": "Asset {{name}}",
+    "inheritedHint": "Die Zinsen des Assets und seiner Anlageart gelten ebenfalls. Um sie für diese Position zu überschreiben, fügen Sie hier einen Zins hinzu: an einem Datum gilt der zuletzt begonnene (der dieser Position gewinnt am selben Tag)."
   },
   "ops": {
     "title": "Buchungen",
@@ -333,7 +336,8 @@
     "QUARTERLY": "Vierteljährlich",
     "YEARLY": "Jährlich",
     "addTemplate": "Neue wiederkehrende Buchung",
-    "commentRequired": "Eine manuelle Korrektur erfordert einen Kommentar."
+    "commentRequired": "Eine manuelle Korrektur erfordert einen Kommentar.",
+    "SEMIANNUAL": "Halbjährlich"
   },
   "assets": {
     "title": "Anlagen und Kurse",
@@ -488,7 +492,7 @@
   "projection": {
     "title": "Vermögensprognose",
     "crumb": "Schätzung in 5, 10, 15 Jahren",
-    "disclaimer": "Unverbindliche Schätzung aus Ihren Annahmen, keine Vorhersage: Zinsen und Märkte werden abweichen. Legen Sie die Annahmen jedes Assets auf seiner Seite fest (Assets und Kurse).",
+    "disclaimer": "Unverbindliche Schätzung aus Ihren Annahmen, keine Vorhersage: Zinsen und Märkte werden abweichen. Legen Sie die Annahmen einmal je Anlageart (Anlagearten) oder auf der Seite jedes Assets fest.",
     "prudent": "Vorsichtig",
     "central": "Mittel",
     "optimistic": "Optimistisch",
@@ -516,24 +520,26 @@
     "every": {
       "1": "Jeden Monat",
       "3": "Jedes Quartal",
-      "12": "Jedes Jahr"
+      "12": "Jedes Jahr",
+      "6": "Jedes Halbjahr"
     },
     "everyMonths": "Alle {{count}} Monate",
     "outside": "Extern",
     "from": "ab {{date}}",
     "flowSource": {
       "RECURRING": "Wiederkehrender Vorgang",
-      "MONTHLY": "Zusätzlicher Monatsbetrag"
+      "MONTHLY": "Zusätzlicher Monatsbetrag",
+      "SIMULATION": "DCA-Simulation"
     },
     "method": "Methode: monatliche Schritte. Guthaben (Sparkonten, Euro-Fonds) erhalten den zuletzt begonnenen datierten Zins, sonst den langfristigen Zins, abzüglich der Abgaben des Assets, gutgeschrieben am 31. Dezember. Börsennotierte Assets ändern sich mit dem Jahressatz des Szenarios; Ausschüttungen (SCPI) werden nach Abgaben an die Ertragszielposition gezahlt, sonst reinvestiert. Nominale Beträge, nicht inflationsbereinigt.",
     "settings": "Prognoseannahmen",
     "kindMarket": "Börsennotiertes Asset",
     "kindRate": "Verzinstes Guthaben",
     "marketIntro": "Von Prognosen verwendet. Vorbelegt mit langfristigen Durchschnitten (etwa 30 Jahre) der Anlageklasse: ersetzen Sie sie durch eigene Schätzungen.",
-    "rateIntro": "Von Prognosen verwendet. Erfassen Sie bekannte und erwartete Zinsen dieses Assets (z. B. Aktionszins bis zu einem Datum, erwartete Erhöhung); sie gelten für alle Positionen, die es halten.",
+    "rateIntro": "Gelten für die Zinsen aller Positionen mit diesem Asset und für Projektionen. Geben Sie bekannte und erwartete Zinssätze ein (z. B. Bonuszins bis zu einem Datum, erwartete Erhöhung).",
     "datedRates": "Datierte Zinsen (vergangen und künftig)",
-    "noDatedRates": "Kein datierter Zins am Asset: die Zinsen jeder Position gelten.",
-    "datedRatesHint": "Kombiniert mit den Zinsen jeder Position: an einem Datum gilt der zuletzt begonnene, nicht beendete Zins.",
+    "noDatedRates": "Kein datierter Zins am Asset: die Zinsen seiner Art und jeder Position gelten.",
+    "datedRatesHint": "Kombiniert mit den Zinsen der Anlageart, des Assets und jeder Position: an einem Datum gilt der zuletzt begonnene, nicht beendete Zins.",
     "growth": "Jährliche Kursänderung (%)",
     "growthHint": "ETF, Fonds, Aktie: Gesamtrendite mit reinvestierten Dividenden. SCPI: Aufwertung des Anteilspreises.",
     "longTermRate": "Langfristiger Zins (%)",
@@ -554,6 +560,59 @@
     "resetDefaults": "Standardwerte wiederherstellen",
     "saved": "Annahmen gespeichert.",
     "defaultValue": "Standard {{value}} %"
+  },
+  "assetTypes": {
+    "type": "Anlageart",
+    "none": "Keine (eigene Annahmen)",
+    "fieldHint": "Das Asset folgt den Projektionsannahmen seiner Art (z. B. Livret A, ETF World).",
+    "title": "Anlagearten",
+    "intro": "Geben Sie die Projektionsannahmen (datierte Zinssätze, jährliche Entwicklung, Ausschüttung) einmal für alle Assets der Art in allen Konten ein. Ein Asset kann einen Wert auf seiner Seite weiterhin überschreiben.",
+    "new": "Neue Anlageart",
+    "empty": "Noch keine Anlageart. Legen Sie eine an (z. B. „Livret A“, „ETF World“) und ordnen Sie ihre Assets zu.",
+    "name": "Name",
+    "namePlaceholder": "z. B. Livret A, LDD, ETF World",
+    "assets": "Assets",
+    "assetsHint": "Assets derselben Anlageklasse. Ein Asset folgt höchstens einer Art.",
+    "noCandidates": "Kein Asset dieser Anlageklasse.",
+    "nowIn": "derzeit in {{name}}",
+    "ratesCount_one": "{{count}} datierter Zinssatz",
+    "ratesCount": "{{count}} datierte Zinssätze",
+    "confirmDelete": "Anlageart „{{name}}“ löschen? Ihre {{count}} Assets kehren zu ihren eigenen Annahmen und den Klassenwerten zurück.",
+    "follows": "Dieses Asset folgt der Anlageart „{{name}}“: unveränderte Werte und die datierten Zinssätze der Art gelten. Geben Sie hier nur einen Wert ein, um ihn für diesen Assets zu überschreiben.",
+    "editType": "Art bearbeiten",
+    "noTypeHint": "Um sie mit ähnlichen Assets zu teilen, ordnen Sie es einer Anlageart zu (Bearbeiten).",
+    "marketIntro": "Gelten für alle Assets dieser Art. Vorbelegt mit langfristigen Durchschnittswerten (etwa 30 Jahre) der Anlageklasse.",
+    "rateIntro": "Gelten für die Zinsen aller Positionen dieser Art in allen Konten und für Projektionen: Geben Sie bekannte und erwartete Zinssätze einmal ein (z. B. Livret-A-Satz ab 1. Februar). Eine Position kann sie mit einem eigenen Zins überschreiben.",
+    "noDatedRates": "Noch kein datierter Zinssatz.",
+    "fromType": "Art {{name}}",
+    "inheritedValue": "Art: {{value}} %"
+  },
+  "dca": {
+    "title": "Sparplan (DCA)",
+    "perYear": "{{amount}} pro Jahr",
+    "intro": "Regelmäßige Einzahlungen oder Käufe auf diese Position. Jede Fälligkeit wird zur Bestätigung angeboten, und Projektionen wiederholt den Plan bis zum Enddatum.",
+    "none": "Kein Sparplan für diese Position.",
+    "next": "nächste am {{date}}",
+    "until": "bis {{date}}",
+    "paused": "pausiert",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "from": "Von",
+    "firstDate": "Erste Fälligkeit",
+    "endDate": "Enddatum",
+    "endDateHint": "Leer: unbefristet.",
+    "add": "Plan hinzufügen",
+    "withoutSimulation": "Ohne Simulation",
+    "effect": "DCA-Simulation: {{amount}}",
+    "simulation": "DCA-Simulation",
+    "simulationIntro": "Testen Sie Jahresbeträge für eine Anlageklasse (nach Wert auf ihre Positionen verteilt) oder ein Asset (ETF, SCPI…). In Ihren Konten wird nichts gespeichert; die Simulation bleibt in diesem Browser.",
+    "target": "Auf",
+    "unmatched": "Keine Position der Auswahl passt.",
+    "byClass": "Anlageklasse",
+    "byAsset": "Assets",
+    "yearlyAmount": "Betrag pro Jahr",
+    "addSimulation": "Simulation hinzufügen",
+    "simulate": "Simulieren"
   },
   "compound": {
     "open": "Zinseszins-Rechner",
