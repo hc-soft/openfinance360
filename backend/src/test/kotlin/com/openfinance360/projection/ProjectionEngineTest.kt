@@ -88,6 +88,16 @@ class ProjectionEngineTest {
     }
 
     @Test
+    fun `a flow stops after its end date`() {
+        val etf = ProjectedPosition(1, "ETF", ProjectionKind.MARKET, 0.0)
+        // Every six months from next month, until month 13: months 1, 7 and 13.
+        val flows = listOf(ProjectedFlow(1, null, 500.0, 6, start.plusMonths(1), until = start.plusMonths(13)))
+        val pts = ProjectionEngine.run(start, 3, Scenario.CENTRAL, listOf(etf), flows)
+        assertEquals(1_500.0, pts[2].contributions)
+        assertEquals(1_500.0, pts[3].contributions)
+    }
+
+    @Test
     fun `annualised return over the price history`() {
         val r = ProjectionService.annualised(
             listOf(LocalDate.of(2016, 1, 1) to BigDecimal("100"), LocalDate.of(2026, 1, 1) to BigDecimal("200")), "YAHOO",

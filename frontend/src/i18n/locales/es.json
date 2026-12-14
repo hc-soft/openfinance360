@@ -61,7 +61,8 @@
     "hideAmounts": "Ocultar importes",
     "showAmounts": "Mostrar importes",
     "mainNav": "Navegación principal",
-    "projections": "Proyecciones"
+    "projections": "Proyecciones",
+    "assetTypes": "Tipos de activo"
   },
   "role": {
     "ADMIN": "Administrador",
@@ -263,7 +264,9 @@
     "endDate": "Fecha de fin",
     "addRate": "Añadir un tipo",
     "noRates": "Aún no hay tipos.",
-    "noPositions": "Aún no hay posiciones en esta cuenta."
+    "noPositions": "Aún no hay posiciones en esta cuenta.",
+    "fromAsset": "activo {{name}}",
+    "inheritedHint": "También se aplican los tipos del activo y de su tipo de activo. Para sustituirlos en esta línea, añada un tipo aquí: en una fecha, se aplica el que empezó último (el de la línea gana el mismo día)."
   },
   "ops": {
     "title": "Operaciones",
@@ -332,7 +335,8 @@
     "QUARTERLY": "Trimestral",
     "YEARLY": "Anual",
     "addTemplate": "Nueva operación periódica",
-    "commentRequired": "Un ajuste manual requiere un comentario."
+    "commentRequired": "Un ajuste manual requiere un comentario.",
+    "SEMIANNUAL": "Semestral"
   },
   "assets": {
     "title": "Activos y cotizaciones",
@@ -487,7 +491,7 @@
   "projection": {
     "title": "Proyección del patrimonio",
     "crumb": "Estimación a 5, 10, 15 años",
-    "disclaimer": "Estimación orientativa basada en sus hipótesis, no una previsión: tipos y mercados variarán. Ajuste las hipótesis de cada activo en su ficha (Activos y cotizaciones).",
+    "disclaimer": "Estimación orientativa basada en sus hipótesis, no una previsión: tipos y mercados variarán. Ajuste las hipótesis una vez por tipo de activo (Tipos de activo), o en la ficha de cada activo.",
     "prudent": "Prudente",
     "central": "Central",
     "optimistic": "Optimista",
@@ -515,24 +519,26 @@
     "every": {
       "1": "Cada mes",
       "3": "Cada trimestre",
-      "12": "Cada año"
+      "12": "Cada año",
+      "6": "Cada semestre"
     },
     "everyMonths": "Cada {{count}} meses",
     "outside": "Exterior",
     "from": "desde el {{date}}",
     "flowSource": {
       "RECURRING": "Operación recurrente",
-      "MONTHLY": "Aportación mensual adicional"
+      "MONTHLY": "Aportación mensual adicional",
+      "SIMULATION": "Simulación DCA"
     },
     "method": "Método: paso mensual. Los saldos (cuentas de ahorro, fondos en euros) rinden el tipo fechado que empezó último, si no el tipo a largo plazo, neto de las cargas del activo, abonado el 31 de diciembre. Los activos cotizados varían al tipo anual del escenario; las distribuciones (SCPI) se pagan netas de cargas a la posición destino de los ingresos, si no se reinvierten. Importes nominales, sin ajustar por inflación.",
     "settings": "Hipótesis de proyección",
     "kindMarket": "Activo cotizado",
     "kindRate": "Saldo remunerado",
     "marketIntro": "Usadas por Proyecciones. Prellenadas con promedios de largo plazo (unos 30 años) de la clase de activo: sustitúyalas por sus propias estimaciones.",
-    "rateIntro": "Usadas por Proyecciones. Indique los tipos conocidos y esperados de este activo (p. ej. tipo promocional hasta una fecha, subida esperada); valen para todas las posiciones que lo tienen.",
+    "rateIntro": "Se usan para los intereses de todas las posiciones que tienen este activo y en Proyecciones. Introduzca los tipos conocidos y previstos (p. ej. tipo bonificado hasta una fecha, subida prevista).",
     "datedRates": "Tipos fechados (pasados y futuros)",
-    "noDatedRates": "Ningún tipo fechado en el activo: se aplican los tipos de cada posición.",
-    "datedRatesHint": "Combinados con los tipos de cada posición: en una fecha, se aplica el tipo que empezó último y no ha terminado.",
+    "noDatedRates": "Ningún tipo fechado en el activo: se aplican los de su tipo y de cada posición.",
+    "datedRatesHint": "Combinados con los tipos del tipo de activo, del activo y de cada posición: en una fecha, se aplica el tipo que empezó último y no ha terminado.",
     "growth": "Variación anual del precio (%)",
     "growthHint": "ETF, fondo, acción: rentabilidad total con dividendos reinvertidos. SCPI: revalorización del precio de la participación.",
     "longTermRate": "Tipo a largo plazo (%)",
@@ -553,5 +559,58 @@
     "resetDefaults": "Restablecer valores por defecto",
     "saved": "Hipótesis guardadas.",
     "defaultValue": "Por defecto {{value}} %"
+  },
+  "assetTypes": {
+    "type": "Tipo de activo",
+    "none": "Ninguno (hipótesis propias)",
+    "fieldHint": "El activo sigue las hipótesis de proyección de su tipo (p. ej. Livret A, ETF World).",
+    "title": "Tipos de activo",
+    "intro": "Introduzca una sola vez las hipótesis de proyección (tipos fechados, evolución anual, distribución) para todos los activos del tipo, en todas las cuentas. Un activo puede seguir sustituyendo un valor en su ficha.",
+    "new": "Nuevo tipo",
+    "empty": "Aún no hay tipos. Cree uno (p. ej. «Livret A», «ETF World») y vincule sus activos.",
+    "name": "Nombre",
+    "namePlaceholder": "p. ej. Livret A, LDD, ETF World",
+    "assets": "Activos",
+    "assetsHint": "Activos de la misma clase de activo. Un activo sigue un solo tipo.",
+    "noCandidates": "Ningún activo de esta clase.",
+    "nowIn": "ahora en {{name}}",
+    "ratesCount_one": "{{count}} tipo fechado",
+    "ratesCount": "{{count}} tipos fechados",
+    "confirmDelete": "¿Eliminar el tipo «{{name}}»? Sus {{count}} activo(s) vuelven a sus propias hipótesis y a los valores de la clase.",
+    "follows": "Este activo sigue el tipo «{{name}}»: se aplican los valores no modificados y los tipos fechados del tipo. Introduzca un valor aquí solo para sustituirlo en este activo.",
+    "editType": "Editar el tipo",
+    "noTypeHint": "Para compartirlas con activos similares, vincúlelo a un tipo de activo (Editar).",
+    "marketIntro": "Seguidas por todos los activos de este tipo. Prellenadas con promedios a largo plazo (unos 30 años) de la clase de activo.",
+    "rateIntro": "Se usan para los intereses de todas las posiciones de este tipo, en todas las cuentas, y en Proyecciones: introduzca una sola vez los tipos conocidos y previstos (p. ej. el tipo del Livret A a 1 de febrero). Una posición puede sustituirlos con su propio tipo.",
+    "noDatedRates": "Aún no hay tipos fechados.",
+    "fromType": "tipo {{name}}",
+    "inheritedValue": "Tipo: {{value}} %"
+  },
+  "dca": {
+    "title": "Plan DCA",
+    "perYear": "{{amount}} al año",
+    "intro": "Aportaciones o compras periódicas en esta línea. Cada vencimiento se propone para confirmar, y Proyecciones repite el plan hasta su fecha de fin.",
+    "none": "Ningún plan DCA en esta línea.",
+    "next": "próximo el {{date}}",
+    "until": "hasta el {{date}}",
+    "paused": "en pausa",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "from": "Desde",
+    "firstDate": "Primera fecha",
+    "endDate": "Fecha de fin",
+    "endDateHint": "Vacío: sin fin.",
+    "add": "Añadir el plan",
+    "withoutSimulation": "Sin simulación",
+    "effect": "Simulación DCA: {{amount}}",
+    "simulation": "Simulación DCA",
+    "simulationIntro": "Pruebe importes anuales en una clase de activo (repartidos entre sus líneas según su valor) o en un activo (ETF, SCPI…). No se guarda nada en sus cuentas; la simulación se conserva en este navegador.",
+    "target": "En",
+    "unmatched": "Ninguna línea de la selección corresponde.",
+    "byClass": "Clase de activo",
+    "byAsset": "Activo",
+    "yearlyAmount": "Importe al año",
+    "addSimulation": "Añadir una simulación",
+    "simulate": "Simular"
   }
 }

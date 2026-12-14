@@ -45,7 +45,7 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
         <tbody>
           {(isTag ? sortByDimension(values, dimensions) : values).map((v) => (
             <tr key={v.listValueId}>
-              <td className="name">{v.code}{v.system && <span className="sub" title={t('lists.system')}>●</span>}</td>
+              <td className="name" title={v.system ? t('lists.system') : undefined}>{v.code}</td>
               {isTag && <td className="left">{v.parentId ? app.label(v.parentId) : '—'}</td>}
               {LANGUAGES.map((l) => <td key={l} className="left">{v.labels[l] ?? ''}</td>)}
               {type === 'ASSET_CLASS' && <td>{v.attributes.unit_linked ? '✓' : ''}</td>}

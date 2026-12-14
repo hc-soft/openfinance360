@@ -2,6 +2,7 @@ package com.openfinance360.projection
 
 import com.openfinance360.dashboard.ScopeParams
 import com.openfinance360.security.Ws
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -26,7 +27,12 @@ class ProjectionController(private val projections: ProjectionService) {
         @RequestParam(defaultValue = "true") recurring: Boolean,
         @RequestParam(required = false) monthlyAmount: BigDecimal?,
         @RequestParam(required = false) monthlyPositionId: Long?,
-    ) = projections.project(ws, scope.scope(), ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId))
+        /** DCA simulations, each "CLASS|ASSET:id:yearlyAmount:MONTHLY|QUARTERLY|SEMIANNUAL|YEARLY". */
+        @RequestParam(required = false) dca: List<String>?,
+    ) = projections.project(
+        ws, scope.scope(),
+        ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId, dca.orEmpty().filter { it.isNotBlank() }.map(DcaSimulation::parse)),
+    )
 
     @GetMapping("/api/v1/assets/{id}/projection")
     fun get(ws: Ws, @PathVariable id: Long) = projections.get(ws.workspaceId, id)
@@ -48,4 +54,40 @@ class ProjectionController(private val projections: ProjectionService) {
     @DeleteMapping("/api/v1/assets/{id}/projection/rates/{rateId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deleteRate(ws: Ws, @PathVariable id: Long, @PathVariable rateId: Long) = projections.deleteRate(ws, id, rateId)
+
+    // Asset types: projection assumptions shared by several assets.
+    @GetMapping("/api/v1/asset-types")
+    fun types(ws: Ws) = projections.types(ws)
+
+    @GetMapping("/api/v1/asset-types/{id}")
+    fun type(ws: Ws, @PathVariable id: Long) = projections.type(ws, id)
+
+    @PostMapping("/api/v1/asset-types")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createType(ws: Ws, @Valid @RequestBody req: AssetTypeRequest) = projections.saveType(ws, null, req)
+
+    @PutMapping("/api/v1/asset-types/{id}")
+    fun updateType(ws: Ws, @PathVariable id: Long, @Valid @RequestBody req: AssetTypeRequest) = projections.saveType(ws, id, req)
+
+    @DeleteMapping("/api/v1/asset-types/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteType(ws: Ws, @PathVariable id: Long) = projections.deleteType(ws, id)
+
+    @GetMapping("/api/v1/asset-types/{id}/projection")
+    fun typeProjection(ws: Ws, @PathVariable id: Long) = projections.typeProjection(ws, id)
+
+    @PutMapping("/api/v1/asset-types/{id}/projection")
+    fun saveTypeProjection(ws: Ws, @PathVariable id: Long, @RequestBody req: AssetProjectionRequest) = projections.saveTypeProjection(ws, id, req)
+
+    @PostMapping("/api/v1/asset-types/{id}/projection/rates")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun addTypeRate(ws: Ws, @PathVariable id: Long, @RequestBody req: ProjectionRateRequest) = projections.saveTypeRate(ws, id, null, req)
+
+    @PutMapping("/api/v1/asset-types/{id}/projection/rates/{rateId}")
+    fun updateTypeRate(ws: Ws, @PathVariable id: Long, @PathVariable rateId: Long, @RequestBody req: ProjectionRateRequest) =
+        projections.saveTypeRate(ws, id, rateId, req)
+
+    @DeleteMapping("/api/v1/asset-types/{id}/projection/rates/{rateId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteTypeRate(ws: Ws, @PathVariable id: Long, @PathVariable rateId: Long) = projections.deleteTypeRate(ws, id, rateId)
 }

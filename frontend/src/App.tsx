@@ -17,6 +17,7 @@ const AccountDetail = lazy(() => import('./pages/AccountDetail'))
 const PositionDetail = lazy(() => import('./pages/PositionDetail'))
 const Assets = lazy(() => import('./pages/Assets'))
 const AssetDetail = lazy(() => import('./pages/AssetDetail'))
+const AssetTypes = lazy(() => import('./pages/AssetTypes'))
 const Lists = lazy(() => import('./pages/Lists'))
 const Users = lazy(() => import('./pages/Users'))
 const Parameters = lazy(() => import('./pages/Parameters'))
@@ -74,6 +75,7 @@ export default function App() {
                 <Route path="positions/:id" element={<PositionDetail />} />
                 <Route path="assets" element={<Assets />} />
                 <Route path="assets/:id" element={<AssetDetail />} />
+                <Route path="asset-types" element={<AssetTypes />} />
                 {/* Operations are managed from each account page. */}
                 <Route path="operations" element={<Navigate to="/accounts" replace />} />
                 <Route path="lists" element={<Lists />} />
