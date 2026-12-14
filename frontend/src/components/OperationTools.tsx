@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, download } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Position, PreviewRow, RecurringTemplate } from '../api/types'
+import type { Frequency, Position, PreviewRow, RecurringTemplate } from '../api/types'
 import { ErrorBox, Field } from './Ui'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS, today, tone } from '../lib/format'
@@ -74,21 +74,91 @@ export function DueTemplates({ positionIds }: { positionIds?: number[] }) {
   )
 }
 
+export const FREQUENCIES: Frequency[] = ['MONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'YEARLY']
+const MONTHS: Record<string, number> = { MONTHLY: 1, QUARTERLY: 3, SEMIANNUAL: 6, YEARLY: 12 }
+const DCA_TYPES = ['DEPOSIT', 'BUY', 'TRANSFER']
+
+/**
+ * DCA plan of a position: its recurring deposits, buys and incoming transfers (confirmed one by one when due,
+ * and repeated by Projections until their end date).
+ */
+export function DcaPlan({ position, sources, write }: { position: Position; sources: Position[]; write: boolean }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const list = useGet<RecurringTemplate[]>('/recurring')
+  const types = (app.lists.OPERATION_TYPE ?? []).filter((v) => DCA_TYPES.includes(v.code))
+  const blank = { operationTypeId: app.byCode('OPERATION_TYPE', 'DEPOSIT')?.listValueId ?? 0, destinationPositionId: 0, amount: '', frequency: 'MONTHLY', nextDate: today(), endDate: '', comment: '' }
+  const [f, setF] = useState(blank)
+  const isTransfer = types.find((v) => v.listValueId === f.operationTypeId)?.code === 'TRANSFER'
+  const add = useWrite(() => api('POST', '/recurring', {
+    ...f, positionId: position.positionId, amount: Number(f.amount), destinationPositionId: isTransfer ? f.destinationPositionId || null : null,
+    endDate: f.endDate || null, comment: f.comment || null,
+  }), () => setF(blank))
+  const toggle = useWrite((r: RecurringTemplate) => api('PUT', `/recurring/${r.recurringTemplateId}`, { ...r, active: !r.active }))
+  const del = useWrite((id: number) => api('DELETE', `/recurring/${id}`))
+  const plans = (list.data ?? []).filter((r) => r.positionId === position.positionId && DCA_TYPES.includes(r.operationTypeCode))
+  const pname = (id: number | null) => { const p = sources.find((x) => x.positionId === id); return p ? `${p.accountName} › ${p.assetCode}` : '' }
+  const yearly = plans.filter((r) => r.active).reduce((sum, r) => sum + num(r.amount) * 12 / (MONTHS[r.frequency] ?? 3), 0)
+  return (
+    <section className="card" aria-labelledby={`dca-${position.positionId}`}>
+      <div className="card-head">
+        <h2 id={`dca-${position.positionId}`}>{t('dca.title')}</h2>
+        {yearly > 0 && <span className="small muted num">{t('dca.perYear', { amount: app.fmt.money(yearly, position.currency) })}</span>}
+      </div>
+      <p className="small muted" style={{ marginTop: 0 }}>{t('dca.intro')}</p>
+      <ErrorBox error={add.error ?? toggle.error ?? del.error} />
+      {plans.length === 0 && <p className="muted small">{t('dca.none')}</p>}
+      {plans.map((r) => (
+        <div key={r.recurringTemplateId} className="alloc-row" style={r.active ? undefined : { opacity: 0.55 }}>
+          <span className="num" style={{ minWidth: 90, fontWeight: 500 }}>{app.fmt.money(r.amount, position.currency, OP_DIGITS)}</span>
+          <span className="grow small">
+            {t(`ops.${r.frequency}`)} · {app.label(r.operationTypeId)}{r.destinationPositionId ? ` ← ${pname(r.destinationPositionId)}` : ''}
+            <span className="muted"> · {t('dca.next', { date: app.fmt.date(r.nextDate, 'short') })}{r.endDate ? ` · ${t('dca.until', { date: app.fmt.date(r.endDate, 'short') })}` : ''}{r.active ? '' : ` · ${t('dca.paused')}`}</span>
+          </span>
+          {write && <>
+            <button className="btn ghost small" onClick={() => toggle.mutate(r)}>{t(r.active ? 'dca.pause' : 'dca.resume')}</button>
+            <button className="btn ghost small danger" onClick={() => del.mutate(r.recurringTemplateId)}>{t('app.delete')}</button>
+          </>}
+        </div>
+      ))}
+      {write && (
+        <form className="form" style={{ marginTop: 12 }} onSubmit={(e) => { e.preventDefault(); add.mutate(undefined) }}>
+          <div className="row">
+            <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+            <Field label={t('ops.frequency')}><select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value })}>{FREQUENCIES.map((x) => <option key={x} value={x}>{t(`ops.${x}`)}</option>)}</select></Field>
+            <Field label={t('ops.type')}><select value={f.operationTypeId} onChange={(e) => setF({ ...f, operationTypeId: Number(e.target.value) })}>{types.map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}</select></Field>
+          </div>
+          <div className="row">
+            {isTransfer && (
+              <Field label={t('dca.from')}><select required value={f.destinationPositionId || ''} onChange={(e) => setF({ ...f, destinationPositionId: Number(e.target.value) })}>
+                <option value="">—</option>{sources.filter((p) => p.positionId !== position.positionId).map((p) => <option key={p.positionId} value={p.positionId}>{pname(p.positionId)}</option>)}
+              </select></Field>
+            )}
+            <Field label={t('dca.firstDate')}><input type="date" required value={f.nextDate} onChange={(e) => setF({ ...f, nextDate: e.target.value })} /></Field>
+            <Field label={t('dca.endDate')} hint={t('dca.endDateHint')}><input type="date" min={f.nextDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          </div>
+          <div className="form-actions"><button className="btn primary" disabled={add.isPending}>{t('dca.add')}</button></div>
+        </form>
+      )}
+    </section>
+  )
+}
+
 /** Recurring templates of the given positions; the destination can be any writable position. */
 export function RecurringEditor({ positions, destinations = positions }: { positions: Position[]; destinations?: Position[] }) {
   const app = useApp()
   const { t } = useTranslation()
   const list = useGet<RecurringTemplate[]>('/recurring')
   const types = app.lists.OPERATION_TYPE ?? []
-  const [f, setF] = useState({ positionId: positions[0]?.positionId ?? 0, operationTypeId: app.byCode('OPERATION_TYPE', 'DIVIDEND')?.listValueId ?? 0, destinationPositionId: 0, amount: '', frequency: 'QUARTERLY', nextDate: today(), comment: '' })
-  const add = useWrite(() => api('POST', '/recurring', { ...f, amount: Number(f.amount), destinationPositionId: f.destinationPositionId || null, comment: f.comment || null }))
+  const [f, setF] = useState({ positionId: positions[0]?.positionId ?? 0, operationTypeId: app.byCode('OPERATION_TYPE', 'DIVIDEND')?.listValueId ?? 0, destinationPositionId: 0, amount: '', frequency: 'QUARTERLY', nextDate: today(), endDate: '', comment: '' })
+  const add = useWrite(() => api('POST', '/recurring', { ...f, amount: Number(f.amount), destinationPositionId: f.destinationPositionId || null, endDate: f.endDate || null, comment: f.comment || null }))
   const del = useWrite((id: number) => api('DELETE', `/recurring/${id}`))
   const pname = (id: number | null) => { const p = destinations.find((x) => x.positionId === id); return p ? `${p.accountName} › ${p.assetCode}` : '' }
   return (
     <div className="form">
       {(list.data ?? []).filter((r) => positions.some((p) => p.positionId === r.positionId)).map((r) => (
         <div key={r.recurringTemplateId} className="alloc-row">
-          <span className="grow">{app.label(r.operationTypeId)} · {pname(r.positionId)}{r.destinationPositionId ? ` → ${pname(r.destinationPositionId)}` : ''}<span className="small muted"> · {t(`ops.${r.frequency}`)} · {app.fmt.date(r.nextDate, 'short')}</span></span>
+          <span className="grow">{app.label(r.operationTypeId)} · {pname(r.positionId)}{r.destinationPositionId ? ` → ${pname(r.destinationPositionId)}` : ''}<span className="small muted"> · {t(`ops.${r.frequency}`)} · {app.fmt.date(r.nextDate, 'short')}{r.endDate ? ` · ${t('dca.until', { date: app.fmt.date(r.endDate, 'short') })}` : ''}{r.active ? '' : ` · ${t('dca.paused')}`}</span></span>
           <span className="num">{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
           <button className="btn ghost small danger" onClick={() => del.mutate(r.recurringTemplateId)}>{t('app.delete')}</button>
         </div>
@@ -103,8 +173,9 @@ export function RecurringEditor({ positions, destinations = positions }: { posit
         </div>
         <div className="row">
           <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
-          <Field label={t('ops.frequency')}><select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value })}>{['MONTHLY', 'QUARTERLY', 'YEARLY'].map((x) => <option key={x} value={x}>{t(`ops.${x}`)}</option>)}</select></Field>
+          <Field label={t('ops.frequency')}><select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value })}>{FREQUENCIES.map((x) => <option key={x} value={x}>{t(`ops.${x}`)}</option>)}</select></Field>
           <Field label={t('ops.nextDate')}><input type="date" required value={f.nextDate} onChange={(e) => setF({ ...f, nextDate: e.target.value })} /></Field>
+          <Field label={t('dca.endDate')}><input type="date" min={f.nextDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
         </div>
         <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
         <div className="form-actions"><button className="btn primary">{t('app.add')}</button></div>

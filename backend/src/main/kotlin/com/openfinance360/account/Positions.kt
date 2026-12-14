@@ -65,6 +65,8 @@ data class PositionRequest(
 data class PositionRate(
     val positionRateId: Long, val positionId: Long, val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate?, val comment: String?,
 )
+/** A dated rate a position inherits from its asset or the asset's type ([source] ASSET or TYPE, [ownerName] its name). */
+data class InheritedRate(val source: String, val ownerName: String, val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate?, val comment: String?)
 data class RateRequest(val annualRate: BigDecimal, val effectiveDate: LocalDate, val endDate: LocalDate? = null, val comment: String? = null)
 
 @Service
@@ -170,6 +172,23 @@ class PositionService(
             .query { rs, _ ->
                 PositionRate(rs.getLong("position_rate_id"), positionId, rs.getBigDecimal("annual_rate"), rs.date("effective_date"), rs.dateOrNull("end_date"), rs.getString("comment"))
             }.list()
+
+    /**
+     * Dated rates a position inherits: those of its asset and of the asset's type (e.g. Livret A 1.7 % from
+     * 2026-02-01), entered once for every position. [InheritedRate.source] is ASSET or TYPE.
+     */
+    fun inheritedRates(workspaceId: Long, assetId: Long): List<InheritedRate> =
+        jdbc.sql(
+            """select 'TYPE' as source, t.name as owner_name, r.annual_rate, r.effective_date, r.end_date, r.comment
+               from asset a join asset_type t on t.asset_type_id = a.asset_type_id join asset_type_rate r on r.asset_type_id = t.asset_type_id
+               where a.asset_id = ? and a.workspace_id = ?
+               union all
+               select 'ASSET', a.name, r.annual_rate, r.effective_date, r.end_date, r.comment
+               from asset a join asset_projection_rate r on r.asset_id = a.asset_id where a.asset_id = ? and a.workspace_id = ?
+               order by effective_date""",
+        ).args(assetId, workspaceId, assetId, workspaceId).query { rs, _ ->
+            InheritedRate(rs.getString("source"), rs.getString("owner_name"), rs.getBigDecimal("annual_rate"), rs.date("effective_date"), rs.dateOrNull("end_date"), rs.getString("comment"))
+        }.list()
 
     fun ratesOf(ws: Ws, positionId: Long): List<PositionRate> {
         permissions.requireReadPosition(ws, positionId)

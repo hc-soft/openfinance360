@@ -38,7 +38,11 @@ data class AccountFigures(
 )
 
 data class AccountWithFigures(val account: Account, val figures: AccountFigures, val positionCount: Int)
-data class PositionDetail(val position: Position, val summary: PositionSummary, val rates: List<PositionRate>)
+data class PositionDetail(
+    val position: Position, val summary: PositionSummary, val rates: List<PositionRate>,
+    /** Rates of its asset and the asset's type, which apply too. */
+    val inheritedRates: List<InheritedRate> = emptyList(),
+)
 
 @RestController
 @RequestMapping("/api/v1/accounts")
@@ -132,7 +136,7 @@ class PositionController(private val positions: PositionService, private val his
     @GetMapping("/{id}")
     fun get(ws: Ws, @PathVariable id: Long, @RequestParam(required = false) asOf: LocalDate?): PositionDetail {
         val p = positions.get(ws, id)
-        return PositionDetail(p, history.summary(ws.workspaceId, p, asOf ?: history.today(ws.workspaceId)), positions.rates(ws.workspaceId, id))
+        return PositionDetail(p, history.summary(ws.workspaceId, p, asOf ?: history.today(ws.workspaceId)), positions.rates(ws.workspaceId, id), positions.inheritedRates(ws.workspaceId, p.assetId))
     }
 
     @PutMapping("/{id}")

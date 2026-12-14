@@ -41,7 +41,10 @@ class HistoryService(
             CalcOperation(it.operationDate, it.valueDate, it.operationTypeCode, it.amount, it.quantity, it.transferId?.toString())
         },
         prices = prices.series(p.assetId),
-        rates = positions.rates(workspaceId, p.positionId).map { CalcRate(it.effectiveDate, it.endDate, it.annualRate) },
+        // Type, then asset, then position: on the same start date the latter wins (the calculator keeps the last one).
+        rates = positions.inheritedRates(workspaceId, p.assetId).sortedBy { if (it.source == "TYPE") 0 else 1 }
+            .map { CalcRate(it.effectiveDate, it.endDate, it.annualRate) } +
+            positions.rates(workspaceId, p.positionId).map { CalcRate(it.effectiveDate, it.endDate, it.annualRate) },
     )
 
     fun summary(workspaceId: Long, p: Position, asOf: LocalDate = today(workspaceId)): PositionSummary =
