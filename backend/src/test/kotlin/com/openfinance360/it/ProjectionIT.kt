@@ -94,34 +94,34 @@ class ProjectionIT : IntegrationTest() {
         history.processQueue()
         val savings = listId(admin, "ASSET_CLASS", "SAVINGS")
 
-        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Livret A", "assetClassId" to savings, "assetIds" to listOf(a1, a2)), 201)
+        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Livret test", "assetClassId" to savings, "assetIds" to listOf(a1, a2)), 201)
         val typeId = type["assetTypeId"].asLong()
         assertEquals("RATE", type["kind"].asString())
         assertEquals(2, type["assets"].size())
-        post(admin, "/api/v1/asset-types", mapOf("name" to "livret a", "assetClassId" to savings), 400)
+        post(admin, "/api/v1/asset-types", mapOf("name" to "livret TEST", "assetClassId" to savings), 400)
         post(admin, "/api/v1/asset-types/$typeId/projection/rates", mapOf("annualRate" to "0.02", "effectiveDate" to "2000-01-01"), 201)
         put(admin, "/api/v1/asset-types/$typeId/projection", mapOf("growth" to mapOf("central" to "0.015")))
 
         // The asset sees its type's rates and values as what it follows.
         val p1 = get(admin, "/api/v1/assets/$a1/projection")
-        assertEquals("Livret A", p1["assetTypeName"].asString())
+        assertEquals("Livret test", p1["assetTypeName"].asString())
         assertEquals(1, p1["typeRates"].size())
         assertEquals(BigDecimal("0.015"), dec(p1["defaultGrowth"]["central"]))
-        assertEquals("Livret A", get(admin, "/api/v1/assets/$a1")["assetTypeName"].asString())
+        assertEquals("Livret test", get(admin, "/api/v1/assets/$a1")["assetTypeName"].asString())
 
         // Both positions earn the type's 2 %; an asset rate starting later overrides it for that asset only.
         val r1 = get(admin, "/api/v1/projection?years=5")
         val rates = r1["positions"].associate { it["positionId"].asLong() to dec(it["growth"]["central"]) }
         assertEquals(BigDecimal("0.02"), rates[la1])
         assertEquals(BigDecimal("0.02"), rates[la2])
-        assertEquals("Livret A", r1["positions"].first()["assetTypeName"].asString())
+        assertEquals("Livret test", r1["positions"].first()["assetTypeName"].asString())
         post(admin, "/api/v1/assets/$a2/projection/rates", mapOf("annualRate" to "0.03", "effectiveDate" to "2010-01-01"), 201)
         val r2 = get(admin, "/api/v1/projection?years=5").let { r -> r["positions"].associate { it["positionId"].asLong() to dec(it["growth"]["central"]) } }
         assertEquals(BigDecimal("0.02"), r2[la1])
         assertEquals(BigDecimal("0.03"), r2[la2])
 
         // Removing an asset from the type; deleting the type.
-        put(admin, "/api/v1/asset-types/$typeId", mapOf("name" to "Livret A", "assetClassId" to savings, "assetIds" to listOf(a1)))
+        put(admin, "/api/v1/asset-types/$typeId", mapOf("name" to "Livret test", "assetClassId" to savings, "assetIds" to listOf(a1)))
         assertTrue(get(admin, "/api/v1/assets/$a2/projection").path("assetTypeId").let { it.isMissingNode || it.isNull })
         delete(admin, "/api/v1/asset-types/$typeId")
         assertTrue(get(admin, "/api/v1/assets/$a1").path("assetTypeId").let { it.isMissingNode || it.isNull })
@@ -195,7 +195,7 @@ class ProjectionIT : IntegrationTest() {
 
         // One rate on the type: both positions earn it, in their summary and in their stored history.
         val euro = listId(admin, "ASSET_CLASS", "EURO_FUND")
-        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Fonds euros", "assetClassId" to euro, "assetIds" to listOf(a1, a2)), 201)["assetTypeId"].asLong()
+        val type = post(admin, "/api/v1/asset-types", mapOf("name" to "Fonds euros test", "assetClassId" to euro, "assetIds" to listOf(a1, a2)), 201)["assetTypeId"].asLong()
         post(admin, "/api/v1/asset-types/$type/projection/rates", mapOf("annualRate" to "0.03", "effectiveDate" to "2000-01-01"), 201)
         assertTrue(accrued(p1) > BigDecimal("100"), "accrued ${accrued(p1)}")
         assertEquals(0, accrued(p1).compareTo(accrued(p2)))
@@ -211,7 +211,29 @@ class ProjectionIT : IntegrationTest() {
         assertTrue(accrued(p1) > BigDecimal("100"))
 
         // Leaving the type: no rate any more.
-        put(admin, "/api/v1/asset-types/$type", mapOf("name" to "Fonds euros", "assetClassId" to euro, "assetIds" to listOf(a2)))
+        put(admin, "/api/v1/asset-types/$type", mapOf("name" to "Fonds euros test", "assetClassId" to euro, "assetIds" to listOf(a2)))
         assertEquals(0, accrued(p1).signum())
+    }
+
+    @Test
+    fun `new workspaces get the predefined asset types, an existing type of the same name is kept`() {
+        val admin = newWorkspace()
+        val types = get(admin, "/api/v1/asset-types")
+        val byName = (0 until types.size()).map { types[it] }.associateBy { it["name"].asString() }
+        assertTrue(byName.keys.containsAll(listOf("Livret A", "LDDS", "LEP", "Fonds euros", "ETF MSCI World", "SCPI de rendement")))
+        val livretA = byName.getValue("Livret A")
+        assertEquals("RATE", livretA["kind"].asString())
+        val r = livretA["rates"]
+        val rates = (0 until r.size()).map { r[it] }.map { it["effectiveDate"].asString() to dec(it["annualRate"]) }
+        assertEquals("2026-08-01" to BigDecimal("0.017"), rates.maxBy { it.first })
+        val scpi = get(admin, "/api/v1/asset-types/${byName.getValue("SCPI de rendement")["assetTypeId"].asLong()}/projection")
+        assertEquals(BigDecimal("0.045"), dec(scpi["yield"]["central"]))
+
+        // Seeding again adds nothing; a type named another way ("LIVRET-A") stands for the predefined one.
+        assertEquals(emptyList(), com.openfinance360.projection.AssetTypeCatalog.seed(jdbc, admin.workspaceId!!, "test"))
+        delete(admin, "/api/v1/asset-types/${livretA["assetTypeId"].asLong()}")
+        val savings = listId(admin, "ASSET_CLASS", "SAVINGS")
+        post(admin, "/api/v1/asset-types", mapOf("name" to "LIVRET-A", "assetClassId" to savings), 201)
+        assertEquals(emptyList(), com.openfinance360.projection.AssetTypeCatalog.seed(jdbc, admin.workspaceId!!, "test"))
     }
 }

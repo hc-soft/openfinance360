@@ -3,6 +3,7 @@ package com.openfinance360.workspace
 import com.openfinance360.common.args
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.orNotFound
+import com.openfinance360.projection.AssetTypeCatalog
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -42,7 +43,7 @@ class WorkspaceService(private val jdbc: JdbcClient) {
         rs.getString("enabled_price_connectors").split(',').map { it.trim() }.filter { it.isNotEmpty() },
     )
 
-    /** Creates a workspace with its own copy of the lists, the default currencies and an admin. */
+    /** Creates a workspace with its own copy of the lists, the default currencies, the predefined asset types and an admin. */
     @Transactional
     fun create(name: String, adminUserId: Long?, actor: String, currency: String = "EUR", locale: String = "en"): Workspace {
         val id = jdbc.sql(
@@ -71,6 +72,7 @@ class WorkspaceService(private val jdbc: JdbcClient) {
                 .args(id, code, symbol, actor, actor).update()
         }
         jdbc.sql("insert into email_settings (workspace_id, created_by, updated_by) values (?, ?, ?)").args(id, actor, actor).update()
+        AssetTypeCatalog.seed(jdbc, id, actor)
         if (adminUserId != null) addMember(id, adminUserId, Role.ADMIN, actor)
         return get(id)
     }
