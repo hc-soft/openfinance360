@@ -57,7 +57,7 @@ Edit `.env`:
 | `DB_PASSWORD` | A long random password |
 | `SERVER_ADMIN_EMAILS` | Your e-mail. Server administrators create workspaces; the first one gets a workspace at first sign-in |
 | `JWT_SECRET`, `ENCRYPTION_KEY` | Two different values from `openssl rand -base64 48`. Keep `ENCRYPTION_KEY` safe: it decrypts the stored SMTP passwords |
-| `IMAGE_TAG` | A released version (e.g. `0.0.1`, published when the `v0.0.1` git tag is pushed) rather than `latest` |
+| `IMAGE_TAG` | A released version (e.g. `0.2.0`, published when the `v0.2.0` git tag is pushed) rather than `latest` |
 | `*_CLIENT_ID`, `*_CLIENT_SECRET` | The providers you use. A provider with an empty client id is disabled |
 | `SMTP_*` | Default mail server for the summary e-mail (each workspace can override it) |
 

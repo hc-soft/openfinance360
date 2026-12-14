@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
 ### Added
 
 - **Wealth projections**: estimate the wealth in 5, 10 and 15 years (up to 30), by asset class, with three scenarios (prudent, central, optimistic). Assumptions are entered per asset on the asset page: dated past and future rates plus a long-term rate for balances (livrets, euro funds, term deposits), yearly price change and distribution rate for market assets (ETF, funds, stocks, SCPI). Defaults per asset class are editable; recurring operations are repeated, with an optional extra monthly amount. ([#20](https://github.com/hc-soft/openfinance360/pull/20))
@@ -53,5 +55,6 @@ First release, covering the whole "Version 1" scope of the [specification](INITI
 - React interface in English, French, Spanish and German.
 - Install guide with OAuth setup per provider (`deploy/INSTALL.md`), Windows debug guide (`docs/DEBUG-WINDOWS.md`), backup and restore scripts, project journal (`docs/JOURNEY.md`).
 
-[Unreleased]: https://github.com/hc-soft/openfinance360/compare/v0.0.1...HEAD
+[Unreleased]: https://github.com/hc-soft/openfinance360/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hc-soft/openfinance360/compare/v0.0.1...v0.2.0
 [0.0.1]: https://github.com/hc-soft/openfinance360/releases/tag/v0.0.1

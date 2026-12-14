@@ -11,7 +11,7 @@
 
 ---
 
-> **Status: version 0.0.1**, the first release. It covers the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
+> **Status: version 0.2.0.** The first release, 0.0.1, covered the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
 > (investments and savings, on-premise with Docker Compose). What changed since: [CHANGELOG.md](CHANGELOG.md).
 
 ## Demo
@@ -175,7 +175,7 @@ deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, resto
 
 ## Installation
 
-Version 0.0.1 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
+Version 0.2.0 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
 
 ```bash
 git clone https://github.com/hc-soft/openfinance360.git
