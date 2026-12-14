@@ -31,12 +31,14 @@ import jakarta.validation.constraints.NotBlank
 import java.time.temporal.ChronoUnit
 import kotlin.math.pow
 
-/** Prudent / central / optimistic values; rates as fractions (0.05 = 5 %). */
-data class ScenarioRates(val prudent: BigDecimal?, val central: BigDecimal?, val optimistic: BigDecimal?) {
-    fun toTriple() = Triple3(prudent?.toDouble(), central?.toDouble(), optimistic?.toDouble())
+/** Pessimistic (P10) / prudent (P25) / central (P50) / optimistic (P75) values; rates as fractions (0.05 = 5 %). */
+data class ScenarioRates(val pessimistic: BigDecimal? = null, val prudent: BigDecimal? = null, val central: BigDecimal? = null, val optimistic: BigDecimal? = null) {
+    fun toValues() = ScenarioValues(pessimistic?.toDouble(), prudent?.toDouble(), central?.toDouble(), optimistic?.toDouble())
+    fun all() = listOf(pessimistic, prudent, central, optimistic)
 
     companion object {
-        fun of(t: Triple3) = ScenarioRates(t.prudent?.let(::dec6), t.central?.let(::dec6), t.optimistic?.let(::dec6))
+        val NONE = ScenarioRates()
+        fun of(t: ScenarioValues) = ScenarioRates(t.pessimistic?.let(::dec6), t.prudent?.let(::dec6), t.central?.let(::dec6), t.optimistic?.let(::dec6))
         private fun dec6(d: Double) = BigDecimal(d).setScale(6, RoundingMode.HALF_EVEN)
     }
 }
@@ -65,8 +67,8 @@ data class AssetProjection(
 )
 
 data class AssetProjectionRequest(
-    val growth: ScenarioRates = ScenarioRates(null, null, null),
-    val yield: ScenarioRates = ScenarioRates(null, null, null),
+    val growth: ScenarioRates = ScenarioRates.NONE,
+    val yield: ScenarioRates = ScenarioRates.NONE,
     val comment: String? = null,
 )
 
@@ -152,7 +154,14 @@ data class ProjectionResult(
     val baseline: List<ProjectionPoint>? = null,
     /** Indexes of the simulations that match no selected position. */
     val unmatchedSimulations: List<Int> = emptyList(),
+    /**
+     * Average annualised return of each scenario over [years]: that of the current holdings alone (no payment in or out),
+     * net of social charges, so it is weighted by the composition of the wealth and follows its dated rates.
+     */
+    val averageReturns: List<ScenarioReturn> = emptyList(),
 )
+
+data class ScenarioReturn(val scenario: Scenario, val percentile: Int, val annualReturn: BigDecimal?)
 
 data class ProjectionParams(
     val years: Int = 15,
@@ -179,13 +188,13 @@ class ProjectionService(
     private fun kindOf(mode: ValuationMode) = if (mode == ValuationMode.BALANCE) ProjectionKind.RATE else ProjectionKind.MARKET
 
     private data class Stored(val growth: ScenarioRates, val yield: ScenarioRates, val comment: String?) {
-        fun growth() = growth.toTriple()
-        fun yield() = yield.toTriple()
+        fun growth() = growth.toValues()
+        fun yield() = yield.toValues()
     }
 
     private fun storedOf(rs: ResultSet) = Stored(
-        ScenarioRates(rs.getBigDecimal("growth_prudent"), rs.getBigDecimal("growth_central"), rs.getBigDecimal("growth_optimistic")),
-        ScenarioRates(rs.getBigDecimal("yield_prudent"), rs.getBigDecimal("yield_central"), rs.getBigDecimal("yield_optimistic")),
+        ScenarioRates(rs.getBigDecimal("growth_pessimistic"), rs.getBigDecimal("growth_prudent"), rs.getBigDecimal("growth_central"), rs.getBigDecimal("growth_optimistic")),
+        ScenarioRates(rs.getBigDecimal("yield_pessimistic"), rs.getBigDecimal("yield_prudent"), rs.getBigDecimal("yield_central"), rs.getBigDecimal("yield_optimistic")),
         rs.getString("comment"),
     )
 
@@ -228,11 +237,11 @@ class ProjectionService(
         val s = stored(workspaceId)[assetId]
         val d = ProjectionDefaults.of(asset.assetClassCode)
         val type = asset.assetTypeId?.let { typeRows(workspaceId)[it] }
-        val inheritedGrowth = (type?.values?.growth() ?: Triple3.NONE).orElse(d.growth)
-        val inheritedYield = (type?.values?.yield() ?: Triple3.NONE).orElse(d.yield)
+        val inheritedGrowth = (type?.values?.growth() ?: ScenarioValues.NONE).orElse(d.growth)
+        val inheritedYield = (type?.values?.yield() ?: ScenarioValues.NONE).orElse(d.yield)
         return AssetProjection(
             assetId, type?.id, type?.name, kindOf(asset.valuationMode),
-            s?.growth ?: ScenarioRates(null, null, null), s?.yield ?: ScenarioRates(null, null, null),
+            s?.growth ?: ScenarioRates.NONE, s?.yield ?: ScenarioRates.NONE,
             ScenarioRates.of(inheritedGrowth), ScenarioRates.of(inheritedYield), s?.comment, rates(workspaceId)[assetId].orEmpty(),
             type?.let { rates(workspaceId, Owner.TYPE)[it.id] }.orEmpty(),
         )
@@ -243,7 +252,7 @@ class ProjectionService(
     }
 
     private fun checkValues(req: AssetProjectionRequest) =
-        listOf(req.growth, req.yield).forEach { listOf(it.prudent, it.central, it.optimistic).forEach(::checkRate) }
+        listOf(req.growth, req.yield).forEach { it.all().forEach(::checkRate) }
 
     @Transactional
     fun save(ws: Ws, assetId: Long, req: AssetProjectionRequest): AssetProjection {
@@ -251,15 +260,16 @@ class ProjectionService(
         assets.get(ws.workspaceId, assetId)
         checkValues(req)
         jdbc.sql(
-            """insert into asset_projection (workspace_id, asset_id, growth_prudent, growth_central, growth_optimistic,
-                 yield_prudent, yield_central, yield_optimistic, comment, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-               on conflict (asset_id) do update set growth_prudent = excluded.growth_prudent, growth_central = excluded.growth_central,
+            """insert into asset_projection (workspace_id, asset_id, growth_pessimistic, growth_prudent, growth_central, growth_optimistic,
+                 yield_pessimistic, yield_prudent, yield_central, yield_optimistic, comment, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               on conflict (asset_id) do update set growth_pessimistic = excluded.growth_pessimistic, yield_pessimistic = excluded.yield_pessimistic,
+                 growth_prudent = excluded.growth_prudent, growth_central = excluded.growth_central,
                  growth_optimistic = excluded.growth_optimistic, yield_prudent = excluded.yield_prudent, yield_central = excluded.yield_central,
                  yield_optimistic = excluded.yield_optimistic, comment = excluded.comment, updated_at = now(), updated_by = excluded.updated_by""",
         ).args(
-            ws.workspaceId, assetId, req.growth.prudent, req.growth.central, req.growth.optimistic,
-            req.yield.prudent, req.yield.central, req.yield.optimistic, req.comment?.ifBlank { null }, ws.actor, ws.actor,
+            ws.workspaceId, assetId, req.growth.pessimistic, req.growth.prudent, req.growth.central, req.growth.optimistic,
+            req.yield.pessimistic, req.yield.prudent, req.yield.central, req.yield.optimistic, req.comment?.ifBlank { null }, ws.actor, ws.actor,
         ).update()
         return get(ws.workspaceId, assetId)
     }
@@ -386,10 +396,10 @@ class ProjectionService(
         typeRow(ws.workspaceId, id)
         checkValues(req)
         jdbc.sql(
-            """update asset_type set growth_prudent = ?, growth_central = ?, growth_optimistic = ?, yield_prudent = ?, yield_central = ?,
+            """update asset_type set growth_pessimistic = ?, yield_pessimistic = ?, growth_prudent = ?, growth_central = ?, growth_optimistic = ?, yield_prudent = ?, yield_central = ?,
                  yield_optimistic = ?, comment = ?, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?""",
         ).args(
-            req.growth.prudent, req.growth.central, req.growth.optimistic, req.yield.prudent, req.yield.central, req.yield.optimistic,
+            req.growth.pessimistic, req.yield.pessimistic, req.growth.prudent, req.growth.central, req.growth.optimistic, req.yield.prudent, req.yield.central, req.yield.optimistic,
             req.comment?.ifBlank { null }, ws.actor, id, ws.workspaceId,
         ).update()
         return typeProjection(ws, id)
@@ -455,8 +465,8 @@ class ProjectionService(
                 pos.positionId, pos.assetClassId.toString(), kind, line.value.toDouble(),
                 accrued = if (kind == ProjectionKind.RATE) line.accruedInterestNet.toDouble() else 0.0,
                 steps = steps,
-                growth = (s?.growth() ?: Triple3.NONE).orElse(type?.values?.growth() ?: Triple3.NONE).orElse(d.growth),
-                yield = (s?.yield() ?: Triple3.NONE).orElse(type?.values?.yield() ?: Triple3.NONE).orElse(d.yield),
+                growth = (s?.growth() ?: ScenarioValues.NONE).orElse(type?.values?.growth() ?: ScenarioValues.NONE).orElse(d.growth),
+                yield = (s?.yield() ?: ScenarioValues.NONE).orElse(type?.values?.yield() ?: ScenarioValues.NONE).orElse(d.yield),
                 chargesRate = pos.socialChargesRate.toDouble(),
                 incomeDestinationId = pos.incomeDestinationPositionId?.takeIf { it in ids },
             )
@@ -467,6 +477,12 @@ class ProjectionService(
         val baseline = if (flows.any { it.source == "SIMULATION" }) {
             ProjectionEngine.run(today, years, Scenario.CENTRAL, inputs, engineFlows(flows.filter { it.source != "SIMULATION" })).map(::point)
         } else null
+        val start0 = inputs.sumOf { it.value + it.accrued }
+        val averageReturns = Scenario.entries.map { sc ->
+            val end = ProjectionEngine.run(today, years, sc, inputs, emptyList()).last().total
+            val rate = if (start0 > 0 && end > 0) (end / start0).pow(1.0 / years) - 1 else null
+            ScenarioReturn(sc, sc.percentile, rate?.let { BigDecimal(it).setScale(6, RoundingMode.HALF_EVEN) })
+        }
         val horizons = listOf(5, 10, 15, 20, 25, 30, 40).filter { it <= years }.ifEmpty { listOf(years) }
 
         val start = inputs.sumOf { it.value + it.accrued }
@@ -483,8 +499,8 @@ class ProjectionService(
                 PositionProjection(
                     pos.positionId, pos.accountName, pos.assetId, pos.assetName, pos.assetCode, pos.assetClassId, input.kind, line.value,
                     runs.mapValues { (_, pts) -> horizons.map { h -> money(pts[h].byPosition.getValue(pos.positionId)) } },
-                    if (nowRate != null) ScenarioRates.of(Triple3(nowRate, nowRate, nowRate)) else ScenarioRates.of(input.growth),
-                    ScenarioRates.of(input.yield),
+                    if (nowRate != null) ScenarioRates.of(ScenarioValues.same(nowRate)) else ScenarioRates.of(input.growth.resolved()),
+                    ScenarioRates.of(input.yield.resolved()),
                     own.containsKey(pos.assetId) || assetRates.containsKey(pos.assetId) || typeOf[pos.assetId] != null,
                     typeOf[pos.assetId]?.name,
                 )
@@ -493,6 +509,7 @@ class ProjectionService(
             otherCurrencies = dashboards.selected(ws, scope).map { it.currency }.filter { it != currency }.distinct().sorted(),
             baseline = baseline,
             unmatchedSimulations = unmatched,
+            averageReturns = averageReturns,
         )
     }
 

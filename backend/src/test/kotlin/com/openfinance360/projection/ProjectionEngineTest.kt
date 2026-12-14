@@ -15,21 +15,37 @@ class ProjectionEngineTest {
 
     @Test
     fun `market value compounds the yearly change of each scenario`() {
-        val etf = ProjectedPosition(1, "ETF", ProjectionKind.MARKET, 10_000.0, growth = Triple3.pct(4.0, 7.0, 9.0))
+        val etf = ProjectedPosition(1, "ETF", ProjectionKind.MARKET, 10_000.0, growth = ScenarioValues.pct(2.5, 4.0, 7.0, 9.0))
         val central = ProjectionEngine.run(start, 10, Scenario.CENTRAL, listOf(etf), emptyList())
         assertEquals(11, central.size)
         assertEquals(start.plusYears(10), central.last().date)
         near(10_000 * Math.pow(1.07, 10.0), central.last().total)
         near(10_000 * Math.pow(1.04, 5.0), ProjectionEngine.run(start, 5, Scenario.PRUDENT, listOf(etf), emptyList()).last().total)
         near(10_000 * Math.pow(1.09, 5.0), ProjectionEngine.run(start, 5, Scenario.OPTIMISTIC, listOf(etf), emptyList()).last().total)
+        near(10_000 * Math.pow(1.025, 5.0), ProjectionEngine.run(start, 5, Scenario.PESSIMISTIC, listOf(etf), emptyList()).last().total)
+    }
+
+    @Test
+    fun `scenarios are ordered percentiles`() {
+        assertEquals(listOf(10, 25, 50, 75), Scenario.entries.map { it.percentile })
+    }
+
+    @Test
+    fun `pessimistic falls back to prudent and never goes above it`() {
+        assertEquals(0.02, ScenarioValues.pct(null, 2.0, 5.0, null).of(Scenario.PESSIMISTIC))
+        assertEquals(0.05, ScenarioValues.pct(null, null, 5.0, null).of(Scenario.PESSIMISTIC))
+        // A class default of 2.5 % under a user's prudent value of 1 %: capped to 1 %.
+        val merged = ScenarioValues.pct(null, 1.0, 3.0, null).orElse(ScenarioValues.pct(2.5, 4.0, 7.0, 9.0))
+        assertEquals(0.01, merged.of(Scenario.PESSIMISTIC))
+        assertEquals(0.09, merged.resolved().optimistic)
     }
 
     @Test
     fun `prudent and optimistic fall back to central`() {
-        val t = Triple3.pct(null, 3.0, null)
+        val t = ScenarioValues.pct(null, null, 3.0, null)
         assertEquals(0.03, t.of(Scenario.PRUDENT))
         assertEquals(0.03, t.of(Scenario.OPTIMISTIC))
-        assertNull(Triple3.NONE.of(Scenario.CENTRAL))
+        assertNull(ScenarioValues.NONE.of(Scenario.CENTRAL))
     }
 
     @Test
@@ -52,7 +68,7 @@ class ProjectionEngineTest {
         val bonus = ProjectedPosition(
             1, "SAVINGS", ProjectionKind.RATE, 10_000.0,
             steps = listOf(RateStep(LocalDate.of(2026, 1, 1), LocalDate.of(2027, 12, 31), 0.05)),
-            growth = Triple3.pct(null, 1.0, null), chargesRate = 0.314,
+            growth = ScenarioValues.pct(null, null, 1.0, null), chargesRate = 0.314,
         )
         val pts = ProjectionEngine.run(start, 2, Scenario.CENTRAL, listOf(bonus), emptyList())
         val y1 = 10_000 * (1 + 0.05 * (1 - 0.314))
@@ -62,8 +78,8 @@ class ProjectionEngineTest {
 
     @Test
     fun `scpi dividends net of charges go to the income destination`() {
-        val scpi = ProjectedPosition(1, "SCPI", ProjectionKind.MARKET, 10_000.0, growth = Triple3.pct(null, 0.0, null),
-            yield = Triple3.pct(null, 4.5, null), chargesRate = 0.172, incomeDestinationId = 2)
+        val scpi = ProjectedPosition(1, "SCPI", ProjectionKind.MARKET, 10_000.0, growth = ScenarioValues.pct(null, null, 0.0, null),
+            yield = ScenarioValues.pct(null, null, 4.5, null), chargesRate = 0.172, incomeDestinationId = 2)
         val fund = ProjectedPosition(2, "EURO_FUND", ProjectionKind.RATE, 0.0)
         val pts = ProjectionEngine.run(start, 1, Scenario.CENTRAL, listOf(scpi, fund), emptyList())
         near(10_000.0, pts[1].byPosition.getValue(1))

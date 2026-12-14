@@ -4,22 +4,40 @@ import java.time.LocalDate
 import kotlin.math.max
 import kotlin.math.pow
 
-enum class Scenario { PRUDENT, CENTRAL, OPTIMISTIC }
+/**
+ * Four scenarios read as percentiles of the long-run annualised return (a statistical reading, not a forecast):
+ * PESSIMISTIC = P10 (9 chances in 10 to do better), PRUDENT = P25, CENTRAL = P50 (median), OPTIMISTIC = P75.
+ */
+enum class Scenario(val percentile: Int) { PESSIMISTIC(10), PRUDENT(25), CENTRAL(50), OPTIMISTIC(75) }
 
-/** One value per scenario; prudent and optimistic fall back to central when not given. */
-data class Triple3(val prudent: Double?, val central: Double?, val optimistic: Double?) {
+/**
+ * One value per scenario. When not given, prudent and optimistic fall back to central, and pessimistic to prudent;
+ * pessimistic never goes above prudent (P10 <= P25), so a pessimistic default cannot exceed a prudent value entered by the user.
+ */
+data class ScenarioValues(val pessimistic: Double?, val prudent: Double?, val central: Double?, val optimistic: Double?) {
     fun of(s: Scenario): Double? = when (s) {
+        Scenario.PESSIMISTIC -> {
+            val p = prudent ?: central
+            listOfNotNull(pessimistic ?: p, p).minOrNull()
+        }
         Scenario.PRUDENT -> prudent ?: central
         Scenario.CENTRAL -> central
         Scenario.OPTIMISTIC -> optimistic ?: central
     }
 
     /** Field-by-field: this value where set, else [other]'s. */
-    fun orElse(other: Triple3) = Triple3(prudent ?: other.prudent, central ?: other.central, optimistic ?: other.optimistic)
+    fun orElse(other: ScenarioValues) = ScenarioValues(
+        pessimistic ?: other.pessimistic, prudent ?: other.prudent, central ?: other.central, optimistic ?: other.optimistic,
+    )
+
+    /** The value each scenario uses, fallbacks applied. */
+    fun resolved() = ScenarioValues(of(Scenario.PESSIMISTIC), of(Scenario.PRUDENT), of(Scenario.CENTRAL), of(Scenario.OPTIMISTIC))
 
     companion object {
-        val NONE = Triple3(null, null, null)
-        fun pct(p: Double?, c: Double?, o: Double?) = Triple3(p?.div(100), c?.div(100), o?.div(100))
+        val NONE = ScenarioValues(null, null, null, null)
+        fun same(v: Double) = ScenarioValues(v, v, v, v)
+        /** Percentages, from the pessimistic (P10) to the optimistic (P75) scenario. */
+        fun pct(p10: Double?, p25: Double?, p50: Double?, p75: Double?) = ScenarioValues(p10?.div(100), p25?.div(100), p50?.div(100), p75?.div(100))
     }
 }
 
@@ -42,8 +60,8 @@ data class ProjectedPosition(
     val accrued: Double = 0.0,
     val steps: List<RateStep> = emptyList(),
     /** RATE: long-term rate when no step covers the date. MARKET: yearly price change. */
-    val growth: Triple3 = Triple3.NONE,
-    val yield: Triple3 = Triple3.NONE,
+    val growth: ScenarioValues = ScenarioValues.NONE,
+    val yield: ScenarioValues = ScenarioValues.NONE,
     /** Social charges (and flat tax) withheld on interest and distributions. */
     val chargesRate: Double = 0.0,
     val incomeDestinationId: Long? = null,

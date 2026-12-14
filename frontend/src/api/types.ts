@@ -119,10 +119,13 @@ export const PERIODS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', '
 export type PeriodCode = (typeof PERIODS)[number]
 
 // ---------------------------------------------------------------- projections
-export type Scenario = 'PRUDENT' | 'CENTRAL' | 'OPTIMISTIC'
+/** Percentiles of the long-run annualised return: P10, P25, P50 (median), P75. */
+export type Scenario = 'PESSIMISTIC' | 'PRUDENT' | 'CENTRAL' | 'OPTIMISTIC'
+export const SCENARIOS: Scenario[] = ['PESSIMISTIC', 'PRUDENT', 'CENTRAL', 'OPTIMISTIC']
+export const PERCENTILE: Record<Scenario, number> = { PESSIMISTIC: 10, PRUDENT: 25, CENTRAL: 50, OPTIMISTIC: 75 }
 export type ProjectionKind = 'RATE' | 'MARKET'
 /** Rates as fractions (0.05 = 5 %); missing = not set. */
-export interface ScenarioRates { prudent?: Dec | null; central?: Dec | null; optimistic?: Dec | null }
+export interface ScenarioRates { pessimistic?: Dec | null; prudent?: Dec | null; central?: Dec | null; optimistic?: Dec | null }
 export interface ProjectionRate { projectionRateId: number; ownerId: number; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
 export interface AssetProjection {
   assetId: number | null; assetTypeId: number | null; assetTypeName: string | null; kind: ProjectionKind; growth: ScenarioRates; yield: ScenarioRates
@@ -154,4 +157,6 @@ export interface ProjectionResult {
   /** With DCA simulations: the central scenario without them. */
   baseline?: ProjectionPoint[] | null
   unmatchedSimulations: number[]
+  /** Average annualised return of each scenario over the horizon: current holdings alone, net of charges (null without value). */
+  averageReturns: { scenario: Scenario; percentile: number; annualReturn: Dec | null }[]
 }

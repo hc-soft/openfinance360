@@ -272,6 +272,9 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .scenario-row legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
 .history-box { padding: 12px 14px; border-radius: var(--radius); background: var(--chip); }
 .scenario-figures .s { color: var(--muted); }
+.scenario-returns > div { padding: 14px 18px; }
+.scenario-returns .k .swatch { margin-right: 6px; }
+.scenario-returns .s { color: var(--muted); font-size: 12px; }
 .scenario-figures .scenario-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .projection-controls .field { flex: 0 1 260px; }
