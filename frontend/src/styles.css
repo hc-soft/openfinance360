@@ -139,6 +139,7 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .icon-btn { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn.sm { width: 30px; height: 30px; border-color: transparent; color: var(--muted); }
 .icon-btn.sm:hover { border-color: var(--line); color: var(--text); }
+.icon-btn[aria-pressed='true'] { color: var(--accent); border-color: var(--line); }
 .segmented { display: flex; padding: 3px; border-radius: 9px; background: var(--chip); flex-wrap: wrap; }
 .segmented button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: transparent; color: var(--text-2); }
 .segmented button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-pill); }
@@ -263,3 +264,13 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .recharts-text { fill: var(--muted); font-size: 12px; }
 .chart-tip { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .chart-tip p { margin: 2px 0; }
+
+/* ---------------------------------------------------------------- projections */
+.section-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.scenario-row { border: 0; margin: 0; padding: 0; min-width: 0; }
+.scenario-row legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.history-box { padding: 12px 14px; border-radius: var(--radius); background: var(--chip); }
+.scenario-figures .s { color: var(--muted); }
+.scenario-figures .scenario-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.projection-controls .field { flex: 0 1 260px; }

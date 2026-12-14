@@ -62,7 +62,7 @@ export function ValueCard({ d }: { d: GlobalDashboard }) {
         <h2>{t('dash.evolution')}</h2>
         <div className="card-tools">
           <ValueLegend />
-          <ExpandChart title={t('dash.evolution')}>
+          <ExpandChart title={t('dash.evolution')} zeroToggle>
             {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
           </ExpandChart>
         </div>

@@ -63,7 +63,15 @@ jobs:
           sed -i 's#^PUBLIC_URL=.*#PUBLIC_URL=http://localhost:8080#; s#^COOKIE_SECURE=.*#COOKIE_SECURE=false#; s#^DEV_LOGIN_ENABLED=.*#DEV_LOGIN_ENABLED=true#' .env
           sed -i "s#^JWT_SECRET=.*#JWT_SECRET=$(openssl rand -hex 32)#; s#^ENCRYPTION_KEY=.*#ENCRYPTION_KEY=$(openssl rand -hex 32)#" .env
           sed -i 's#^SERVER_ADMIN_EMAILS=.*#SERVER_ADMIN_EMAILS=e2e-admin@example.com#; s#^IMAGE_TAG=.*#IMAGE_TAG=ci#' .env
-          docker compose up -d --build --wait
+          # The image build downloads the Gradle dependencies from Maven Central, which
+          # sometimes answers 429 Too Many Requests: retry the build before giving up.
+          for attempt in 1 2 3; do
+            docker compose build && break
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            echo "Image build failed (attempt $attempt), retrying in $((attempt * 60))s"
+            sleep $((attempt * 60))
+          done
+          docker compose up -d --wait
       - working-directory: frontend
         run: |
           npm ci --no-audit --no-fund

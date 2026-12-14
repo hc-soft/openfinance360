@@ -71,7 +71,7 @@ export default function AccountDetail() {
             <h2>{t('dash.evolution')}</h2>
             <div className="card-tools">
               <ValueLegend />
-              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`}>
+              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle>
                 {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} /></>}
               </ExpandChart>
             </div>

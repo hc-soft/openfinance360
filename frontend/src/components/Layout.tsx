@@ -55,6 +55,7 @@ export function Layout() {
             <NavItem to="/" end icon={<Icon.dashboard />}>{t('nav.dashboard')}</NavItem>
             <NavItem to="/detailed" icon={<Icon.detail />}>{t('nav.detailed')}</NavItem>
             <NavItem to="/custom" icon={<Icon.custom />}>{t('nav.custom')}</NavItem>
+            <NavItem to="/projections" icon={<Icon.projection />}>{t('nav.projections')}</NavItem>
             <div className="nav-sep" />
             <NavItem to="/accounts" icon={<Icon.accounts />}>{t('nav.accounts')}</NavItem>
             <NavItem to="/assets" icon={<Icon.assets />}>{t('nav.assets')}</NavItem>
