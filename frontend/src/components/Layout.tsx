@@ -38,7 +38,10 @@ export function Layout() {
   return (
     <div className="shell">
       <nav className={`sidebar${collapsed ? ' collapsed' : ''}`} aria-label={t('nav.mainNav')}>
-        <Logo />
+        <div className="brand-block">
+          <Logo />
+          <AppVersion />
+        </div>
         {app.me.workspaces.length > 0 && (
           <div className="ws-switch">
             <label htmlFor="ws" className="label">{t('nav.workspace')}</label>
@@ -94,7 +97,6 @@ export function Layout() {
             </div>
           )}
         </div>
-        <AppVersion />
       </nav>
       <main className="content">
         <Outlet />
@@ -105,7 +107,7 @@ export function Layout() {
 
 interface VersionInfo { version: string; commit?: string; buildTime?: string }
 
-/** Version at the bottom of the menu; the tooltip details the interface and server builds. */
+/** Version under the logo; the tooltip details the interface and server builds. */
 export function AppVersion() {
   const { t, i18n } = useTranslation()
   const server = useGet<VersionInfo>('/version').data

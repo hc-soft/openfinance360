@@ -104,10 +104,10 @@ export function GainByClassCard({ d }: { d: GlobalDashboard }) {
         <h2>{t('dash.gainByClass')}</h2>
         <div className="card-tools">
           <span className="small muted">{period}</span>
-          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} height={h} />}</ExpandChart>
+          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} labelOf={labelOf} height={h} />}</ExpandChart>
         </div>
       </div>
-      <StackedChart series={d.gainByClass} stacked={false} labelOf={labelOf} />
+      <StackedChart series={d.gainByClass} labelOf={labelOf} />
     </section>
   )
 }

@@ -168,7 +168,10 @@
     "perf": "Performance",
     "byCategory": "Répartition par catégorie",
     "untagged": "Non classé",
-    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours."
+    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours.",
+    "total": "Total",
+    "byAsset": "Performance par support",
+    "gainOver": "Gain · {{period}}"
   },
   "custom": {
     "title": "Mes tableaux",
@@ -485,5 +488,10 @@
   "categories": {
     "inherit": "Comme le support ({{value}})",
     "positionHint": "Catégories propres à cette ligne. Par défaut, elle prend celles du support."
+  },
+  "table": {
+    "columns": "Colonnes ({{shown}}/{{total}})",
+    "columnsTitle": "Colonnes affichées",
+    "defaultColumns": "Colonnes par défaut"
   }
 }

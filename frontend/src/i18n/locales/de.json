@@ -168,7 +168,10 @@
     "perf": "Rendite",
     "byCategory": "Aufteilung nach Kategorie",
     "untagged": "Nicht zugeordnet",
-    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu."
+    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu.",
+    "total": "Gesamt",
+    "byAsset": "Wertentwicklung je Anlage",
+    "gainOver": "Gewinn · {{period}}"
   },
   "custom": {
     "title": "Meine Übersichten",
@@ -485,5 +488,10 @@
   "categories": {
     "inherit": "Wie die Anlage ({{value}})",
     "positionHint": "Kategorien nur für diese Position. Standardmäßig gelten die der Anlage."
+  },
+  "table": {
+    "columns": "Spalten ({{shown}}/{{total}})",
+    "columnsTitle": "Angezeigte Spalten",
+    "defaultColumns": "Standardspalten"
   }
 }

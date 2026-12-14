@@ -85,7 +85,10 @@ export function ValueLegend() {
 }
 
 /** Value (line + light fill) and net deposits (dashed) over the period. */
-export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; height?: number }) {
+/** Default height of the dashboard charts (in a card; the enlarged dialog passes its own). */
+export const CHART_HEIGHT = 325
+
+export function ValueChart({ points, height = CHART_HEIGHT }: { points: SeriesPoint[]; height?: number }) {
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const data = points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) }))
@@ -112,8 +115,13 @@ export function ValueChart({ points, height = 260 }: { points: SeriesPoint[]; he
   )
 }
 
-/** Stacked areas: one series per group (gain by class, value by family). */
-export function StackedChart({ series, labelOf, height = 260, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
+/**
+ * Stacked areas: one series per group (gain by class, value by family).
+ * Positive and negative values are stacked apart (above and below zero), so a losing class does not hide a winning one;
+ * the tooltip gives each group and the total.
+ */
+export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
+  const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const byDate = new Map<string, Record<string, number | string>>()
   series.forEach((s) => s.points.forEach((p) => {
@@ -134,7 +142,7 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
         {series.map((s, i) => <span key={s.key}><span className="swatch" style={{ background: colorAt(i) }} />{labelOf(s.key)}</span>)}
       </div>
       <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} stackOffset={stacked ? 'sign' : undefined}>
           <CartesianGrid vertical={false} stroke="var(--line-soft)" />
           <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
           <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} />
@@ -142,6 +150,7 @@ export function StackedChart({ series, labelOf, height = 260, stacked = true }: 
             <div className="chart-tip num">
               <p>{fmt.date(String(payload[0].payload.d))}</p>
               {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
+              {stacked && payload.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
             </div>) : null} />
           {series.map((s, i) => (
             <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
