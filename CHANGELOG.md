@@ -1,0 +1,57 @@
+# Changelog
+
+All notable changes to OpenFinance360 are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+"Version 1" is the name of the specification scope (and of the `/api/v1` API), not a release number.
+
+## [Unreleased]
+
+### Added
+
+- **Wealth projections**: estimate the wealth in 5, 10 and 15 years (up to 30), by asset class, with three scenarios (prudent, central, optimistic). Assumptions are entered per asset on the asset page: dated past and future rates plus a long-term rate for balances (livrets, euro funds, term deposits), yearly price change and distribution rate for market assets (ETF, funds, stocks, SCPI). Defaults per asset class are editable; recurring operations are repeated, with an optional extra monthly amount. ([#20](https://github.com/hc-soft/openfinance360/pull/20))
+- **Asset categories**: tag assets by category with several dimensions (templates *Purpose* and *Risk level*, translated EN/FR/ES/DE), with an optional override per position. New dashboard card "Allocation by category", category filter on the dashboard and the detailed view, and a custom-dashboard widget. ([#13](https://github.com/hc-soft/openfinance360/pull/13))
+- **Social charges rate per asset**: each asset can have its own rate (e.g. 0 % for Livret A, LDDS and LEP); empty uses the workspace rate. Net interest is now summed per position. ([#14](https://github.com/hc-soft/openfinance360/pull/14))
+- **Enlarge charts**: every curve chart can open in a large dialog or in the browser's full screen. ([#15](https://github.com/hc-soft/openfinance360/pull/15))
+- **Y axis from zero**: toggle to start value and price charts at zero, remembered in the browser. ([#19](https://github.com/hc-soft/openfinance360/pull/19))
+- **Windows launcher** `deploy/openfinance360.bat`: installs Docker Desktop if needed, creates a local `.env`, pulls or builds the images and starts the stack; `rebuild`, `stop` and `logs` actions. ([#11](https://github.com/hc-soft/openfinance360/pull/11))
+- **Automatic update in the Windows launcher**: backs up the database (last 30 kept), runs `git pull --ff-only`, rebuilds the images when new commits arrived, then starts the stack; new `noupdate` action. ([#21](https://github.com/hc-soft/openfinance360/pull/21))
+- **QIF import date order**: select Automatic / Day-month-year / Month-day-year; the order is detected once for the whole file. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
+- **Demo**: 5-minute demo videos in French and English (also on YouTube), fictitious seed data and a scripted recording in `scripts/demo/`. ([#5](https://github.com/hc-soft/openfinance360/pull/5), [#7](https://github.com/hc-soft/openfinance360/pull/7), [#8](https://github.com/hc-soft/openfinance360/pull/8))
+- **VS Code debug setup**: launch configurations, tasks and a development database compose file. ([#4](https://github.com/hc-soft/openfinance360/pull/4))
+
+### Changed
+
+- **Exact operation amounts**: operations show the exact amount with cents, quantities up to 8 decimals and unit prices up to 6; other amounts stay rounded to the unit. ([#17](https://github.com/hc-soft/openfinance360/pull/17))
+- **Operations menu removed**: operations are managed from each account. Import and recurring operations moved to the account's *Operations* tab, due recurring operations to the dashboard and the account tab, exports to the Accounts page. ([#17](https://github.com/hc-soft/openfinance360/pull/17))
+- Net interest is labelled "net of social charges and tax". ([#16](https://github.com/hc-soft/openfinance360/pull/16))
+- The CI retries the Docker image build up to 3 times when the Maven registry rate-limits it. ([#21](https://github.com/hc-soft/openfinance360/pull/21))
+- Specification, mock-ups and tests use fictitious example names. ([#9](https://github.com/hc-soft/openfinance360/pull/9))
+
+### Fixed
+
+- Confirming a recurring operation (DCA) on a market-priced position now records the units, from the quantity entered, the unit price entered or the last known price; it was recording the amount only. ([#6](https://github.com/hc-soft/openfinance360/pull/6))
+- QIF import read French dates such as `06/01/2024` as month/day. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
+- Holder dialog title when editing, singular labels ("1 position") in the four languages, and overlapping month labels on the value chart axis. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
+
+## [0.0.1] - 2026-12-08
+
+First release, covering the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md): investments and savings, on-premise with Docker Compose. ([#1](https://github.com/hc-soft/openfinance360/pull/1), [#2](https://github.com/hc-soft/openfinance360/pull/2), [#3](https://github.com/hc-soft/openfinance360/pull/3))
+
+### Added
+
+- Repository structure (`backend/`, `frontend/`, `deploy/`), Docker Compose stack, CI (build, tests, end-to-end, container images).
+- PostgreSQL schema with Flyway and translated seed lists (EN/FR/ES/DE).
+- Authentication with OAuth 2.0 / OpenID Connect (Google, Microsoft, Facebook, LinkedIn, generic OIDC), PKCE, short-lived JWT and rotating `HttpOnly` refresh cookie, CSRF protection and rate limiting.
+- Multi-tenant workspaces, users and roles, holders distinct from users, per-account read/write permissions.
+- Lists, assets and prices, with a pluggable price connector (Yahoo Finance) and a scheduled price job.
+- Accounts, positions and operations (signed amounts, transfers, income to another position), rate history and recurring operations.
+- Calculation engine: values, daily or fortnightly interest, gains, weighted average cost, TWR and XIRR performance, daily history with a recompute queue.
+- Global dashboard, detailed view, custom dashboards, account, position and asset pages, privacy mode, light and dark themes.
+- Import (CSV with saved mappings, QIF, OFX), export (CSV, JSON) and a weekly or monthly summary e-mail.
+- React interface in English, French, Spanish and German.
+- Install guide with OAuth setup per provider (`deploy/INSTALL.md`), Windows debug guide (`docs/DEBUG-WINDOWS.md`), backup and restore scripts, project journal (`docs/JOURNEY.md`).
+
+[Unreleased]: https://github.com/hc-soft/openfinance360/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/hc-soft/openfinance360/releases/tag/v0.0.1
