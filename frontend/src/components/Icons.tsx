@@ -19,6 +19,7 @@ export const Icon = {
   eye: () => <S><path {...P} d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" /><circle {...P} cx="9" cy="9" r="2.2" /></S>,
   eyeOff: () => <S><path {...P} d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5zM3 15 15 3" /></S>,
   chevron: () => <S><path {...P} d="M5 7l4 4 4-4" /></S>,
+  columns: () => <S><rect {...P} x="2.5" y="3" width="13" height="12" rx="1.5" /><path {...P} d="M7 3v12M11 3v12" /></S>,
   menu: () => <S><path {...P} d="M3 5h12M3 9h12M3 13h12" /></S>,
   close: () => <S><path {...P} d="M4.5 4.5l9 9M13.5 4.5l-9 9" /></S>,
   expand: () => <S><path {...P} d="M10.5 3H15v4.5M15 3l-5 5M7.5 15H3v-4.5M3 15l5-5" /></S>,

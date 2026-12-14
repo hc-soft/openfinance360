@@ -62,7 +62,11 @@
     "showAmounts": "Afficher les montants",
     "mainNav": "Navigation principale",
     "projections": "Projections",
-    "assetTypes": "Types d’actif"
+    "assetTypes": "Types d’actif",
+    "version": "Version {{version}}",
+    "versionUi": "Interface",
+    "versionServer": "Serveur",
+    "versionBuilt": "compilée le {{date}}"
   },
   "role": {
     "ADMIN": "Administrateur",
@@ -167,7 +171,10 @@
     "perf": "Performance",
     "byCategory": "Répartition par catégorie",
     "untagged": "Non classé",
-    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours."
+    "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours.",
+    "total": "Total",
+    "byAsset": "Performance par support",
+    "gainOver": "Gain · {{period}}"
   },
   "custom": {
     "title": "Mes tableaux",
@@ -612,5 +619,10 @@
     "yearlyAmount": "Montant par an",
     "addSimulation": "Ajouter une simulation",
     "simulate": "Simuler"
+  },
+  "table": {
+    "columns": "Colonnes ({{shown}}/{{total}})",
+    "columnsTitle": "Colonnes affichées",
+    "defaultColumns": "Colonnes par défaut"
   }
 }

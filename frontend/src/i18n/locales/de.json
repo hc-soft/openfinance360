@@ -62,7 +62,11 @@
     "showAmounts": "Beträge anzeigen",
     "mainNav": "Hauptnavigation",
     "projections": "Prognosen",
-    "assetTypes": "Anlagearten"
+    "assetTypes": "Anlagearten",
+    "version": "Version {{version}}",
+    "versionUi": "Oberfläche",
+    "versionServer": "Server",
+    "versionBuilt": "erstellt am {{date}}"
   },
   "role": {
     "ADMIN": "Administrator",
@@ -167,7 +171,10 @@
     "perf": "Rendite",
     "byCategory": "Aufteilung nach Kategorie",
     "untagged": "Nicht zugeordnet",
-    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu."
+    "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu.",
+    "total": "Gesamt",
+    "byAsset": "Wertentwicklung je Anlage",
+    "gainOver": "Gewinn · {{period}}"
   },
   "custom": {
     "title": "Meine Übersichten",
@@ -612,5 +619,10 @@
     "yearlyAmount": "Betrag pro Jahr",
     "addSimulation": "Simulation hinzufügen",
     "simulate": "Simulieren"
+  },
+  "table": {
+    "columns": "Spalten ({{shown}}/{{total}})",
+    "columnsTitle": "Angezeigte Spalten",
+    "defaultColumns": "Standardspalten"
   }
 }

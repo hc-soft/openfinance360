@@ -99,9 +99,14 @@ button { cursor: pointer; }
 .user-head:hover { background: var(--hover); }
 .avatar { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%; background: var(--text); color: var(--bg); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
 .user-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.brand-block { padding-bottom: 20px; }
+.brand-block .brand { padding-bottom: 0; }
+.app-version { padding: 2px 8px 0 46px; font-size: 11px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .user-menu select { min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); padding: 0 8px; }
 
 main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
+/* Large screens: let the content use more of the width (the per-asset table then shows every period). */
+@media (min-width: 1600px) { main.content { max-width: 1680px; } }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .page-head h1 { margin: 0; font-family: 'Inter Tight Variable', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .crumb { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
@@ -114,6 +119,7 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
   .sidebar { position: static; height: auto; flex-basis: auto; flex-direction: row; flex-wrap: wrap; padding: 12px; border-right: 0; border-bottom: 1px solid var(--line); }
   .sidebar .spacer, .nav-sep { display: none; }
   .brand { padding: 0 8px; }
+  .brand-block { padding-bottom: 0; }
   .user-box { border-top: 0; padding-top: 0; }
   main.content { padding: 20px 16px 40px; }
 }
@@ -195,6 +201,17 @@ table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--bg); }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+/* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
+.card.flush.perf-wrap { overflow: visible; }
+.table-scroll { overflow-x: auto; }
+table.data.perf-table :is(th, td) { padding-left: 8px; padding-right: 8px; }
+table.data.perf-table :is(th, td):first-child { padding-left: 20px; }
+table.data.perf-table :is(th, td):last-child { padding-right: 20px; }
+table.data.perf-table th { white-space: normal; vertical-align: bottom; }
+table.data.perf-table td { white-space: nowrap; }
+table.data.perf-table td.name { white-space: normal; min-width: 220px; }
+table.data.perf-table .period { font-size: 13px; }
+table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
 .group-row td { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -237,6 +254,7 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .dropdown-panel { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); min-width: 280px; max-height: 360px; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
 .dropdown-panel .check { padding: 6px 8px; border-radius: 6px; }
 .dropdown-panel .check:hover { background: var(--hover); }
+.dropdown-panel .panel-actions { display: flex; justify-content: flex-end; padding: 4px 4px 0; border-top: 1px solid var(--line-soft); margin-top: 6px; }
 .dropdown-panel .group { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; padding: 8px 8px 2px; }
 
 .login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }

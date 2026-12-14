@@ -136,6 +136,59 @@ export function MultiSelect({ label, options, value, onChange }: {
   )
 }
 
+/** Hidden columns of a table, kept in the browser (localStorage) under `key`. New columns show by default. */
+export function useHiddenColumns(key: string, defaults: string[]): [string[], (v: string[]) => void] {
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+      return Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : defaults
+    } catch {
+      return defaults
+    }
+  })
+  const set = (v: string[]) => { localStorage.setItem(key, JSON.stringify(v)); setHidden(v) }
+  return [hidden, set]
+}
+
+/** "Columns" dropdown: one checkbox per column, at least one stays shown; a reset restores the default columns. */
+export function ColumnPicker({ columns, hidden, onChange, onReset }: {
+  columns: { key: string; label: string }[]
+  hidden: string[]
+  onChange: (hidden: string[]) => void
+  onReset: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const { t } = useTranslation()
+  useEffect(() => {
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h)
+    return () => document.removeEventListener('mousedown', h)
+  }, [])
+  const shown = columns.filter((c) => !hidden.includes(c.key)).length
+  const label = t('table.columns', { shown, total: columns.length })
+  return (
+    <div className="dropdown" ref={ref}>
+      <button type="button" className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}><Icon.columns /> {label} <Icon.chevron /></button>
+      {open && (
+        <div className="dropdown-panel" role="group" aria-label={t('table.columnsTitle')}>
+          {columns.map((c) => {
+            const visible = !hidden.includes(c.key)
+            return (
+              <label key={c.key} className="check">
+                <input type="checkbox" checked={visible} disabled={visible && shown === 1}
+                  onChange={() => onChange(visible ? [...hidden, c.key] : hidden.filter((x) => x !== c.key))} />
+                {c.label}
+              </label>
+            )
+          })}
+          <div className="panel-actions"><button type="button" className="btn ghost small" onClick={onReset}>{t('table.defaultColumns')}</button></div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Confirm({ text, onConfirm, onClose }: { text: string; onConfirm: () => void; onClose: () => void }) {
   const { t } = useTranslation()
   return (
