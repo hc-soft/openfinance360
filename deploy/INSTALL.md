@@ -13,7 +13,9 @@ For a single PC (no domain, no HTTPS), double-click `deploy\openfinance360.bat` 
    `127.0.0.1` only, e-mail sign-in (`DEV_LOGIN_ENABLED=true`, `COOKIE_SECURE=false`) and random secrets. An existing `.env` is never changed;
 4. when the folder is a git clone: backs up the database to `deploy\backups` (the last 30 dumps are kept, same format as `backup.sh`),
    then runs `git -c http.sslBackend=schannel pull --ff-only` (schannel uses the Windows certificate store). If new commits arrived,
-   the images are rebuilt from the source. A failed backup or pull is reported and the current version starts;
+   the images are rebuilt from the source. They are also rebuilt whenever the commit of the clone differs from the one the images
+   were last built from (kept in `deploy\.built-commit`), for example after a `git pull` run by hand. A failed backup or pull is
+   reported and the current version starts;
 5. otherwise pulls the images, or, when the registry refuses (private images, no network), uses the images already on the PC or builds them from the source;
 6. starts the stack (`docker compose up -d --wait`) and opens the application in the browser.
 
@@ -225,6 +227,8 @@ Each workspace can also export its data (CSV and JSON) from **Operations › Exp
 # set IMAGE_TAG to the new version in .env
 docker compose pull && docker compose up -d --wait
 ```
+
+The running version is shown at the bottom of the left menu (hover it for the interface and server build dates). A released image shows `0.0.1`; an image built from a commit (`latest` from `main`, or `docker compose up --build` from a clone) shows `0.0.1+<commit>`, e.g. `0.0.1+b465411`. A build without the repository's `.git` shows `0.0.1-dev`.
 
 ## 9. Troubleshooting
 

@@ -1,13 +1,20 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
-import { PERIODS, type Asset, type DetailedDashboard } from '../api/types'
+import { PERIODS, type Asset, type DetailedDashboard, type PeriodCode } from '../api/types'
 import { ExpandChart, StackedChart } from '../components/Charts'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
-import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
+import { ColumnPicker, ErrorBox, Loading, MultiSelect, useHiddenColumns } from '../components/Ui'
 import { scopeQuery, useApp } from '../lib/app'
 import { CategoryFilter } from './Dashboard'
 import { tone } from '../lib/format'
+
+/** Periods shown in the per-asset table ("ALL" duplicates the total gain column). */
+const TABLE_PERIODS = PERIODS.filter((p) => p !== 'ALL')
+/** Columns hidden until the user picks them, to keep the table within the card. */
+const DEFAULT_HIDDEN: string[] = ['1W', 'YTD', '3Y', '10Y'] satisfies PeriodCode[]
+/** Columns that can be shown or hidden (the asset name always shows). */
+const COLUMNS = ['value', 'weight', 'netDeposits', ...TABLE_PERIODS, 'totalGain', 'perf'] as const
 
 export default function Detailed() {
   const app = useApp()
@@ -16,12 +23,19 @@ export default function Detailed() {
   const [assets, setAssets] = useState<number[]>([])
   const [families, setFamilies] = useState<number[]>([])
   const [tags, setTags] = useState<number[]>([])
+  const [hidden, setHidden] = useHiddenColumns('of360.detailed.hiddenColumns', DEFAULT_HIDDEN)
   const assetList = useGet<Asset[]>('/assets')
   const q = useGet<DetailedDashboard>(`/dashboard/detailed?${scopeQuery(app, { assets, families, tags })}`)
   const famOpts = (app.lists.FAMILY ?? []).map((f) => ({ id: -f.listValueId, label: app.label(f), group: t('filter.families') }))
   const assetOpts = (assetList.data ?? []).filter((a) => a.positionCount > 0).map((a) => ({ id: a.assetId, label: a.name, group: t('filter.assets') }))
   const sel = assets.length + families.length
   const d = q.data
+  const show = (c: string) => !hidden.includes(c)
+  const periods = TABLE_PERIODS.filter(show)
+  const columnLabel = (c: string) => {
+    if ((PERIODS as readonly string[]).includes(c)) return t('dash.gainOver', { period: t(`period.long.${c}`) })
+    return ({ value: t('dash.value'), weight: t('dash.weight'), netDeposits: t('dash.netDeposits'), totalGain: t('dash.totalGain'), perf: t('dash.perf') } as Record<string, string>)[c]
+  }
   return (
     <>
       <header className="page-head">
@@ -48,29 +62,48 @@ export default function Detailed() {
             </div>
             <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} />
           </section>
-          <section className="card flush">
-            <table className="data num" style={{ minWidth: 1200 }}>
-              <thead>
-                <tr>
-                  <th>{t('positions.support')}</th><th>{t('dash.value')}</th><th>{t('dash.weight')}</th><th>{t('dash.netDeposits')}</th>
-                  {PERIODS.map((p) => <th key={p}>{t(`period.${p}`)}</th>)}
-                  <th>{t('dash.totalGain')}</th><th>{t('dash.perf')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.assets.map((r) => (
-                  <tr key={r.assetId}>
-                    <td className="name">{r.assetName}<span className="sub">{r.assetCode}{r.familyId ? ` · ${app.label(r.familyId)}` : ''}</span></td>
-                    <td style={{ fontWeight: 500 }}>{app.fmt.money(r.value)}</td>
-                    <td className="muted">{app.fmt.pct(r.weight, false)}</td>
-                    <td className="muted">{app.fmt.money(r.netDeposits)}</td>
-                    {PERIODS.map((p) => <td key={p} className={tone(r.gains[p]?.gain)}>{app.fmt.signedMoney(r.gains[p]?.gain)}</td>)}
-                    <td className={tone(r.totalGain)}>{app.fmt.signedMoney(r.totalGain)}</td>
-                    <td className={tone(r.twr)}>{app.fmt.pct(r.twr)}</td>
+          <section className="card flush perf-wrap">
+            <div className="card-head">
+              <h2>{t('dash.byAsset')}</h2>
+              <ColumnPicker columns={COLUMNS.map((c) => ({ key: c, label: columnLabel(c) }))} hidden={hidden} onChange={setHidden}
+                onReset={() => setHidden(DEFAULT_HIDDEN)} />
+            </div>
+            <div className="table-scroll">
+              <table className="data num perf-table">
+                <thead>
+                  <tr>
+                    <th>{t('positions.support')}</th>
+                    {show('value') && <th>{t('dash.value')}</th>}
+                    {show('weight') && <th>{t('dash.weight')}</th>}
+                    {show('netDeposits') && <th>{t('dash.netDeposits')}</th>}
+                    {periods.map((p) => <th key={p} className="period" title={t(`period.long.${p}`)}>{t(`period.${p}`)}</th>)}
+                    {show('totalGain') && <th>{t('dash.totalGain')}</th>}
+                    {show('perf') && <th>{t('dash.perf')}</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {d.assets.map((r) => (
+                    <tr key={r.assetId}>
+                      <td className="name">{r.assetName}<span className="sub">{r.assetCode}{r.familyId ? ` · ${app.label(r.familyId)}` : ''}</span></td>
+                      {show('value') && <td style={{ fontWeight: 500 }}>{app.fmt.money(r.value)}</td>}
+                      {show('weight') && <td className="muted">{app.fmt.pct(r.weight, false)}</td>}
+                      {show('netDeposits') && <td className="muted">{app.fmt.money(r.netDeposits)}</td>}
+                      {periods.map((p) => {
+                        const g = r.gains[p]
+                        return (
+                          <td key={p} className={`period ${tone(g?.gain)}`}>
+                            {app.fmt.signedMoney(g?.gain, undefined, 0, false)}
+                            <span className="pct">{app.fmt.pct(g?.pct)}</span>
+                          </td>
+                        )
+                      })}
+                      {show('totalGain') && <td className={tone(r.totalGain)}>{app.fmt.signedMoney(r.totalGain, undefined, 0, false)}</td>}
+                      {show('perf') && <td className={tone(r.twr)}>{app.fmt.pct(r.twr)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </>
       )}

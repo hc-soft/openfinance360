@@ -62,7 +62,11 @@
     "showAmounts": "Mostrar importes",
     "mainNav": "Navegación principal",
     "projections": "Proyecciones",
-    "assetTypes": "Tipos de activo"
+    "assetTypes": "Tipos de activo",
+    "version": "Versión {{version}}",
+    "versionUi": "Interfaz",
+    "versionServer": "Servidor",
+    "versionBuilt": "compilada el {{date}}"
   },
   "role": {
     "ADMIN": "Administrador",
@@ -168,7 +172,10 @@
     "perf": "Rentabilidad",
     "byCategory": "Distribución por categoría",
     "untagged": "Sin clasificar",
-    "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones."
+    "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones.",
+    "total": "Total",
+    "byAsset": "Rendimiento por activo",
+    "gainOver": "Ganancia · {{period}}"
   },
   "custom": {
     "title": "Mis paneles",
@@ -613,6 +620,11 @@
     "yearlyAmount": "Importe al año",
     "addSimulation": "Añadir una simulación",
     "simulate": "Simular"
+  },
+  "table": {
+    "columns": "Columnas ({{shown}}/{{total}})",
+    "columnsTitle": "Columnas mostradas",
+    "defaultColumns": "Columnas por defecto"
   },
   "compound": {
     "open": "Simulador de interés compuesto",

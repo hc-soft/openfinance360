@@ -4,7 +4,8 @@ rem OpenFinance360 - install and start on a Windows PC (double-click it).
 rem
 rem   openfinance360.bat           check/install Docker Desktop, back up the database,
 rem                                update the source (git pull), rebuild the images if the
-rem                                source changed, start the stack, open the app
+rem                                source changed since the last build (also after a manual
+rem                                git pull), start the stack, open the app
 rem   openfinance360.bat noupdate  same, without the backup and the git pull
 rem   openfinance360.bat rebuild   same as the default, but always rebuild the images
 rem   openfinance360.bat stop      stop the containers (data is kept)
@@ -33,6 +34,9 @@ set "DOCKER_DESKTOP=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
 set "DOCKER_BIN=%ProgramFiles%\Docker\Docker\resources\bin"
 set "BACKUP_KEEP=30"
 set "UPDATED="
+set "BACKED_UP="
+rem Commit the local images were last built from (written after each successful build).
+set "BUILT_FILE=.built-commit"
 
 echo.
 echo  OpenFinance360
@@ -110,6 +114,9 @@ rem --- 4. Backup and update from GitHub ---------------------------------------
 if /i not "%ACTION%"=="noupdate" call :update
 
 rem --- 5. Images ---------------------------------------------------------------
+rem Rebuild when the source differs from the last build, even if "git pull" was run
+rem by hand before this script (then the update above finds nothing new).
+call :source_changed
 if /i "%ACTION%"=="rebuild" goto :build
 if defined UPDATED goto :build
 echo [..] Downloading the images...
@@ -125,12 +132,20 @@ if not defined NEED_BUILD (
     goto :images_ok
 )
 :build
+if not defined BACKED_UP if /i not "%ACTION%"=="noupdate" (
+    call :backup
+    if errorlevel 1 (
+        echo [!!] Backup failed: not rebuilding, starting the current images.
+        goto :images_ok
+    )
+)
 echo [..] Building the images from the source code ^(10 minutes the first time^)...
 docker compose build
 if errorlevel 1 (
     echo [!!] Build failed. See the messages above.
     goto :fail
 )
+if defined SOURCE_HEAD (> "%BUILT_FILE%" echo !SOURCE_HEAD!)
 :images_ok
 
 rem --- 6. Start -----------------------------------------------------------------
@@ -212,6 +227,20 @@ if "%OLD_HEAD%"=="%NEW_HEAD%" (
 )
 exit /b 0
 
+rem Sets UPDATED when the clone's commit differs from the one the images were last
+rem built from (deploy\.built-commit), or when no build was recorded yet.
+:source_changed
+set "SOURCE_HEAD="
+where git >nul 2>&1 || exit /b 0
+for /f "usebackq delims=" %%H in (`git -C .. rev-parse HEAD 2^>nul`) do set "SOURCE_HEAD=%%H"
+if not defined SOURCE_HEAD exit /b 0
+set "BUILT_HEAD="
+if exist "%BUILT_FILE%" set /p BUILT_HEAD=<"%BUILT_FILE%"
+if "!BUILT_HEAD!"=="!SOURCE_HEAD!" exit /b 0
+if not defined UPDATED echo [ok] The source changed since the last build: the images will be rebuilt.
+set "UPDATED=1"
+exit /b 0
+
 rem Dumps the database to deploy\backups (pg_dump custom format, like backup.sh).
 rem Nothing to back up on the first launch, before the database volume exists.
 :backup
@@ -233,6 +262,7 @@ if errorlevel 1 (
     exit /b 1
 )
 move /y "%BACKUP_FILE%.part" "%BACKUP_FILE%" >nul
+set "BACKED_UP=1"
 echo [ok] Backup written: deploy\%BACKUP_FILE%
 powershell -NoProfile -Command "Get-ChildItem 'backups\openfinance360-*.dump' | Sort-Object LastWriteTime -Descending | Select-Object -Skip %BACKUP_KEEP% | Remove-Item"
 exit /b 0

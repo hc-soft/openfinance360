@@ -65,19 +65,17 @@ export default function Dashboard() {
           <Notices d={d} />
           <KeyFigures d={d} />
           <ValueCard d={d} />
+          <GainByClassCard d={d} />
           <GainsStrip d={d} />
           <div className="grid-2">
             <AllocationCard d={d} by="class" />
             <PositionsValueCard d={d} />
           </div>
           <div className="grid-2">
-            <GainByClassCard d={d} />
             <AllocationCard d={d} by="account" />
-          </div>
-          <div className="grid-2">
             <CategoryAllocationCard d={d} />
-            <PositionsGainCard d={d} />
           </div>
+          <PositionsGainCard d={d} />
         </>
       )}
     </>
