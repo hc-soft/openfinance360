@@ -112,3 +112,26 @@ export interface PreviewRow {
 }
 export const PERIODS = ['1D', '1W', '1M', '3M', '6M', 'YTD', '1Y', '3Y', '5Y', '10Y', 'ALL'] as const
 export type PeriodCode = (typeof PERIODS)[number]
+
+// ---------------------------------------------------------------- projections
+export type Scenario = 'PRUDENT' | 'CENTRAL' | 'OPTIMISTIC'
+export type ProjectionKind = 'RATE' | 'MARKET'
+/** Rates as fractions (0.05 = 5 %); missing = not set. */
+export interface ScenarioRates { prudent?: Dec | null; central?: Dec | null; optimistic?: Dec | null }
+export interface ProjectionRate { projectionRateId: number; assetId: number; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
+export interface AssetProjection {
+  assetId: number; kind: ProjectionKind; growth: ScenarioRates; yield: ScenarioRates
+  defaultGrowth: ScenarioRates; defaultYield: ScenarioRates; comment?: string | null; rates: ProjectionRate[]
+}
+export interface HistoricalReturn { from: string; to: string; years: Dec; annualReturn: Dec; source: string }
+export interface ProjectionPoint { date: string; total: Dec; contributions: Dec; byClass: Record<string, Dec> }
+export interface PositionProjection {
+  positionId: number; accountName: string; assetId: number; assetName: string; assetCode: string; assetClassId: number
+  kind: ProjectionKind; value: Dec; atHorizons: Record<Scenario, Dec[]>; growth: ScenarioRates; yield: ScenarioRates; customised: boolean
+}
+export interface ProjectedFlowLine { positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string; source: 'RECURRING' | 'MONTHLY' }
+export interface ProjectionResult {
+  asOf: string; currency: string; years: number; horizons: number[]; startValue: Dec
+  scenarios: { scenario: Scenario; points: ProjectionPoint[] }[]
+  positions: PositionProjection[]; flows: ProjectedFlowLine[]; otherCurrencies: string[]
+}

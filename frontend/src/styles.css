@@ -246,3 +246,13 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .recharts-text { fill: var(--muted); font-size: 12px; }
 .chart-tip { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .chart-tip p { margin: 2px 0; }
+
+/* ---------------------------------------------------------------- projections */
+.section-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.scenario-row { border: 0; margin: 0; padding: 0; min-width: 0; }
+.scenario-row legend { padding: 0; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
+.history-box { padding: 12px 14px; border-radius: var(--radius); background: var(--chip); }
+.scenario-figures .s { color: var(--muted); }
+.scenario-figures .scenario-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.projection-controls .field { flex: 0 1 260px; }
