@@ -13,7 +13,9 @@ For a single PC (no domain, no HTTPS), double-click `deploy\openfinance360.bat` 
    `127.0.0.1` only, e-mail sign-in (`DEV_LOGIN_ENABLED=true`, `COOKIE_SECURE=false`) and random secrets. An existing `.env` is never changed;
 4. when the folder is a git clone: backs up the database to `deploy\backups` (the last 30 dumps are kept, same format as `backup.sh`),
    then runs `git -c http.sslBackend=schannel pull --ff-only` (schannel uses the Windows certificate store). If new commits arrived,
-   the images are rebuilt from the source. A failed backup or pull is reported and the current version starts;
+   the images are rebuilt from the source. They are also rebuilt whenever the commit of the clone differs from the one the images
+   were last built from (kept in `deploy\.built-commit`), for example after a `git pull` run by hand. A failed backup or pull is
+   reported and the current version starts;
 5. otherwise pulls the images, or, when the registry refuses (private images, no network), uses the images already on the PC or builds them from the source;
 6. starts the stack (`docker compose up -d --wait`) and opens the application in the browser.
 
