@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Compound interest simulator** in Projections: initial amount, yearly rate, regular contribution and its frequency, duration; final value, paid in, interest, chart and year-by-year table, computed in the browser only. [#28](https://github.com/hc-soft/openfinance360/pull/28)
+- **App version under the logo**, with the interface and server build dates on hover; release builds show the version, other builds add the commit. [#18](https://github.com/hc-soft/openfinance360/pull/18), [#25](https://github.com/hc-soft/openfinance360/pull/25)
+- **Column picker** for the per-asset table of the detailed view, remembered in the browser. [#25](https://github.com/hc-soft/openfinance360/pull/25)
 - **Asset types**: a type such as *Livret A*, *LDD* or *ETF World* holds the projection assumptions and dated interest rates once; its assets follow it for every value they leave empty and can still override one. Real interest also uses the type's rates (position, then asset, then type). Existing asset assumptions move to a type named after the asset (migration V6). [#26](https://github.com/hc-soft/openfinance360/pull/26)
 - **DCA plans**: a DCA plan card on each position page (pause, resume, add), half-yearly frequency and an optional end date on recurring operations; projections repeat the plans until their end date. [#26](https://github.com/hc-soft/openfinance360/pull/26)
 - **DCA simulation** in Projections: a yearly amount and a frequency on an asset class or on one market asset, kept in the browser only. [#26](https://github.com/hc-soft/openfinance360/pull/26)
@@ -28,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Dashboard: allocation by class shown as a donut; gain by asset class as one stacked chart, right under the value chart. [#25](https://github.com/hc-soft/openfinance360/pull/25), [#28](https://github.com/hc-soft/openfinance360/pull/28)
+- Dashboard and detailed view charts are 25 % taller. [#25](https://github.com/hc-soft/openfinance360/pull/25)
+- The per-asset performance table fits the screen and shows the % per period. [#12](https://github.com/hc-soft/openfinance360/pull/12)
+- The Windows launcher rebuilds the images whenever the source changed since the last build, whoever ran `git pull`. [#22](https://github.com/hc-soft/openfinance360/pull/22)
 - **Exact operation amounts**: operations show the exact amount with cents, quantities up to 8 decimals and unit prices up to 6; other amounts stay rounded to the unit. ([#17](https://github.com/hc-soft/openfinance360/pull/17))
 - **Operations menu removed**: operations are managed from each account. Import and recurring operations moved to the account's *Operations* tab, due recurring operations to the dashboard and the account tab, exports to the Accounts page. ([#17](https://github.com/hc-soft/openfinance360/pull/17))
 - Net interest is labelled "net of social charges and tax". ([#16](https://github.com/hc-soft/openfinance360/pull/16))
@@ -36,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- ETF prices missed while the server was stopped or asleep are caught up at startup and every hour, and missing weekdays are filled. [#24](https://github.com/hc-soft/openfinance360/pull/24)
 - System values in the lists no longer show a dot under their code. [#27](https://github.com/hc-soft/openfinance360/pull/27)
 - Confirming a recurring operation (DCA) on a market-priced position now records the units, from the quantity entered, the unit price entered or the last known price; it was recording the amount only. ([#6](https://github.com/hc-soft/openfinance360/pull/6))
 - QIF import read French dates such as `06/01/2024` as month/day. ([#10](https://github.com/hc-soft/openfinance360/pull/10))
