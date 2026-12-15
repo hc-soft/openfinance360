@@ -133,7 +133,8 @@
     "assets": "Anlagen",
     "families": "Familien",
     "allAssets": "Alle Anlagen",
-    "clear": "Auswahl löschen",
+    "selectAll": "Alle auswählen",
+    "deselectAll": "Alle abwählen",
     "categories": "Kategorien",
     "allCategories": "Alle Kategorien",
     "nCategories_one": "{{count}} Kategorie",
@@ -633,7 +634,8 @@
   "table": {
     "columns": "Spalten ({{shown}}/{{total}})",
     "columnsTitle": "Angezeigte Spalten",
-    "defaultColumns": "Standardspalten"
+    "defaultColumns": "Standardspalten",
+    "allColumns": "Alle Spalten"
   },
   "compound": {
     "open": "Zinseszins-Rechner",

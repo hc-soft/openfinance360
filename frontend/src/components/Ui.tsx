@@ -95,7 +95,22 @@ export function InOut({ sign, onChange }: { sign: 1 | -1; onChange: (s: 1 | -1) 
   )
 }
 
-/** Multi-select dropdown with checkboxes and optional groups. */
+/** Checkbox that also shows a mixed state (some but not all of its items chosen). */
+function TriCheck({ checked, mixed, onChange, children }: { checked: boolean; mixed: boolean; onChange: (on: boolean) => void; children: ReactNode }) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = mixed }, [mixed])
+  return (
+    <label className="check group-check">
+      <input ref={ref} type="checkbox" checked={checked} aria-checked={mixed ? 'mixed' : checked} onChange={(e) => onChange(e.target.checked)} />
+      {children}
+    </label>
+  )
+}
+
+/**
+ * Multi-select dropdown with checkboxes and optional groups. "Select all" and "Deselect all" act on every option;
+ * each group header is a checkbox that selects or deselects the whole group.
+ */
 export function MultiSelect({ label, options, value, onChange }: {
   label: string
   options: { id: number; label: string; group?: string }[]
@@ -110,21 +125,40 @@ export function MultiSelect({ label, options, value, onChange }: {
     document.addEventListener('mousedown', h)
     return () => document.removeEventListener('mousedown', h)
   }, [])
+  const chosen = new Set(value)
+  const allChosen = options.length > 0 && options.every((o) => chosen.has(o.id))
+  const setGroup = (ids: number[], on: boolean) => {
+    const rest = value.filter((x) => !ids.includes(x))
+    onChange(on ? [...rest, ...ids] : rest)
+  }
+  const groupIds = (g: string) => options.filter((o) => o.group === g).map((o) => o.id)
   let lastGroup: string | undefined
   return (
     <div className="dropdown" ref={ref}>
       <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{label} <Icon.chevron /></button>
       {open && (
         <div className="dropdown-panel" role="group" aria-label={label}>
-          {value.length > 0 && <button className="btn ghost small" onClick={() => onChange([])}>{t('filter.clear')}</button>}
+          <div className="panel-bulk">
+            <button type="button" className="btn ghost small" disabled={allChosen} onClick={() => onChange(options.map((o) => o.id))}>{t('filter.selectAll')}</button>
+            <button type="button" className="btn ghost small" disabled={value.length === 0} onClick={() => onChange([])}>{t('filter.deselectAll')}</button>
+          </div>
           {options.map((o) => {
-            const header = o.group && o.group !== lastGroup ? <div className="group">{o.group}</div> : null
+            let header: ReactNode = null
+            if (o.group && o.group !== lastGroup) {
+              const ids = groupIds(o.group)
+              const n = ids.filter((id) => chosen.has(id)).length
+              header = (
+                <TriCheck checked={n === ids.length} mixed={n > 0 && n < ids.length} onChange={(on) => setGroup(ids, on)}>
+                  {o.group}
+                </TriCheck>
+              )
+            }
             lastGroup = o.group
             return (
               <div key={o.id}>
                 {header}
-                <label className="check">
-                  <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
+                <label className={o.group ? 'check in-group' : 'check'}>
+                  <input type="checkbox" checked={chosen.has(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
                   {o.label}
                 </label>
               </div>
@@ -182,7 +216,10 @@ export function ColumnPicker({ columns, hidden, onChange, onReset }: {
               </label>
             )
           })}
-          <div className="panel-actions"><button type="button" className="btn ghost small" onClick={onReset}>{t('table.defaultColumns')}</button></div>
+          <div className="panel-actions">
+            <button type="button" className="btn ghost small" disabled={shown === columns.length} onClick={() => onChange([])}>{t('table.allColumns')}</button>
+            <button type="button" className="btn ghost small" onClick={onReset}>{t('table.defaultColumns')}</button>
+          </div>
         </div>
       )}
     </div>

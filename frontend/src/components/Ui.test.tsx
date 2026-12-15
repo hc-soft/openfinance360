@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../i18n'
-import { ColumnPicker, InOut, useHiddenColumns } from './Ui'
+import { useState } from 'react'
+import { ColumnPicker, InOut, MultiSelect, useHiddenColumns } from './Ui'
 
 describe('InOut', () => {
   it('shows the direction with a pressed state and reports changes', async () => {
@@ -42,5 +43,37 @@ describe('ColumnPicker', () => {
     await userEvent.click(screen.getByRole('button', { name: /Columns/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Default columns' }))
     expect(screen.getByTestId('hidden')).toHaveTextContent(/^b$/)
+  })
+})
+
+function MultiHarness() {
+  const [value, setValue] = useState<number[]>([])
+  const options = [{ id: -1, label: 'Account A', group: 'Accounts' }, { id: -2, label: 'Account B', group: 'Accounts' }, { id: 3, label: 'Line C', group: 'Positions' }]
+  return (
+    <>
+      <MultiSelect label="Pick" options={options} value={value} onChange={setValue} />
+      <p data-testid="value">{[...value].sort().join(',')}</p>
+    </>
+  )
+}
+
+describe('MultiSelect', () => {
+  it('selects and deselects everything, and a whole group from its header', async () => {
+    render(<MultiHarness />)
+    await userEvent.click(screen.getByRole('button', { name: /Pick/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Select all' }))
+    expect(screen.getByTestId('value')).toHaveTextContent('-1,-2,3')
+    expect(screen.getByRole('button', { name: 'Select all' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Deselect all' }))
+    expect(screen.getByTestId('value')).toHaveTextContent(/^$/)
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Accounts' }))
+    expect(screen.getByTestId('value')).toHaveTextContent('-1,-2')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Account B' }))
+    const header = screen.getByRole('checkbox', { name: 'Accounts' }) as HTMLInputElement
+    expect(header.indeterminate).toBe(true)
+    await userEvent.click(header)
+    expect(screen.getByTestId('value')).toHaveTextContent('-1,-2')
+    await userEvent.click(header)
+    expect(screen.getByTestId('value')).toHaveTextContent(/^$/)
   })
 })
