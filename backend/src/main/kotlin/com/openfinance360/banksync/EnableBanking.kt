@@ -22,6 +22,11 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.Base64
 
+/** An Enable Banking application: its id and its private key (PKCS#8 PEM text). */
+data class EbCredentials(val appId: String, val keyPem: String) {
+    override fun toString() = "EbCredentials(appId=$appId)"
+}
+
 /** A bank offered by Enable Banking. */
 data class EbAspsp(val name: String, val country: String, val logo: String?, val maxConsentDays: Int?)
 
@@ -42,44 +47,41 @@ class EnableBankingException(message: String, val status: Int, val expired: Bool
 
 /** The Enable Banking API, behind an interface so tests can replace it. */
 interface EnableBankingApi {
-    val configured: Boolean
-    fun aspsps(country: String): List<EbAspsp>
+    fun aspsps(cred: EbCredentials, country: String): List<EbAspsp>
     /** Starts the consent: returns the bank's URL to send the user to. */
-    fun startAuth(aspsp: String, country: String, state: String, redirectUrl: String, validUntil: OffsetDateTime): String
-    fun createSession(code: String): EbSession
-    fun balances(uid: String): List<EbBalance>
+    fun startAuth(cred: EbCredentials, aspsp: String, country: String, state: String, redirectUrl: String, validUntil: OffsetDateTime): String
+    fun createSession(cred: EbCredentials, code: String): EbSession
+    fun balances(cred: EbCredentials, uid: String): List<EbBalance>
     /** Every booked transaction from [from] (all pages). */
-    fun transactions(uid: String, from: LocalDate): List<EbTransaction>
-    fun deleteSession(sessionId: String)
+    fun transactions(cred: EbCredentials, uid: String, from: LocalDate): List<EbTransaction>
+    fun deleteSession(cred: EbCredentials, sessionId: String)
 }
 
 /**
  * HTTP client for https://api.enablebanking.com. Each call is signed with a short-lived JWT (RS256, kid =
- * application id) made from the application's private key ([AppProperties.EnableBanking.keyFile]).
+ * application id) made from the application's private key.
  */
 @Component
 class HttpEnableBankingApi(props: AppProperties, private val mapper: ObjectMapper) : EnableBankingApi {
-    private val cfg = props.bankSync.enableBanking
+    private val baseUrl = props.bankSync.enableBanking.baseUrl
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build()
-    private val key: PrivateKey? by lazy { if (cfg.configured) readKey(Path.of(cfg.keyFile)) else null }
+    private val keys = java.util.concurrent.ConcurrentHashMap<String, PrivateKey>()
 
-    override val configured get() = cfg.configured
-
-    private fun jwt(): String {
-        val k = key ?: throw EnableBankingException("Enable Banking is not configured (ENABLE_BANKING_APP_ID, ENABLE_BANKING_KEY_FILE)", 0)
+    private fun jwt(cred: EbCredentials): String {
+        val k = keys.computeIfAbsent(cred.keyPem) { parseKey(it) }
         val b64 = Base64.getUrlEncoder().withoutPadding()
         val now = Instant.now().epochSecond
-        val header = mapper.writeValueAsBytes(mapOf("typ" to "JWT", "alg" to "RS256", "kid" to cfg.appId))
+        val header = mapper.writeValueAsBytes(mapOf("typ" to "JWT", "alg" to "RS256", "kid" to cred.appId))
         val body = mapper.writeValueAsBytes(mapOf("iss" to "enablebanking.com", "aud" to "api.enablebanking.com", "iat" to now, "exp" to now + 3600))
         val unsigned = b64.encodeToString(header) + "." + b64.encodeToString(body)
         val sig = Signature.getInstance("SHA256withRSA").apply { initSign(k); update(unsigned.toByteArray()) }.sign()
         return unsigned + "." + b64.encodeToString(sig)
     }
 
-    private fun call(method: String, path: String, body: Any? = null): JsonNode {
-        val req = HttpRequest.newBuilder(URI.create(cfg.baseUrl.trimEnd('/') + path))
+    private fun call(cred: EbCredentials, method: String, path: String, body: Any? = null): JsonNode {
+        val req = HttpRequest.newBuilder(URI.create(baseUrl.trimEnd('/') + path))
             .timeout(Duration.ofSeconds(60))
-            .header("Authorization", "Bearer " + jwt())
+            .header("Authorization", "Bearer " + jwt(cred))
             .header("Content-Type", "application/json")
             .method(method, body?.let { HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(it)) } ?: HttpRequest.BodyPublishers.noBody())
             .build()
@@ -99,14 +101,14 @@ class HttpEnableBankingApi(props: AppProperties, private val mapper: ObjectMappe
     private fun JsonNode?.items(): List<JsonNode> = this?.takeIf { it.isArray }?.let { n -> (n as Iterable<JsonNode>).toList() } ?: emptyList()
     private fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8)
 
-    override fun aspsps(country: String): List<EbAspsp> =
-        call("GET", "/aspsps?country=${enc(country)}&psu_type=personal")["aspsps"].items().map { a ->
+    override fun aspsps(cred: EbCredentials, country: String): List<EbAspsp> =
+        call(cred, "GET", "/aspsps?country=${enc(country)}&psu_type=personal")["aspsps"].items().map { a ->
             EbAspsp(a["name"].asString(), a["country"].asString(), a["logo"].text(), a["maximum_consent_validity"]?.takeIf { it.isNumber }?.asLong()?.let { (it / 86400).toInt() })
         }
 
-    override fun startAuth(aspsp: String, country: String, state: String, redirectUrl: String, validUntil: OffsetDateTime): String =
+    override fun startAuth(cred: EbCredentials, aspsp: String, country: String, state: String, redirectUrl: String, validUntil: OffsetDateTime): String =
         call(
-            "POST", "/auth",
+            cred, "POST", "/auth",
             mapOf(
                 "access" to mapOf("valid_until" to validUntil.toString()),
                 "aspsp" to mapOf("name" to aspsp, "country" to country),
@@ -114,8 +116,8 @@ class HttpEnableBankingApi(props: AppProperties, private val mapper: ObjectMappe
             ),
         )["url"].asString()
 
-    override fun createSession(code: String): EbSession {
-        val s = call("POST", "/sessions", mapOf("code" to code))
+    override fun createSession(cred: EbCredentials, code: String): EbSession {
+        val s = call(cred, "POST", "/sessions", mapOf("code" to code))
         return EbSession(
             s["session_id"].asString(),
             s["accounts"].items().map { a ->
@@ -131,18 +133,18 @@ class HttpEnableBankingApi(props: AppProperties, private val mapper: ObjectMappe
         )
     }
 
-    override fun balances(uid: String): List<EbBalance> =
-        call("GET", "/accounts/${enc(uid)}/balances")["balances"].items().map { b ->
+    override fun balances(cred: EbCredentials, uid: String): List<EbBalance> =
+        call(cred, "GET", "/accounts/${enc(uid)}/balances")["balances"].items().map { b ->
             EbBalance(BigDecimal(b["balance_amount"]["amount"].asString()), b["reference_date"].text()?.let(LocalDate::parse))
         }
 
-    override fun transactions(uid: String, from: LocalDate): List<EbTransaction> {
+    override fun transactions(cred: EbCredentials, uid: String, from: LocalDate): List<EbTransaction> {
         val out = mutableListOf<EbTransaction>()
         var continuation: String? = null
         var pages = 0
         do {
             val q = "date_from=$from&transaction_status=BOOK" + (continuation?.let { "&continuation_key=" + enc(it) } ?: "")
-            val page = call("GET", "/accounts/${enc(uid)}/transactions?$q")
+            val page = call(cred, "GET", "/accounts/${enc(uid)}/transactions?$q")
             page["transactions"].items().forEach { t -> parseTransaction(t)?.let(out::add) }
             continuation = page["continuation_key"].text()
         } while (continuation != null && ++pages < 100)
@@ -162,19 +164,21 @@ class HttpEnableBankingApi(props: AppProperties, private val mapper: ObjectMappe
         )
     }
 
-    override fun deleteSession(sessionId: String) {
-        call("DELETE", "/sessions/${enc(sessionId)}")
+    override fun deleteSession(cred: EbCredentials, sessionId: String) {
+        call(cred, "DELETE", "/sessions/${enc(sessionId)}")
     }
 
     companion object {
         /** Reads a PKCS#8 RSA private key (-----BEGIN PRIVATE KEY-----), as Enable Banking's control panel generates. */
-        fun readKey(path: Path): PrivateKey {
-            val pem = Files.readString(path)
+        fun parseKey(pem: String): PrivateKey {
             require(!pem.contains("BEGIN RSA PRIVATE KEY")) {
-                "$path is a PKCS#1 key: convert it with `openssl pkcs8 -topk8 -nocrypt -in old.pem -out new.pem`"
+                "This is a PKCS#1 key: convert it with `openssl pkcs8 -topk8 -nocrypt -in old.pem -out new.pem`"
             }
+            require(pem.contains("BEGIN PRIVATE KEY")) { "Not a private key in PEM format (-----BEGIN PRIVATE KEY-----)" }
             val der = Base64.getMimeDecoder().decode(pem.replace(Regex("-----[A-Z ]+-----"), "").trim())
             return KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(der))
         }
+
+        fun readKey(path: Path): String = Files.readString(path)
     }
 }

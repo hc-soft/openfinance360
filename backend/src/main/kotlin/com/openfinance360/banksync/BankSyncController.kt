@@ -19,26 +19,33 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
 
-data class BankSyncStatus(val enableBankingConfigured: Boolean, val redirectUrl: String, val defaultCountry: String)
+data class BankSyncStatus(val enableBankingConfigured: Boolean, val redirectUrl: String, val defaultCountry: String, val source: CredentialSource)
 data class StartConnection(val aspsp: String, val country: String? = null, val connectionId: Long? = null)
 data class AccountLink(val positionId: Long? = null, val ignored: Boolean = false)
 
 @RestController
 @RequestMapping("/api/v1/bank-sync")
-class BankSyncController(private val service: BankSyncService, private val props: AppProperties) {
+class BankSyncController(private val service: BankSyncService, private val settings: BankSyncSettingsService) {
     @GetMapping("/status")
     fun status(ws: Ws): BankSyncStatus {
-        ws.requireAdmin()
-        return BankSyncStatus(service.configured, service.redirectUrl, props.bankSync.enableBanking.country)
+        val s = settings.get(ws)
+        return BankSyncStatus(service.configured(ws.workspaceId), service.redirectUrl, settings.country(ws.workspaceId), s.source)
     }
 
+    /** The workspace's own Enable Banking application (the private key is never returned). */
+    @GetMapping("/settings")
+    fun getSettings(ws: Ws) = settings.get(ws)
+
+    @PutMapping("/settings")
+    fun putSettings(ws: Ws, @RequestBody req: BankSyncSettingsRequest) = settings.update(ws, req)
+
     @GetMapping("/enable-banking/aspsps")
-    fun aspsps(ws: Ws, @RequestParam(required = false) country: String?) = service.aspsps(ws, country ?: props.bankSync.enableBanking.country)
+    fun aspsps(ws: Ws, @RequestParam(required = false) country: String?) = service.aspsps(ws, country ?: settings.country(ws.workspaceId))
 
     /** Starts a consent: the browser goes to the returned URL (the bank), then comes back to the callback. */
     @PostMapping("/enable-banking/start")
     fun start(ws: Ws, @RequestBody req: StartConnection) =
-        mapOf("url" to service.start(ws, req.aspsp, req.country ?: props.bankSync.enableBanking.country, req.connectionId))
+        mapOf("url" to service.start(ws, req.aspsp, req.country ?: settings.country(ws.workspaceId), req.connectionId))
 
     /** The bank's redirect. No user session here: the one-time state identifies the connection. */
     @GetMapping("/enable-banking/callback")

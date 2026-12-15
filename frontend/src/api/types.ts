@@ -169,7 +169,10 @@ export interface ProjectionResult {
 
 // ---------------------------------------------------------------- bank synchronisation
 export type BankConnectionStatus = 'PENDING' | 'OK' | 'TO_RENEW' | 'ERROR' | 'DISABLED'
-export interface BankSyncStatus { enableBankingConfigured: boolean; redirectUrl: string; defaultCountry: string }
+export type CredentialSource = 'WORKSPACE' | 'SERVER' | 'NONE'
+export interface BankSyncStatus { enableBankingConfigured: boolean; redirectUrl: string; defaultCountry: string; source: CredentialSource }
+/** The workspace's own Enable Banking application; the private key itself is never sent back. */
+export interface BankSyncSettings { appId: string | null; keySet: boolean; country: string | null; source: CredentialSource; serverConfigured: boolean }
 export interface Aspsp { name: string; country: string; logo: string | null; maxConsentDays: number | null }
 export interface ExternalAccount {
   externalAccountId: number; label: string | null; kind: string | null; currency: string | null; positionId: number | null; ignored: boolean
