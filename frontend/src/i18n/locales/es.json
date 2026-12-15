@@ -133,7 +133,8 @@
     "assets": "Activos",
     "families": "Familias",
     "allAssets": "Todos los activos",
-    "clear": "Borrar selección",
+    "selectAll": "Seleccionar todo",
+    "deselectAll": "Deseleccionar todo",
     "categories": "Categorías",
     "allCategories": "Todas las categorías",
     "nCategories_one": "{{count}} categoría",
@@ -633,7 +634,8 @@
   "table": {
     "columns": "Columnas ({{shown}}/{{total}})",
     "columnsTitle": "Columnas mostradas",
-    "defaultColumns": "Columnas por defecto"
+    "defaultColumns": "Columnas por defecto",
+    "allColumns": "Todas las columnas"
   },
   "compound": {
     "open": "Simulador de interés compuesto",
