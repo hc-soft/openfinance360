@@ -526,7 +526,12 @@
     "averageReturnsOver": "Anualizada en {{count}} años",
     "averageReturnsHint": "Rentabilidad anualizada de los activos actuales solos (sin aportaciones ni retiradas), neta de cargas: ponderada por la composición de su patrimonio y según los tipos fechados.",
     "percentilesHint": "Los 4 escenarios se leen como percentiles de la rentabilidad anualizada a largo plazo: pesimista P10, prudente P25, central P50 (mediana), optimista P75. Son hipótesis modificables, no previsiones.",
-    "percentileMeaning": {"PESSIMISTIC": "9 de cada 10 posibilidades de hacerlo mejor", "PRUDENT": "3 de cada 4 posibilidades de hacerlo mejor", "CENTRAL": "Mediana: 1 de cada 2", "OPTIMISTIC": "1 de cada 4 posibilidades de hacerlo mejor"},
+    "percentileMeaning": {
+      "PESSIMISTIC": "9 de cada 10 posibilidades de hacerlo mejor",
+      "PRUDENT": "3 de cada 4 posibilidades de hacerlo mejor",
+      "CENTRAL": "Mediana: 1 de cada 2",
+      "OPTIMISTIC": "1 de cada 4 posibilidades de hacerlo mejor"
+    },
     "scenario": "Escenario",
     "scenarios": "Total por escenario",
     "byClass": "Por clase de activo",
@@ -693,7 +698,7 @@
   "bank": {
     "title": "Conexiones bancarias",
     "intro": "Conecte un banco una vez: la aplicación recupera cada mañana los movimientos contabilizados y los registra en las posiciones que vincule a cada cuenta. Su contraseña bancaria nunca pasa por la aplicación.",
-    "notConfigured": "Las conexiones bancarias no están configuradas en este servidor. Siga «Bank synchronisation» en deploy/INSTALL.md (ENABLE_BANKING_APP_ID y el archivo de clave) y reinicie.",
+    "notConfigured": "Las conexiones bancarias aún no están configuradas. Introduzca su aplicación Enable Banking a continuación (o defina ENABLE_BANKING_APP_ID y el archivo de clave en el servidor, ver deploy/INSTALL.md).",
     "redirectUrl": "URL de retorno que registrar en Enable Banking",
     "connect": "Conectar un banco",
     "country": "País",
@@ -730,6 +735,22 @@
     "created": "Creados",
     "linked": "Conciliados",
     "skipped": "Ya conocidos",
-    "renewHint": "El consentimiento termina el {{date}}: renuévelo para que la sincronización continúe."
+    "renewHint": "El consentimiento termina el {{date}}: renuévelo para que la sincronización continúe.",
+    "settings": "Aplicación Enable Banking",
+    "sourceWORKSPACE": "Se usa la aplicación de este espacio.",
+    "sourceSERVER": "Se usa la aplicación del servidor (deploy/.env y archivo de clave).",
+    "sourceNONE": "Ninguna aplicación configurada.",
+    "settingsHint": "Cree una aplicación de producción en enablebanking.com con la URL de redirección de abajo, luego introduzca su identificador y suba su clave privada (.pem). La clave se guarda cifrada y no se vuelve a mostrar.",
+    "serverFallback": "Déjelo vacío para usar la aplicación del servidor.",
+    "appId": "Identificador de la aplicación",
+    "defaultCountry": "País por defecto",
+    "privateKey": "Clave privada (.pem)",
+    "keyStored": "Hay una clave guardada. Elija un archivo solo para sustituirla.",
+    "keyMissing": "Ninguna clave guardada.",
+    "keySelected": "Se guardará {{name}}.",
+    "removeKey": "Eliminar la clave",
+    "settingsSaved": "Ajustes guardados.",
+    "edit": "Modificar",
+    "hide": "Ocultar"
   }
 }

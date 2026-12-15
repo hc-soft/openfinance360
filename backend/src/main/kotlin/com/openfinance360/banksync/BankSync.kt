@@ -63,23 +63,24 @@ class BankSyncService(
     private val permissions: PermissionService,
     private val syncLog: SyncLog,
     private val tx: TransactionTemplate,
+    private val settings: BankSyncSettingsService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val random = SecureRandom()
 
-    val configured get() = api.configured
+    fun configured(workspaceId: Long) = settings.credentials(workspaceId) != null
     val redirectUrl get() = props.frontendUrl.trimEnd('/') + CALLBACK_PATH
 
     /** The identity a background sync acts under: an administrator of the workspace. */
     private fun systemWs(workspaceId: Long) = Ws(workspaceId, CurrentUser(0, ACTOR, false), Role.ADMIN)
 
-    private fun requireConfigured() {
-        if (!api.configured) throw BadRequestException("bank_sync_not_configured", "Enable Banking is not configured on this server")
-    }
+    /** The workspace's Enable Banking application, or the server's; fails when neither is set up. */
+    private fun cred(workspaceId: Long): EbCredentials = settings.credentials(workspaceId)
+        ?: throw BadRequestException("bank_sync_not_configured", "Enable Banking is not configured for this workspace nor on this server")
 
     fun aspsps(ws: Ws, country: String): List<EbAspsp> {
-        ws.requireAdmin(); requireConfigured()
-        return api.aspsps(country.uppercase()).sortedBy { it.name.lowercase() }
+        ws.requireAdmin()
+        return api.aspsps(cred(ws.workspaceId), country.uppercase()).sortedBy { it.name.lowercase() }
     }
 
     fun connections(ws: Ws): List<ConnectionView> {
@@ -123,9 +124,10 @@ class BankSyncService(
      * send the browser to; the bank sends it back to [redirectUrl] with the state made here.
      */
     fun start(ws: Ws, aspsp: String, country: String, connectionId: Long?): String {
-        ws.requireAdmin(); requireConfigured()
+        ws.requireAdmin()
+        val cred = cred(ws.workspaceId)
         val c = country.uppercase()
-        val maxDays = runCatching { api.aspsps(c).firstOrNull { it.name == aspsp }?.maxConsentDays }.getOrNull()
+        val maxDays = runCatching { api.aspsps(cred, c).firstOrNull { it.name == aspsp }?.maxConsentDays }.getOrNull()
         val days = (maxDays ?: DEFAULT_CONSENT_DAYS).coerceIn(1, MAX_CONSENT_DAYS)
         val state = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { random.nextBytes(it) })
         val settings = mapper.writeValueAsString(mapOf("aspsp" to aspsp, "country" to c, "state" to state))
@@ -142,7 +144,7 @@ class BankSyncService(
             ).args(ws.workspaceId, aspsp.take(200), aspsp.take(200), settings, ws.actor, ws.actor).update()
         }
         val validUntil = OffsetDateTime.now(ZoneOffset.UTC).plusDays(days.toLong())
-        return api.startAuth(aspsp, c, state, redirectUrl, validUntil)
+        return api.startAuth(cred, aspsp, c, state, redirectUrl, validUntil)
     }
 
     /**
@@ -161,13 +163,18 @@ class BankSyncService(
             failed(id, "Consent refused or cancelled" + (error?.let { ": $it" } ?: ""), pendingOnly = true)
             return "$base?error=" + java.net.URLEncoder.encode(error ?: "cancelled", Charsets.UTF_8)
         }
+        val cred = settings.credentials(workspaceId)
+        if (cred == null) {
+            failed(id, "Enable Banking is not configured", pendingOnly = true)
+            return "$base?error=not_configured"
+        }
         val session = try {
-            api.createSession(code)
+            api.createSession(cred, code)
         } catch (e: EnableBankingException) {
             failed(id, e.message, pendingOnly = true)
             return "$base?error=session"
         }
-        oldSecret?.let { s -> runCatching { api.deleteSession(crypto.decrypt(String(s))) } }
+        oldSecret?.let { s -> runCatching { api.deleteSession(cred, crypto.decrypt(String(s))) } }
         tx.executeWithoutResult {
             jdbc.sql(
                 """update bank_connection set status = 'OK', secret = ?, consent_expires_at = ?, settings = settings - 'lastError',
@@ -209,22 +216,24 @@ class BankSyncService(
             .args(connectionId, ws.workspaceId).query { rs, _ -> listOfNotNull(rs.getBytes(1)) }.list()
         if (rows.isEmpty()) throw NotFoundException("Bank connection")
         val secret = rows.single().firstOrNull()
-        secret?.let { s -> runCatching { api.deleteSession(crypto.decrypt(String(s))) }.onFailure { log.warn("Could not end the Enable Banking session: {}", it.message) } }
+        val cred = settings.credentials(ws.workspaceId)
+        if (secret != null && cred != null) runCatching { api.deleteSession(cred, crypto.decrypt(String(secret))) }.onFailure { log.warn("Could not end the Enable Banking session: {}", it.message) }
         jdbc.sql("delete from bank_connection where bank_connection_id = ? and workspace_id = ?").args(connectionId, ws.workspaceId).update()
     }
 
     fun sync(ws: Ws, connectionId: Long): SyncResult {
-        ws.requireAdmin(); requireConfigured()
-        return syncConnection(ws.workspaceId, connectionId)
+        ws.requireAdmin()
+        return syncConnection(ws.workspaceId, connectionId, cred(ws.workspaceId))
     }
 
     /** Every active Enable Banking connection of every workspace (scheduled). */
     fun syncAll() {
-        if (!api.configured) return
         markExpiring()
         jdbc.sql("select workspace_id, bank_connection_id from bank_connection where connector = 'ENABLE_BANKING' and status in ('OK', 'TO_RENEW', 'ERROR') and secret is not null")
             .query { rs, _ -> rs.getLong(1) to rs.getLong(2) }.list()
-            .forEach { (w, c) -> runCatching { syncConnection(w, c) }.onFailure { log.warn("Bank sync of connection {} failed: {}", c, it.message) } }
+            .forEach { (w, c) ->
+                val cred = settings.credentials(w) ?: return@forEach
+                runCatching { syncConnection(w, c, cred) }.onFailure { log.warn("Bank sync of connection {} failed: {}", c, it.message) } }
     }
 
     /** Flags consents that end within [RENEW_NOTICE_DAYS] days, so the page asks for a renewal. */
@@ -237,7 +246,7 @@ class BankSyncService(
 
     private data class AccountToSync(val id: Long, val uid: String, val positionId: Long, val syncedUntil: LocalDate?)
 
-    private fun syncConnection(workspaceId: Long, connectionId: Long): SyncResult {
+    private fun syncConnection(workspaceId: Long, connectionId: Long, cred: EbCredentials): SyncResult {
         val ws = systemWs(workspaceId)
         val (secret, expires) = jdbc.sql("select secret, consent_expires_at from bank_connection where bank_connection_id = ? and workspace_id = ?")
             .args(connectionId, workspaceId).query { rs, _ -> rs.getBytes(1) to rs.getObject(2, LocalDate::class.java) }
@@ -257,8 +266,8 @@ class BankSyncService(
             val runId = syncLog.startRun(ws, connectionId, a.positionId)
             try {
                 val from = a.syncedUntil?.minusDays(OVERLAP_DAYS) ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS)
-                val txs = api.transactions(a.uid, from)
-                val balance = runCatching { api.balances(a.uid).firstOrNull() }.getOrNull()
+                val txs = api.transactions(cred, a.uid, from)
+                val balance = runCatching { api.balances(cred, a.uid).firstOrNull() }.getOrNull()
                 val counts = tx.execute { ingest(ws, a.positionId, txs, runId) }!!
                 jdbc.sql(
                     """update external_account set synced_until = current_date, last_balance = coalesce(?, last_balance),

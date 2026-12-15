@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Aspsp, BankConnection, BankSyncStatus, Position, SyncResult, SyncRun } from '../api/types'
+import type { Aspsp, BankConnection, BankSyncSettings, BankSyncStatus, Position, SyncResult, SyncRun } from '../api/types'
 import { Confirm, ErrorBox, Field, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
 
@@ -45,9 +45,8 @@ export default function BankConnections() {
       <p className="muted">{t('bank.intro')}</p>
       {connected && <div className="alert" role="status" onClick={clearParams}>{t('bank.connected')}</div>}
       {error && <div className="alert warn" role="alert" onClick={clearParams}>{t('bank.error', { error })}</div>}
-      {status.data && !status.data.enableBankingConfigured && (
-        <div className="alert warn">{t('bank.notConfigured')}<br /><span className="small">{t('bank.redirectUrl')} : <code>{status.data.redirectUrl}</code></span></div>
-      )}
+      {status.data && !status.data.enableBankingConfigured && <div className="alert warn">{t('bank.notConfigured')}</div>}
+      {status.data && <SettingsCard redirectUrl={status.data.redirectUrl} />}
       <ErrorBox error={start.error ?? sync.error ?? link.error ?? remove.error ?? connections.error} />
       {result && (
         <div className={`alert${result.errors.length ? ' warn' : ''}`} role="status" onClick={() => setResult(null)}>
@@ -121,6 +120,56 @@ export default function BankConnections() {
       </Modal>
       {removing && <Confirm text={t('bank.confirmDelete', { name: removing.name })} onConfirm={() => remove.mutate(removing.bankConnectionId)} onClose={() => setRemoving(null)} />}
     </>
+  )
+}
+
+/** The workspace's Enable Banking application: id, private key (.pem, stored encrypted) and default country. */
+function SettingsCard({ redirectUrl }: { redirectUrl: string }) {
+  const { t } = useTranslation()
+  const settings = useGet<BankSyncSettings>('/bank-sync/settings')
+  const [open, setOpen] = useState<boolean | null>(null)
+  const [appId, setAppId] = useState<string | null>(null)
+  const [country, setCountry] = useState<string | null>(null)
+  const [key, setKey] = useState<{ name: string; pem: string } | null>(null)
+  const [saved, setSaved] = useState(false)
+  const save = useWrite((v: { appId: string; privateKey?: string | null; country: string }) => api<BankSyncSettings>('PUT', '/bank-sync/settings', v),
+    () => { setKey(null); setAppId(null); setCountry(null); setSaved(true) })
+  const s = settings.data
+  if (!s) return <ErrorBox error={settings.error} />
+  const expanded = open ?? s.source === 'NONE'
+  const id = appId ?? s.appId ?? ''
+  const ctry = country ?? s.country ?? ''
+  const readKey = (f: File | undefined) => { if (f) f.text().then((pem) => setKey({ name: f.name, pem })) }
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div>
+          <h2>{t('bank.settings')}</h2>
+          <div className="small muted">{t(`bank.source${s.source}`)}</div>
+        </div>
+        <button className="btn small ghost" onClick={() => setOpen(!expanded)}>{expanded ? t('bank.hide') : t('bank.edit')}</button>
+      </div>
+      {expanded && (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); setSaved(false); save.mutate({ appId: id, privateKey: key?.pem ?? null, country: ctry }) }}>
+          <p className="small muted">{t('bank.settingsHint')}{s.serverConfigured && ` ${t('bank.serverFallback')}`}</p>
+          <p className="small">{t('bank.redirectUrl')} : <code>{redirectUrl}</code></p>
+          <ErrorBox error={save.error} />
+          {saved && !save.isPending && <div className="alert" role="status">{t('bank.settingsSaved')}</div>}
+          <div className="row">
+            <Field label={t('bank.appId')}><input value={id} onChange={(e) => setAppId(e.target.value)} autoComplete="off" spellCheck={false} /></Field>
+            <Field label={t('bank.defaultCountry')}><input value={ctry} maxLength={2} placeholder="FR" onChange={(e) => setCountry(e.target.value.toUpperCase())} /></Field>
+          </div>
+          <Field label={t('bank.privateKey')} hint={key ? t('bank.keySelected', { name: key.name }) : s.keySet ? t('bank.keyStored') : t('bank.keyMissing')}>
+            <input type="file" accept=".pem,.key,text/plain" onChange={(e) => readKey(e.target.files?.[0])} />
+          </Field>
+          <div className="form-actions">
+            {s.keySet && <button type="button" className="btn ghost danger" disabled={save.isPending}
+              onClick={() => { setSaved(false); save.mutate({ appId: id, privateKey: '', country: ctry }) }}>{t('bank.removeKey')}</button>}
+            <button className="btn primary" disabled={save.isPending}>{t('app.save')}</button>
+          </div>
+        </form>
+      )}
+    </section>
   )
 }
 

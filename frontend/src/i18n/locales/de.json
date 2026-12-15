@@ -526,7 +526,12 @@
     "averageReturnsOver": "Annualisiert über {{count}} Jahre",
     "averageReturnsHint": "Annualisierte Rendite des aktuellen Bestands allein (ohne Ein- und Auszahlungen), nach Abgaben: gewichtet nach der Zusammensetzung Ihres Vermögens und gemäß den datierten Zinssätzen.",
     "percentilesHint": "Die 4 Szenarien sind Perzentile der langfristigen annualisierten Rendite: pessimistisch P10, vorsichtig P25, mittel P50 (Median), optimistisch P75. Es sind änderbare Annahmen, keine Prognosen.",
-    "percentileMeaning": {"PESSIMISTIC": "9 von 10 Chancen, besser abzuschneiden", "PRUDENT": "3 von 4 Chancen, besser abzuschneiden", "CENTRAL": "Median: 1 von 2", "OPTIMISTIC": "1 von 4 Chancen, besser abzuschneiden"},
+    "percentileMeaning": {
+      "PESSIMISTIC": "9 von 10 Chancen, besser abzuschneiden",
+      "PRUDENT": "3 von 4 Chancen, besser abzuschneiden",
+      "CENTRAL": "Median: 1 von 2",
+      "OPTIMISTIC": "1 von 4 Chancen, besser abzuschneiden"
+    },
     "scenario": "Szenario",
     "scenarios": "Gesamt je Szenario",
     "byClass": "Nach Anlageklasse",
@@ -693,7 +698,7 @@
   "bank": {
     "title": "Bankverbindungen",
     "intro": "Verbinden Sie eine Bank einmal: Die App ruft dann jeden Morgen die gebuchten Umsätze ab und erfasst sie in den Positionen, die Sie jedem Konto zuordnen. Ihr Bankpasswort gelangt nie in die App.",
-    "notConfigured": "Bankverbindungen sind auf diesem Server nicht eingerichtet. Folgen Sie „Bank synchronisation“ in deploy/INSTALL.md (ENABLE_BANKING_APP_ID und die Schlüsseldatei) und starten Sie neu.",
+    "notConfigured": "Bankverbindungen sind noch nicht eingerichtet. Geben Sie unten Ihre Enable-Banking-Anwendung ein (oder setzen Sie ENABLE_BANKING_APP_ID und die Schlüsseldatei auf dem Server, siehe deploy/INSTALL.md).",
     "redirectUrl": "Bei Enable Banking einzutragende Weiterleitungs-URL",
     "connect": "Bank verbinden",
     "country": "Land",
@@ -730,6 +735,22 @@
     "created": "Erstellt",
     "linked": "Abgeglichen",
     "skipped": "Bereits bekannt",
-    "renewHint": "Die Zustimmung endet am {{date}}: Erneuern Sie sie, damit die Synchronisierung weiterläuft."
+    "renewHint": "Die Zustimmung endet am {{date}}: Erneuern Sie sie, damit die Synchronisierung weiterläuft.",
+    "settings": "Enable-Banking-Anwendung",
+    "sourceWORKSPACE": "Die Anwendung dieses Arbeitsbereichs wird verwendet.",
+    "sourceSERVER": "Die Anwendung des Servers wird verwendet (deploy/.env und Schlüsseldatei).",
+    "sourceNONE": "Keine Anwendung eingerichtet.",
+    "settingsHint": "Legen Sie bei enablebanking.com eine Produktionsanwendung mit der unten stehenden Weiterleitungs-URL an, geben Sie dann ihre ID ein und laden Sie ihren privaten Schlüssel (.pem) hoch. Der Schlüssel wird verschlüsselt gespeichert und nie wieder angezeigt.",
+    "serverFallback": "Leer lassen, um die Anwendung des Servers zu verwenden.",
+    "appId": "Anwendungs-ID",
+    "defaultCountry": "Standardland",
+    "privateKey": "Privater Schlüssel (.pem)",
+    "keyStored": "Ein Schlüssel ist gespeichert. Wählen Sie nur eine Datei, um ihn zu ersetzen.",
+    "keyMissing": "Kein Schlüssel gespeichert.",
+    "keySelected": "{{name}} wird gespeichert.",
+    "removeKey": "Schlüssel entfernen",
+    "settingsSaved": "Einstellungen gespeichert.",
+    "edit": "Bearbeiten",
+    "hide": "Ausblenden"
   }
 }
