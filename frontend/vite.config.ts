@@ -5,7 +5,7 @@ import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 // Version shown in the app, same rule as the backend (build.gradle.kts): a release build (CI on a v* tag)
-// passes RELEASE_VERSION and shows "0.0.1"; any other build shows "0.0.1+<commit>".
+// passes RELEASE_VERSION and shows "0.2.0"; any other build shows "0.2.0+<commit>".
 function gitCommit(): string | null {
   const env = process.env.GIT_COMMIT?.trim()
   if (env) return env.slice(0, 7)
