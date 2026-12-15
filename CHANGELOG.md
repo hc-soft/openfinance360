@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Projections: 4 scenarios read as percentiles** (pessimistic P10, prudent P25, central P50 median, optimistic P75) and the average annualised return of each scenario on the Projections page; existing values keep their place (migration V7 adds the pessimistic values). [#29](https://github.com/hc-soft/openfinance360/pull/29)
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

@@ -8,7 +8,8 @@ import { useApp } from '../lib/app'
 import { num } from '../lib/format'
 import { ErrorBox, Field } from './Ui'
 
-const SCENARIOS = ['prudent', 'central', 'optimistic'] as const
+const SCENARIOS = ['pessimistic', 'prudent', 'central', 'optimistic'] as const
+const PCT: Record<Key, number> = { pessimistic: 10, prudent: 25, central: 50, optimistic: 75 }
 type Key = (typeof SCENARIOS)[number]
 type Draft = Record<Key, string>
 
@@ -33,13 +34,14 @@ function ScenarioRow({ label, hint, value, defaults, onChange, disabled, inherit
       <legend>{label}</legend>
       <div className="row">
         {SCENARIOS.map((k) => (
-          <Field key={k} label={t(`projection.${k}`)} hint={defaults[k] != null ? t(inherited ? 'assetTypes.inheritedValue' : 'projection.defaultValue', { value: toPct(defaults[k]) }) : undefined}>
+          <Field key={k} label={`${t(`projection.${k}`)} · P${PCT[k]}`} hint={defaults[k] != null ? t(inherited ? 'assetTypes.inheritedValue' : 'projection.defaultValue', { value: toPct(defaults[k]) }) : undefined}>
             <input type="number" step="any" inputMode="decimal" value={value[k]} disabled={disabled} placeholder={toPct(defaults[k])}
               onChange={(e) => onChange({ ...value, [k]: e.target.value })} aria-label={`${label} · ${t(`projection.${k}`)}`} />
           </Field>
         ))}
       </div>
       {hint && <p className="small muted" style={{ margin: '4px 0 0' }}>{hint}</p>}
+      <p className="small muted" style={{ margin: '4px 0 0' }}>{t('projection.percentilesHint')}</p>
     </fieldset>
   )
 }

@@ -45,7 +45,15 @@ class ProjectionIT : IntegrationTest() {
         assertEquals(listOf(5, 10), r["horizons"].values().map { it.asInt() }.toList())
         assertEquals(BigDecimal("30000").stripTrailingZeros(), dec(r["startValue"]))
         val totals = r["scenarios"].associate { it["scenario"].asString() to dec(it["points"].last()["total"]) }
+        assertEquals(listOf("PESSIMISTIC", "PRUDENT", "CENTRAL", "OPTIMISTIC"), r["scenarios"].values().map { it["scenario"].asString() }.toList())
+        // No pessimistic value entered: the class default (2.5 %) is capped to the prudent 2 %, so both scenarios match.
+        assertEquals(totals.getValue("PRUDENT"), totals.getValue("PESSIMISTIC"))
         assertTrue(totals.getValue("PRUDENT") < totals.getValue("CENTRAL") && totals.getValue("CENTRAL") < totals.getValue("OPTIMISTIC"))
+        // Average annualised return of each scenario, weighted by the composition: between the livret's 3 % and the ETF's rate.
+        val avg = r["averageReturns"].associate { it["scenario"].asString() to dec(it["annualReturn"]).toDouble() }
+        assertEquals(listOf(10, 25, 50, 75), r["averageReturns"].values().map { it["percentile"].asInt() }.toList())
+        assertTrue(avg.getValue("CENTRAL") > 0.03 && avg.getValue("CENTRAL") < 0.05, "central ${avg["CENTRAL"]}")
+        assertTrue(avg.getValue("PESSIMISTIC") <= avg.getValue("PRUDENT"))
         // ETF at 5 % over 10 years and livret at 3 % (no charges) credited each year end, within rounding of the monthly steps.
         val central = totals.getValue("CENTRAL").toDouble()
         val expected = 10_000 * Math.pow(1.05, 10.0) + 20_000 * Math.pow(1.03, 10.0)

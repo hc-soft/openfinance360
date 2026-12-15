@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useGet } from '../api/hooks'
+import { PERCENTILE, SCENARIOS } from '../api/types'
 import type { DcaSimulation, Frequency, GroupSeries, ProjectionResult, Scenario, ScenarioRates } from '../api/types'
 import { ExpandChart, StackedChart, colorAt } from '../components/Charts'
 import { FREQUENCIES } from '../components/OperationTools'
@@ -11,11 +12,14 @@ import { useApp } from '../lib/app'
 import { num } from '../lib/format'
 import { CategoryFilter, SelectionFilter } from './Dashboard'
 
-const SCENARIOS: Scenario[] = ['PRUDENT', 'CENTRAL', 'OPTIMISTIC']
 const YEARS = [5, 10, 15, 20, 30]
 const scenarioKey = (s: Scenario) => s.toLowerCase() as keyof ScenarioRates
 
-/** Total per scenario, year by year: the spread between prudent and optimistic. */
+const SCENARIO_COLORS: Record<Scenario, string> = { PESSIMISTIC: 'var(--loss)', PRUDENT: 'var(--faint)', CENTRAL: 'var(--accent)', OPTIMISTIC: colorAt(1) }
+/** Average annualised return of a scenario, as given by the server. */
+const avgOf = (r: ProjectionResult, s: Scenario) => r.averageReturns?.find((x) => x.scenario === s)?.annualReturn ?? null
+
+/** Total per scenario, year by year: the spread from the pessimistic (P10) to the optimistic (P75) scenario. */
 function ScenarioChart({ r, height = 260 }: { r: ProjectionResult; height?: number }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
@@ -23,11 +27,14 @@ function ScenarioChart({ r, height = 260 }: { r: ProjectionResult; height?: numb
     y: i, d: p.date, contributions: num(p.contributions) + num(r.startValue), baseline: r.baseline ? num(r.baseline[i]?.total) : undefined,
     ...Object.fromEntries(r.scenarios.map((s) => [s.scenario, num(s.points[i].total)])),
   }))
-  const colors: Record<Scenario, string> = { PRUDENT: 'var(--faint)', CENTRAL: 'var(--accent)', OPTIMISTIC: colorAt(1) }
+  const colors = SCENARIO_COLORS
   return (
     <>
       <div className="legend" style={{ marginBottom: 12 }}>
-        {SCENARIOS.map((s) => <span key={s}><span className="swatch" style={{ background: colors[s] }} />{t(`projection.${scenarioKey(s)}`)}</span>)}
+        {SCENARIOS.map((s) => {
+          const avg = avgOf(r, s)
+          return <span key={s}><span className="swatch" style={{ background: colors[s] }} />{t(`projection.${scenarioKey(s)}`)} <span className="muted">P{PERCENTILE[s]}{avg != null ? ` · ${t('projection.perYear', { rate: fmt.pct(avg, true) })}` : ''}</span></span>
+        })}
         <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('projection.paidIn')}</span>
         {r.baseline && <span><span style={{ width: 14, borderTop: '2px dotted var(--accent)', display: 'inline-block' }} />{t('dca.withoutSimulation')}</span>}
       </div>
@@ -134,11 +141,31 @@ export default function Projections() {
               <div key={h}>
                 <p className="k">{t('projection.inYears', { count: h })} · {app.fmt.date(at('CENTRAL', h)?.date, 'short')}</p>
                 <p className="v num">{app.fmt.money(at('CENTRAL', h)?.total, cur)}</p>
-                <p className="s num">{app.fmt.money(at('PRUDENT', h)?.total, cur)} – {app.fmt.money(at('OPTIMISTIC', h)?.total, cur)}</p>
+                <p className="s num" title={t('projection.rangeHint')}>{app.fmt.money(at('PESSIMISTIC', h)?.total, cur)} – {app.fmt.money(at('OPTIMISTIC', h)?.total, cur)}</p>
                 {num(at('CENTRAL', h)?.contributions) !== 0 && <p className="s num">{t('projection.paidInAmount', { amount: app.fmt.signedMoney(at('CENTRAL', h)?.contributions, cur) })}</p>}
                 {r.baseline && <p className="s num gain">{t('dca.effect', { amount: app.fmt.signedMoney(num(at('CENTRAL', h)?.total) - num(r.baseline[h]?.total), cur) })}</p>}
               </div>
             ))}
+          </section>
+
+          <section className="card" aria-labelledby="avg-returns">
+            <div className="card-head">
+              <h2 id="avg-returns">{t('projection.averageReturns')}</h2>
+              <span className="small muted">{t('projection.averageReturnsOver', { count: r.years })}</span>
+            </div>
+            <div className="figures scenario-returns">
+              {SCENARIOS.map((s) => {
+                const avg = avgOf(r, s)
+                return (
+                  <div key={s}>
+                    <p className="k"><span className="swatch" style={{ background: SCENARIO_COLORS[s] }} />{t(`projection.${scenarioKey(s)}`)} · P{PERCENTILE[s]}</p>
+                    <p className={`v num ${avg == null ? '' : num(avg) >= 0 ? 'gain' : 'loss'}`}>{avg == null ? '—' : app.fmt.pct(avg, true)}</p>
+                    <p className="s">{t(`projection.percentileMeaning.${s}`)}</p>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="small muted" style={{ margin: '10px 0 0' }}>{t('projection.averageReturnsHint')} {t('projection.percentilesHint')}</p>
           </section>
 
           <div className="grid-2">
