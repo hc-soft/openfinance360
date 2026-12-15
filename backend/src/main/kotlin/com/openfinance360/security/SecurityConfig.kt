@@ -108,7 +108,6 @@ class SecurityConfig(private val props: AppProperties) {
                 // The OpenAPI endpoints exist only with the "debug" profile.
                 it.requestMatchers("/actuator/health/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                     // The bank redirects the browser here; a one-time state identifies the connection.
-                    .requestMatchers("/api/v1/bank-sync/enable-banking/callback").permitAll()
                     .anyRequest().authenticated()
             }
             .oauth2ResourceServer { it.jwt { } }

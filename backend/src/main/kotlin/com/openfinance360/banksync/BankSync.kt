@@ -22,22 +22,31 @@ import org.slf4j.LoggerFactory
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import com.openfinance360.account.AccountRequest
+import com.openfinance360.account.AccountService
+import com.openfinance360.account.PositionRequest
+import com.openfinance360.account.PositionService
+import com.openfinance360.asset.AssetRequest
 import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
-import java.security.SecureRandom
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
-import java.util.Base64
 
 data class ExternalAccountView(
     val externalAccountId: Long, val label: String?, val kind: String?, val currency: String?, val positionId: Long?, val ignored: Boolean,
     val lastBalance: BigDecimal?, val lastBalanceDate: LocalDate?, val syncedUntil: LocalDate?,
+    /** What to create for it in the app, from the bank's account type: ACCOUNT_TYPE and ASSET_CLASS codes. */
+    val suggestedAccountType: String, val suggestedAssetClass: String,
 )
 
 data class ConnectionView(
-    val bankConnectionId: Long, val name: String, val connector: String, val institution: String?, val status: String,
-    val consentExpiresAt: LocalDate?, val lastSyncAt: OffsetDateTime?, val lastError: String?, val accounts: List<ExternalAccountView>,
+    val bankConnectionId: Long, val name: String, val connector: String, val module: String?, val status: String,
+    val lastSyncAt: OffsetDateTime?, val lastError: String?,
+    /** What the bank asks for before going on (code, validation in its app), while status is PENDING. */
+    val prompt: WoobPrompt?,
+    /** The non-secret login fields (e.g. the regional bank); the login and password are never sent back. */
+    val fields: Map<String, String>,
+    val accounts: List<ExternalAccountView>,
 )
 
 data class SyncRunView(
@@ -45,17 +54,31 @@ data class SyncRunView(
     val readCount: Int, val createdCount: Int, val linkedCount: Int, val skippedCount: Int, val success: Boolean, val message: String?,
 )
 
-data class SyncResult(val accounts: Int, val created: Int, val linked: Int, val errors: List<String>)
+data class SyncResult(val accounts: Int, val created: Int, val linked: Int, val errors: List<String>, val prompt: WoobPrompt? = null)
+
+data class NewConnection(val module: String, val name: String? = null, val params: Map<String, String> = emptyMap())
+data class Credentials(val params: Map<String, String> = emptyMap())
+data class SyncRequest(val answers: Map<String, String> = emptyMap())
+
+/** Creates the app's account and asset for a bank account, then links them. */
+data class CreateFromBank(
+    val holderId: Long,
+    val name: String,
+    val accountTypeId: Long,
+    /** An existing asset (e.g. the shared Livret A), or null to create one named after the account. */
+    val assetId: Long? = null,
+    val assetClassId: Long? = null,
+    val institution: String? = null,
+)
 
 /**
- * Bank connections through Enable Banking: consent, accounts, and the synchronisation of booked
- * transactions into the positions the accounts are linked to. Workspace administrators only.
+ * Bank connections through Woob: the login is stored encrypted, the bridge signs in to the bank's
+ * website, and the history of the accounts linked to positions is recorded there. Administrators only.
  */
 @Service
 class BankSyncService(
     private val jdbc: JdbcClient,
-    private val api: EnableBankingApi,
-    private val props: AppProperties,
+    private val woob: WoobBridge,
     private val crypto: Crypto,
     private val mapper: ObjectMapper,
     private val operations: OperationService,
@@ -63,24 +86,23 @@ class BankSyncService(
     private val permissions: PermissionService,
     private val syncLog: SyncLog,
     private val tx: TransactionTemplate,
-    private val settings: BankSyncSettingsService,
+    private val accounts: AccountService,
+    private val positions: PositionService,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
-    private val random = SecureRandom()
 
-    fun configured(workspaceId: Long) = settings.credentials(workspaceId) != null
-    val redirectUrl get() = props.frontendUrl.trimEnd('/') + CALLBACK_PATH
+    val configured get() = woob.configured
 
     /** The identity a background sync acts under: an administrator of the workspace. */
     private fun systemWs(workspaceId: Long) = Ws(workspaceId, CurrentUser(0, ACTOR, false), Role.ADMIN)
 
-    /** The workspace's Enable Banking application, or the server's; fails when neither is set up. */
-    private fun cred(workspaceId: Long): EbCredentials = settings.credentials(workspaceId)
-        ?: throw BadRequestException("bank_sync_not_configured", "Enable Banking is not configured for this workspace nor on this server")
+    private fun requireConfigured() {
+        if (!woob.configured) throw BadRequestException("bank_sync_not_configured", "The Woob bridge is not configured on this server")
+    }
 
-    fun aspsps(ws: Ws, country: String): List<EbAspsp> {
-        ws.requireAdmin()
-        return api.aspsps(cred(ws.workspaceId), country.uppercase()).sortedBy { it.name.lowercase() }
+    fun modules(ws: Ws): List<WoobModule> {
+        ws.requireAdmin(); requireConfigured()
+        return try { woob.modules() } catch (e: WoobException) { throw BadRequestException("woob_unavailable", e.message ?: "Woob bridge unavailable") }
     }
 
     fun connections(ws: Ws): List<ConnectionView> {
@@ -89,19 +111,23 @@ class BankSyncService(
             """select external_account_id, bank_connection_id, label, kind, currency, position_id, ignored, last_balance, last_balance_date, synced_until
                from external_account where workspace_id = ? order by label, external_account_id""",
         ).args(ws.workspaceId).query { rs, _ ->
+            val kind = rs.getString(4)
             rs.getLong(2) to ExternalAccountView(
-                rs.getLong(1), rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6) as Long?, rs.getBoolean(7),
+                rs.getLong(1), rs.getString(3), kind, rs.getString(5), rs.getObject(6) as Long?, rs.getBoolean(7),
                 rs.getBigDecimal(8), rs.getObject(9, LocalDate::class.java), rs.getObject(10, LocalDate::class.java),
+                suggestAccountType(kind), suggestAssetClass(kind),
             )
         }.list().groupBy({ it.first }, { it.second })
         return jdbc.sql(
-            """select bank_connection_id, name, connector, institution, status, consent_expires_at, last_sync_at, settings->>'lastError'
+            """select bank_connection_id, name, connector, institution, status, last_sync_at, settings->>'lastError', settings->'prompt', settings->'fields'
                from bank_connection where workspace_id = ? and connector <> 'FILE' order by name, bank_connection_id""",
         ).args(ws.workspaceId).query { rs, _ ->
             val id = rs.getLong(1)
             ConnectionView(
-                id, rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6, LocalDate::class.java),
-                rs.getObject(7, OffsetDateTime::class.java), rs.getString(8), accounts[id].orEmpty(),
+                id, rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getObject(6, OffsetDateTime::class.java), rs.getString(7),
+                rs.getString(8)?.let { mapper.readValue(it, WoobPrompt::class.java) },
+                rs.getString(9)?.let { j -> mapper.readTree(j).let { n -> n.propertyNames().associateWith { n[it].asString() } } }.orEmpty(),
+                accounts[id].orEmpty(),
             )
         }.list()
     }
@@ -119,85 +145,46 @@ class BankSyncService(
         }.list()
     }
 
-    /**
-     * Starts a consent at the bank, for a new connection or to renew [connectionId]. Returns the URL to
-     * send the browser to; the bank sends it back to [redirectUrl] with the state made here.
-     */
-    fun start(ws: Ws, aspsp: String, country: String, connectionId: Long?): String {
-        ws.requireAdmin()
-        val cred = cred(ws.workspaceId)
-        val c = country.uppercase()
-        val maxDays = runCatching { api.aspsps(cred, c).firstOrNull { it.name == aspsp }?.maxConsentDays }.getOrNull()
-        val days = (maxDays ?: DEFAULT_CONSENT_DAYS).coerceIn(1, MAX_CONSENT_DAYS)
-        val state = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { random.nextBytes(it) })
-        val settings = mapper.writeValueAsString(mapOf("aspsp" to aspsp, "country" to c, "state" to state))
-        if (connectionId != null) {
-            val n = jdbc.sql(
-                """update bank_connection set settings = settings || ?::jsonb, updated_at = now(), updated_by = ?
-                   where bank_connection_id = ? and workspace_id = ? and connector = 'ENABLE_BANKING'""",
-            ).args(settings, ws.actor, connectionId, ws.workspaceId).update()
-            if (n == 0) throw NotFoundException("Bank connection")
-        } else {
-            jdbc.sql(
-                """insert into bank_connection (workspace_id, name, connector, institution, status, settings, created_by, updated_by)
-                   values (?, ?, 'ENABLE_BANKING', ?, 'PENDING', ?::jsonb, ?, ?)""",
-            ).args(ws.workspaceId, aspsp.take(200), aspsp.take(200), settings, ws.actor, ws.actor).update()
+    /** Checks the login against the module's fields; returns the non-secret ones, shown on the page. */
+    private fun checkParams(module: WoobModule, params: Map<String, String>): Map<String, String> {
+        for (f in module.fields) {
+            val v = params[f.name]?.trim()
+            val needed = f.required || f.name == "login" || f.name == "password"
+            if (needed && v.isNullOrEmpty()) throw BadRequestException("missing_field", "${f.label} is required")
+            if (!v.isNullOrEmpty() && f.choices != null && f.choices.none { it.value == v }) throw BadRequestException("invalid_field", "${f.label}: invalid choice")
         }
-        val validUntil = OffsetDateTime.now(ZoneOffset.UTC).plusDays(days.toLong())
-        return api.startAuth(cred, aspsp, c, state, redirectUrl, validUntil)
+        return module.fields.filter { it.choices != null && !params[it.name].isNullOrBlank() }.associate { it.name to params.getValue(it.name).trim() }
     }
 
-    /**
-     * The bank's redirect: opens the session and records the accounts the user shared. Called without a
-     * user session; the one-time state identifies the connection. Returns the page to show next.
-     */
-    fun callback(code: String?, state: String?, error: String?): String {
-        val base = props.frontendUrl.trimEnd('/') + "/bank-connections"
-        if (state.isNullOrBlank()) return "$base?error=missing_state"
-        val row = jdbc.sql("select bank_connection_id, workspace_id, secret from bank_connection where settings->>'state' = ? and connector = 'ENABLE_BANKING'")
-            .args(state).query { rs, _ -> Triple(rs.getLong(1), rs.getLong(2), rs.getBytes(3)) }.optional().orElse(null)
-            ?: return "$base?error=unknown_state"
-        val (id, workspaceId, oldSecret) = row
-        jdbc.sql("update bank_connection set settings = settings - 'state' where bank_connection_id = ?").args(id).update()
-        if (code.isNullOrBlank()) {
-            failed(id, "Consent refused or cancelled" + (error?.let { ": $it" } ?: ""), pendingOnly = true)
-            return "$base?error=" + java.net.URLEncoder.encode(error ?: "cancelled", Charsets.UTF_8)
-        }
-        val cred = settings.credentials(workspaceId)
-        if (cred == null) {
-            failed(id, "Enable Banking is not configured", pendingOnly = true)
-            return "$base?error=not_configured"
-        }
-        val session = try {
-            api.createSession(cred, code)
-        } catch (e: EnableBankingException) {
-            failed(id, e.message, pendingOnly = true)
-            return "$base?error=session"
-        }
-        oldSecret?.let { s -> runCatching { api.deleteSession(cred, crypto.decrypt(String(s))) } }
-        tx.executeWithoutResult {
-            jdbc.sql(
-                """update bank_connection set status = 'OK', secret = ?, consent_expires_at = ?, settings = settings - 'lastError',
-                   updated_at = now(), updated_by = ? where bank_connection_id = ?""",
-            ).args(crypto.encrypt(session.sessionId).toByteArray(), session.validUntil, ACTOR, id).update()
-            for (a in session.accounts) {
-                val label = listOfNotNull(a.name, a.iban?.let(::maskIban)).joinToString(" · ").ifBlank { a.uid }
-                jdbc.sql(
-                    """insert into external_account (workspace_id, bank_connection_id, external_id, provider_ref, label, kind, currency, created_by, updated_by)
-                       values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                       on conflict (bank_connection_id, external_id) do update set provider_ref = excluded.provider_ref, label = excluded.label,
-                       kind = excluded.kind, currency = excluded.currency, updated_at = now(), updated_by = excluded.updated_by""",
-                ).args(workspaceId, id, a.stableId.take(100), a.uid.take(200), label.take(200), a.kind?.take(40), a.currency?.take(3), ACTOR, ACTOR).update()
-            }
-        }
-        return "$base?connected=$id"
+    private fun module(name: String): WoobModule =
+        woob.modules().firstOrNull { it.name == name } ?: throw BadRequestException("unknown_module", "Unknown bank: $name")
+
+    /** Saves the login (encrypted) and signs in once to list the accounts. The bank may ask for a code first. */
+    fun create(ws: Ws, req: NewConnection): SyncResult {
+        ws.requireAdmin(); requireConfigured()
+        val m = module(req.module)
+        val params = req.params.filterKeys { k -> m.fields.any { it.name == k } }.mapValues { it.value.trim() }
+        val shown = checkParams(m, params)
+        val settings = mapper.writeValueAsString(mapOf("module" to m.name, "fields" to shown))
+        val id = jdbc.sql(
+            """insert into bank_connection (workspace_id, name, connector, institution, status, settings, secret, created_by, updated_by)
+               values (?, ?, 'WOOB', ?, 'PENDING', ?::jsonb, ?, ?, ?) returning bank_connection_id""",
+        ).args(ws.workspaceId, (req.name?.trim()?.ifEmpty { null } ?: m.label).take(200), m.name, settings, encrypt(mapper.writeValueAsString(params)), ws.actor, ws.actor)
+            .query(Long::class.java).single()
+        return run(ws.workspaceId, id, interactive = true, answers = emptyMap()).copy()
     }
 
-    private fun failed(connectionId: Long, message: String?, pendingOnly: Boolean = false, status: String = "ERROR") {
+    /** Replaces the login; empty values keep the stored ones (e.g. to change only the password). */
+    fun updateCredentials(ws: Ws, connectionId: Long, req: Credentials) {
+        ws.requireAdmin(); requireConfigured()
+        val c = load(ws.workspaceId, connectionId)
+        val m = module(c.module)
+        val params = c.params + req.params.filterKeys { k -> m.fields.any { it.name == k } }.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }
+        val shown = checkParams(m, params)
         jdbc.sql(
-            """update bank_connection set status = case when ? and status <> 'PENDING' then status else ? end,
-               settings = jsonb_set(settings, '{lastError}', to_jsonb(?::text)), updated_at = now(), updated_by = ? where bank_connection_id = ?""",
-        ).args(pendingOnly, status, (message ?: "Error").take(500), ACTOR, connectionId).update()
+            """update bank_connection set secret = ?, state = null, status = 'PENDING', settings = settings || ?::jsonb, updated_at = now(), updated_by = ?
+               where bank_connection_id = ? and workspace_id = ?""",
+        ).args(encrypt(mapper.writeValueAsString(params)), mapper.writeValueAsString(mapOf("fields" to shown)), ws.actor, connectionId, ws.workspaceId).update()
     }
 
     fun updateAccount(ws: Ws, externalAccountId: Long, positionId: Long?, ignored: Boolean) {
@@ -209,88 +196,132 @@ class BankSyncService(
         if (n == 0) throw NotFoundException("Bank account")
     }
 
-    /** Removes the connection and ends the consent at the bank. Imported operations stay. */
+    /** Creates the account (and asset, unless an existing one is given) and its position, then links the bank account to it. */
+    fun createFromBank(ws: Ws, externalAccountId: Long, req: CreateFromBank): Long {
+        ws.requireAdmin()
+        val (label, currency) = jdbc.sql("select label, currency from external_account where external_account_id = ? and workspace_id = ?")
+            .args(externalAccountId, ws.workspaceId).query { rs, _ -> rs.getString(1) to rs.getString(2) }.optional()
+            .orElseThrow { NotFoundException("Bank account") }
+        return tx.execute {
+            val account = accounts.create(
+                ws, AccountRequest(name = req.name.trim().ifEmpty { label ?: "Bank account" }, holderId = req.holderId, institution = req.institution,
+                    accountTypeId = req.accountTypeId, currency = currency),
+            )
+            val newAsset = if (req.assetId != null) null else AssetRequest(
+                name = req.name.trim().ifEmpty { label ?: "Bank account" }.take(200),
+                code = assetCode(req.name.ifBlank { label ?: "BANK" }),
+                assetClassId = req.assetClassId ?: throw BadRequestException("asset_class_required", "Choose an asset class"),
+                currency = currency,
+            )
+            val position = positions.create(ws, account.accountId, PositionRequest(assetId = req.assetId, newAsset = newAsset))
+            updateAccount(ws, externalAccountId, position.positionId, false)
+            position.positionId
+        }!!
+    }
+
+    /** Removes the connection and its stored login. Imported operations stay. */
     fun delete(ws: Ws, connectionId: Long) {
         ws.requireAdmin()
-        val rows = jdbc.sql("select secret from bank_connection where bank_connection_id = ? and workspace_id = ? and connector <> 'FILE'")
-            .args(connectionId, ws.workspaceId).query { rs, _ -> listOfNotNull(rs.getBytes(1)) }.list()
-        if (rows.isEmpty()) throw NotFoundException("Bank connection")
-        val secret = rows.single().firstOrNull()
-        val cred = settings.credentials(ws.workspaceId)
-        if (secret != null && cred != null) runCatching { api.deleteSession(cred, crypto.decrypt(String(secret))) }.onFailure { log.warn("Could not end the Enable Banking session: {}", it.message) }
-        jdbc.sql("delete from bank_connection where bank_connection_id = ? and workspace_id = ?").args(connectionId, ws.workspaceId).update()
+        val n = jdbc.sql("delete from bank_connection where bank_connection_id = ? and workspace_id = ? and connector <> 'FILE'")
+            .args(connectionId, ws.workspaceId).update()
+        if (n == 0) throw NotFoundException("Bank connection")
     }
 
-    fun sync(ws: Ws, connectionId: Long): SyncResult {
-        ws.requireAdmin()
-        return syncConnection(ws.workspaceId, connectionId, cred(ws.workspaceId))
+    /** Signs in (answering what the bank asked, if any) and records the history of the linked accounts. */
+    fun sync(ws: Ws, connectionId: Long, answers: Map<String, String> = emptyMap()): SyncResult {
+        ws.requireAdmin(); requireConfigured()
+        return run(ws.workspaceId, connectionId, interactive = true, answers = answers)
     }
 
-    /** Every active Enable Banking connection of every workspace (scheduled). */
+    /** Every Woob connection of every workspace (scheduled). A bank that wants a code waits for a manual sync. */
     fun syncAll() {
-        markExpiring()
-        jdbc.sql("select workspace_id, bank_connection_id from bank_connection where connector = 'ENABLE_BANKING' and status in ('OK', 'TO_RENEW', 'ERROR') and secret is not null")
+        if (!woob.configured) return
+        jdbc.sql("select workspace_id, bank_connection_id from bank_connection where connector = 'WOOB' and status in ('OK', 'ERROR') and secret is not null")
             .query { rs, _ -> rs.getLong(1) to rs.getLong(2) }.list()
-            .forEach { (w, c) ->
-                val cred = settings.credentials(w) ?: return@forEach
-                runCatching { syncConnection(w, c, cred) }.onFailure { log.warn("Bank sync of connection {} failed: {}", c, it.message) } }
+            .forEach { (w, c) -> runCatching { run(w, c, interactive = false, answers = emptyMap()) }.onFailure { log.warn("Bank sync of connection {} failed: {}", c, it.message) } }
     }
 
-    /** Flags consents that end within [RENEW_NOTICE_DAYS] days, so the page asks for a renewal. */
-    fun markExpiring() {
-        jdbc.sql(
-            """update bank_connection set status = 'TO_RENEW', updated_at = now() where connector = 'ENABLE_BANKING' and status = 'OK'
-               and consent_expires_at is not null and consent_expires_at <= current_date + ?""",
-        ).args(RENEW_NOTICE_DAYS).update()
-    }
+    private data class Stored(val module: String, val params: Map<String, String>, val state: String?)
 
-    private data class AccountToSync(val id: Long, val uid: String, val positionId: Long, val syncedUntil: LocalDate?)
+    private fun load(workspaceId: Long, connectionId: Long): Stored =
+        jdbc.sql("select institution, secret, state from bank_connection where bank_connection_id = ? and workspace_id = ? and connector = 'WOOB'")
+            .args(connectionId, workspaceId).query { rs, _ ->
+                Stored(
+                    rs.getString(1),
+                    rs.getBytes(2)?.let { b -> mapper.readTree(crypto.decrypt(String(b))).let { n -> n.propertyNames().associateWith { n[it].asString() } } }.orEmpty(),
+                    rs.getBytes(3)?.let { crypto.decrypt(String(it)) },
+                )
+            }.optional().orElseThrow { NotFoundException("Bank connection") }
 
-    private fun syncConnection(workspaceId: Long, connectionId: Long, cred: EbCredentials): SyncResult {
+    private fun encrypt(text: String) = crypto.encrypt(text).toByteArray()
+
+    private data class AccountToSync(val id: Long, val externalId: String, val positionId: Long, val syncedUntil: LocalDate?)
+
+    private fun run(workspaceId: Long, connectionId: Long, interactive: Boolean, answers: Map<String, String>): SyncResult {
         val ws = systemWs(workspaceId)
-        val (secret, expires) = jdbc.sql("select secret, consent_expires_at from bank_connection where bank_connection_id = ? and workspace_id = ?")
-            .args(connectionId, workspaceId).query { rs, _ -> rs.getBytes(1) to rs.getObject(2, LocalDate::class.java) }
-            .optional().orElseThrow { NotFoundException("Bank connection") }
-        if (secret == null) throw BadRequestException("not_connected", "This connection has no consent yet")
-        if (expires != null && expires.isBefore(LocalDate.now())) {
-            failed(connectionId, "Consent expired on $expires", status = "TO_RENEW")
-            return SyncResult(0, 0, 0, listOf("consent_expired"))
-        }
-        val accounts = jdbc.sql(
-            """select external_account_id, provider_ref, position_id, synced_until from external_account
-               where bank_connection_id = ? and position_id is not null and not ignored and provider_ref is not null""",
+        val stored = load(workspaceId, connectionId)
+        val linked = jdbc.sql(
+            """select external_account_id, external_id, position_id, synced_until from external_account
+               where bank_connection_id = ? and position_id is not null and not ignored""",
         ).args(connectionId).query { rs, _ -> AccountToSync(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getObject(4, LocalDate::class.java)) }.list()
-        var created = 0; var linked = 0
+        val since = linked.minOfOrNull { it.syncedUntil?.minusDays(OVERLAP_DAYS) ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS) }
+        val result = try {
+            woob.fetch(WoobFetch(stored.module, stored.params, stored.state, interactive, answers, linked.map { it.externalId }, since))
+        } catch (e: WoobException) {
+            status(connectionId, "ERROR", e.message, null)
+            return SyncResult(0, 0, 0, listOf(e.message ?: "Woob bridge error"))
+        }
+        result.state?.let { s -> jdbc.sql("update bank_connection set state = ? where bank_connection_id = ?").args(encrypt(s), connectionId).update() }
+        when (result.status) {
+            "NEED_INPUT" -> {
+                status(connectionId, "PENDING", null, result.prompt)
+                return SyncResult(0, 0, 0, emptyList(), result.prompt)
+            }
+            "ERROR" -> {
+                val st = if (result.kind == "NEED_INTERACTIVE") "TO_RENEW" else "ERROR"
+                status(connectionId, st, result.message ?: result.kind, null)
+                return SyncResult(0, 0, 0, listOf(result.message ?: result.kind ?: "Error"))
+            }
+        }
+        tx.executeWithoutResult {
+            for (a in result.accounts) {
+                jdbc.sql(
+                    """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date, created_by, updated_by)
+                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       on conflict (bank_connection_id, external_id) do update set label = excluded.label, kind = excluded.kind, currency = excluded.currency,
+                       last_balance = coalesce(excluded.last_balance, external_account.last_balance),
+                       last_balance_date = case when excluded.last_balance is null then external_account.last_balance_date else excluded.last_balance_date end,
+                       updated_at = now(), updated_by = excluded.updated_by""",
+                ).args(workspaceId, connectionId, a.id.take(100), a.label.take(200), a.type?.take(40), a.currency?.take(3), a.balance,
+                    a.balance?.let { LocalDate.now() }, ACTOR, ACTOR).update()
+            }
+        }
+        var created = 0; var linkedCount = 0
         val errors = mutableListOf<String>()
-        for (a in accounts) {
+        val byId = result.accounts.associateBy { it.id }
+        for (a in linked) {
+            val txs = byId[a.externalId]?.transactions ?: continue
             val runId = syncLog.startRun(ws, connectionId, a.positionId)
             try {
-                val from = a.syncedUntil?.minusDays(OVERLAP_DAYS) ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS)
-                val txs = api.transactions(cred, a.uid, from)
-                val balance = runCatching { api.balances(cred, a.uid).firstOrNull() }.getOrNull()
                 val counts = tx.execute { ingest(ws, a.positionId, txs, runId) }!!
-                jdbc.sql(
-                    """update external_account set synced_until = current_date, last_balance = coalesce(?, last_balance),
-                       last_balance_date = coalesce(?, last_balance_date), updated_at = now() where external_account_id = ?""",
-                ).args(balance?.amount, balance?.let { it.date ?: LocalDate.now() }, a.id).update()
+                jdbc.sql("update external_account set synced_until = current_date, updated_at = now() where external_account_id = ?").args(a.id).update()
                 syncLog.finishRun(runId, counts, true, null)
-                created += counts.created; linked += counts.linked
+                created += counts.created; linkedCount += counts.linked
             } catch (e: Exception) {
                 syncLog.finishRun(runId, RunCounts(0, 0, 0), false, e.message)
                 errors += e.message ?: e.javaClass.simpleName
-                if (e is EnableBankingException && e.expired) {
-                    failed(connectionId, e.message, status = "TO_RENEW")
-                    return SyncResult(accounts.size, created, linked, errors)
-                }
             }
         }
+        status(connectionId, if (errors.isEmpty()) "OK" else "ERROR", errors.firstOrNull(), null, synced = true)
+        return SyncResult(linked.size, created, linkedCount, errors)
+    }
+
+    private fun status(connectionId: Long, status: String, error: String?, prompt: WoobPrompt?, synced: Boolean = false) {
+        val patch = mapper.writeValueAsString(listOfNotNull(error?.let { "lastError" to it.take(500) }, prompt?.let { "prompt" to it }).toMap())
         jdbc.sql(
-            """update bank_connection set last_sync_at = now(),
-               status = case when ? then 'ERROR' when consent_expires_at <= current_date + ? then 'TO_RENEW' else 'OK' end,
-               settings = case when ? then jsonb_set(settings, '{lastError}', to_jsonb(?::text)) else settings - 'lastError' end,
-               updated_at = now() where bank_connection_id = ?""",
-        ).args(errors.isNotEmpty(), RENEW_NOTICE_DAYS, errors.isNotEmpty(), errors.firstOrNull()?.take(500) ?: "", connectionId).update()
-        return SyncResult(accounts.size, created, linked, errors)
+            """update bank_connection set status = ?, settings = settings - 'lastError' - 'prompt' || ?::jsonb,
+               last_sync_at = case when ? then now() else last_sync_at end, updated_at = now() where bank_connection_id = ?""",
+        ).args(status, patch, synced, connectionId).update()
     }
 
     /**
@@ -298,7 +329,7 @@ class BankSyncService(
      * line that matches an operation typed by hand or imported from a file (same amount, same day or up
      * to 3 days apart) is linked to it; any other line becomes an operation.
      */
-    fun ingest(ws: Ws, positionId: Long, txs: List<EbTransaction>, runId: Long): RunCounts {
+    fun ingest(ws: Ws, positionId: Long, txs: List<BankTransaction>, runId: Long): RunCounts {
         val lines = txs.map { IncomingLine(it.bookingDate, it.amount, it.label, it.id) }
         val hashes = Dedup.hashes(lines)
         val matches = Dedup.match(lines, hashes, syncLog.existingLines(ws, positionId))
@@ -329,22 +360,47 @@ class BankSyncService(
 
     companion object {
         const val ACTOR = "bank-sync"
-        const val CALLBACK_PATH = "/api/v1/bank-sync/enable-banking/callback"
-        const val DEFAULT_CONSENT_DAYS = 90
-        const val MAX_CONSENT_DAYS = 180
-        const val RENEW_NOTICE_DAYS = 15
         const val FIRST_SYNC_DAYS = 90L
         const val OVERLAP_DAYS = 10L
         private val INTEREST = Regex("\\bINT[EÉ]R[EÊ]TS?\\b|\\bINTEREST\\b", RegexOption.IGNORE_CASE)
 
         /** Interest credited by the bank is recognised by its label; anything else is a deposit or a withdrawal. */
-        fun typeOf(t: EbTransaction): String = when {
+        fun typeOf(t: BankTransaction): String = when {
             t.amount.signum() > 0 && t.label?.let { INTEREST.containsMatchIn(it) } == true -> OpType.INTEREST
             t.amount.signum() >= 0 -> OpType.DEPOSIT
             else -> OpType.WITHDRAWAL
         }
 
-        /** FR76 3000 4000 0312 3456 7890 143 → FR76 …0143. */
-        fun maskIban(iban: String): String = iban.replace(" ", "").let { if (it.length > 8) it.take(4) + " …" + it.takeLast(4) else it }
+        /** The app's account type for a Woob account type (woob.capabilities.bank.AccountType). */
+        fun suggestAccountType(woobType: String?): String = when (woobType) {
+            "CHECKING", "CARD", "JOINT" -> "CASH"
+            "SAVINGS", "LIVRET_A", "LIVRET_B", "LDDS", "CSL", "CEL", "PEL" -> "SAVINGS"
+            "DEPOSIT", "CAT" -> "TERM_DEPOSIT"
+            "LIFE_INSURANCE", "CAPITALISATION" -> "LIFE_INSURANCE"
+            "PEA" -> "PEA"
+            "MARKET" -> "CTO"
+            "PEE", "PERCO", "RSP" -> "EMPLOYEE_SAVINGS"
+            "PER", "PERP", "MADELIN", "ARTICLE_83" -> "PER"
+            "REAL_ESTATE" -> "REAL_ESTATE"
+            else -> "OTHER"
+        }
+
+        /** The asset class of the asset created for a Woob account type. */
+        fun suggestAssetClass(woobType: String?): String = when (woobType) {
+            "CHECKING", "CARD", "JOINT" -> "CASH"
+            "SAVINGS", "LIVRET_A", "LIVRET_B", "LDDS", "CSL", "CEL", "PEL" -> "SAVINGS"
+            "DEPOSIT", "CAT" -> "TERM_DEPOSIT"
+            "LIFE_INSURANCE", "CAPITALISATION" -> "EURO_FUND"
+            "PEA", "MARKET", "PER", "PERP", "MADELIN", "ARTICLE_83" -> "FUND"
+            "PEE", "PERCO", "RSP" -> "EMPLOYEE_SAVINGS"
+            "REAL_ESTATE" -> "SCPI"
+            "LOAN", "MORTGAGE", "CONSUMER_CREDIT", "REVOLVING_CREDIT" -> "LOAN"
+            else -> "OTHER"
+        }
+
+        /** "Livret A Hervé" → "LIVRET-A-HERVE". */
+        fun assetCode(name: String): String =
+            java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").uppercase()
+                .replace(Regex("[^A-Z0-9]+"), "-").trim('-').take(60).ifEmpty { "BANK" }
     }
 }

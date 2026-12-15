@@ -1,0 +1,282 @@
+"""
+Woob bridge: a small HTTP service, reachable only from the backend on the Compose network, that signs
+in to a bank's website with Woob and returns its accounts and their history as JSON.
+
+It keeps nothing: the backend sends the module, the decrypted login, the browser state saved after the
+previous call, and any code the user typed (SMS, app validation). The answer carries the new state.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+import traceback
+from datetime import date, datetime
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+log = logging.getLogger("woob-bridge")
+
+MODULES_PATH = os.environ.get("WOOB_MODULES_PATH", "/opt/woob/modules")
+TOKEN = os.environ.get("WOOB_BRIDGE_TOKEN", "")
+# The institutions the app offers. Others can be added after checking their module.
+MODULES = {
+    "cragr": "Crédit Agricole",
+    "boursorama": "BoursoBank",
+    "spirica": "Spirica (Linxea)",
+    "cmes": "CIC / Crédit Mutuel Épargne Salariale",
+}
+INTERACTIVE = "request_information"
+
+
+class MemoryStorage:
+    """Woob storage kept in memory for one call, seeded with the state the backend sent."""
+
+    def __init__(self, state: dict | None):
+        self.data: dict = {"backends": {}}
+        self.initial = state or {}
+
+    def load(self, what, name, default=None):
+        self.data.setdefault(what, {})[name] = dict(default or {})
+        if what == "backends" and self.initial:
+            self.data[what][name]["browser_state"] = self.initial
+
+    def save(self, what, name):
+        pass
+
+    def set(self, what, name, *args):
+        d = self.data.setdefault(what, {}).setdefault(name, {})
+        *path, key, value = args
+        for p in path:
+            d = d.setdefault(p, {})
+        d[key] = value
+
+    def delete(self, what, name, *args):
+        d = self.data.get(what, {}).get(name, {})
+        for p in args[:-1]:
+            d = d.get(p, {})
+        d.pop(args[-1], None)
+
+    def get(self, what, name, *args, default=None):
+        d = self.data.get(what, {}).get(name, {})
+        for p in args:
+            if not isinstance(d, dict) or p not in d:
+                return default
+            d = d[p]
+        return d
+
+
+
+def _woob():
+    from woob.core.woob import WoobBase
+
+    return WoobBase(modules_path=MODULES_PATH)
+
+
+def _enum(v: Any, enum: Any = None) -> str | None:
+    if v is None or type(v).__name__ == "NotAvailableType":
+        return None
+    if isinstance(v, int) and enum is not None:
+        # Woob's enums are plain classes of int constants (AccountType.LIVRET_A == 28).
+        names = {val: key for key, val in vars(enum).items() if key.isupper() and isinstance(val, int)}
+        return names.get(v, str(v))
+    return getattr(v, "name", None) or str(v)
+
+
+def _num(v: Any) -> str | None:
+    try:
+        return None if v is None or isinstance(v, type(NotImplemented)) else str(Decimal(v))
+    except Exception:
+        return None
+
+
+def _date(v: Any) -> str | None:
+    if isinstance(v, datetime):
+        return v.date().isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    return None
+
+
+def _str(v: Any) -> str | None:
+    return v if isinstance(v, str) and v else None
+
+
+def module_fields(name: str) -> list[dict]:
+    """The login fields of a module (not the transient ones Woob uses for 2FA)."""
+    from woob.tools.value import ValueBackendPassword, ValueTransient
+
+    module = _woob().modules_loader.get_or_load_module(name)
+    fields = []
+    for key, value in module.config.items():
+        if isinstance(value, ValueTransient) or key.startswith("_"):
+            continue
+        choices = None
+        if value.choices:
+            choices = [{"value": k, "label": str(v)} for k, v in value.choices.items()]
+        fields.append({
+            "name": key,
+            "label": value.label or key,
+            "secret": isinstance(value, ValueBackendPassword) and bool(getattr(value, "masked", True)),
+            "required": bool(value.required),
+            "default": value.default if isinstance(value.default, str) else None,
+            "choices": choices,
+            "regexp": value.regexp,
+        })
+    return fields
+
+
+def fetch(req: dict) -> dict:
+    """Signs in and returns the accounts, with the history since `since` for the ids in `accounts`."""
+    import requests
+    from woob.capabilities.bank import AccountType, TransactionType
+    from woob.exceptions import (
+        ActionNeeded, AppValidation, AppValidationCancelled, AppValidationExpired, BrowserIncorrectPassword,
+        BrowserPasswordExpired, BrowserQuestion, BrowserUnavailable, DecoupledValidation, NeedInteractive,
+    )
+
+    name = req["module"]
+    if name not in MODULES:
+        return {"status": "ERROR", "kind": "UNKNOWN_MODULE", "message": f"Module not offered: {name}"}
+    params = {k: v for k, v in (req.get("params") or {}).items() if v is not None}
+    if req.get("interactive"):
+        params[INTERACTIVE] = "{}"
+    for k, v in (req.get("answers") or {}).items():
+        params[k] = v
+    since = date.fromisoformat(req["since"]) if req.get("since") else None
+    wanted = set(req.get("accounts") or [])
+
+    storage = MemoryStorage(req.get("state"))
+    storage.name = name
+    backend = _woob().build_backend(name, params, storage=storage, name=name)
+    result: dict
+    try:
+        accounts = []
+        for a in backend.iter_accounts():
+            acc = {
+                "id": a.id,
+                "label": _str(a.label) or a.id,
+                "type": _enum(a.type, AccountType),
+                "currency": _str(getattr(a, "currency", None)),
+                "balance": _num(a.balance),
+                "iban": _str(getattr(a, "iban", None)),
+                "number": _str(getattr(a, "number", None)),
+                "transactions": None,
+            }
+            if a.id in wanted:
+                txs = []
+                for t in backend.iter_history(a):
+                    d = t.date if isinstance(t.date, (date, datetime)) else t.rdate
+                    if d is None:
+                        continue
+                    if since and _date(d) < since.isoformat():
+                        break  # Woob lists the history newest first
+                    txs.append({
+                        "id": _str(getattr(t, "id", None)),
+                        "date": _date(d),
+                        "valueDate": _date(getattr(t, "vdate", None)),
+                        "amount": _num(t.amount),
+                        "label": _str(t.label) or _str(getattr(t, "raw", None)),
+                        "raw": _str(getattr(t, "raw", None)),
+                        "type": _enum(getattr(t, "type", None), TransactionType),
+                    })
+                acc["transactions"] = [t for t in txs if t["amount"] is not None]
+            accounts.append(acc)
+        result = {"status": "OK", "accounts": accounts}
+    except AppValidation as e:
+        result = {"status": "NEED_INPUT", "kind": "APP", "message": str(e) or "Validate in the bank's app", "fields": ["resume"]}
+    except DecoupledValidation as e:
+        result = {"status": "NEED_INPUT", "kind": "APP", "message": str(e) or "Validate the access", "fields": ["resume"]}
+    except BrowserQuestion as e:
+        fields = [f.id for f in e.fields if getattr(f, "id", None)]
+        msg = getattr(e, "message", None) or " ".join(filter(None, (getattr(f, "label", None) for f in e.fields))) or "Code"
+        result = {"status": "NEED_INPUT", "kind": "CODE", "message": msg, "fields": fields}
+    except NeedInteractive:
+        result = {"status": "ERROR", "kind": "NEED_INTERACTIVE", "message": "The bank asks for a confirmation: synchronise from the app"}
+    except (AppValidationCancelled, AppValidationExpired) as e:
+        result = {"status": "ERROR", "kind": "APP_EXPIRED", "message": str(e) or "Validation cancelled or expired"}
+    except BrowserPasswordExpired as e:
+        result = {"status": "ERROR", "kind": "ACTION_NEEDED", "message": str(e) or "Password expired"}
+    except BrowserIncorrectPassword as e:
+        result = {"status": "ERROR", "kind": "BAD_LOGIN", "message": str(e) or "Wrong login or password"}
+    except ActionNeeded as e:
+        result = {"status": "ERROR", "kind": "ACTION_NEEDED", "message": str(e) or "Action needed on the bank's website"}
+    except (BrowserUnavailable, requests.exceptions.ConnectionError, requests.exceptions.Timeout) as e:
+        result = {"status": "ERROR", "kind": "UNAVAILABLE", "message": str(e) or "Bank website unavailable"}
+    except Exception as e:  # a module broken by a website change, mostly
+        log.warning("Module %s failed: %s", name, traceback.format_exc())
+        result = {"status": "ERROR", "kind": "MODULE_ERROR", "message": f"{type(e).__name__}: {e}"[:500]}
+    try:
+        backend.dump_state()
+    except Exception:
+        pass
+    finally:
+        try:
+            if backend._browser is not None and hasattr(backend.browser, "deinit"):
+                backend.browser.deinit()
+        except Exception:
+            pass
+    result["state"] = storage.get("backends", name, "browser_state")
+    return result
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "woob-bridge"
+
+    def _send(self, code: int, body: Any):
+        data = json.dumps(body, default=str).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authorised(self) -> bool:
+        if TOKEN and self.headers.get("Authorization") != f"Bearer {TOKEN}":
+            self._send(401, {"error": "unauthorised"})
+            return False
+        return True
+
+    def do_GET(self):
+        if self.path == "/health":
+            return self._send(200, {"status": "UP"})
+        if not self._authorised():
+            return
+        if self.path == "/modules":
+            out = []
+            for name, label in MODULES.items():
+                try:
+                    out.append({"name": name, "label": label, "fields": module_fields(name)})
+                except Exception as e:
+                    out.append({"name": name, "label": label, "fields": [], "error": str(e)})
+            return self._send(200, out)
+        self._send(404, {"error": "not_found"})
+
+    def do_POST(self):
+        if not self._authorised():
+            return
+        if self.path != "/fetch":
+            return self._send(404, {"error": "not_found"})
+        try:
+            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+            self._send(200, fetch(req))
+        except Exception as e:
+            log.error("Bad request: %s", e)
+            self._send(400, {"error": str(e)[:500]})
+
+    def log_message(self, fmt, *args):  # no URLs with data in the logs; only the path
+        log.info("%s %s", self.command, self.path)
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, stream=sys.stdout, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    port = int(os.environ.get("PORT", "8090"))
+    log.info("Woob bridge on port %d, modules in %s", port, MODULES_PATH)
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
