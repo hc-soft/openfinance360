@@ -11,6 +11,8 @@ data class ParsedRow(
     val quantity: BigDecimal? = null,
     val typeCode: String? = null,
     val comment: String? = null,
+    /** The institution's transaction id (OFX FITID, or a CSV column), used to recognise the line later. */
+    val externalId: String? = null,
 )
 
 /** CSV column mapping, saved per institution. Columns are 0-based indexes or header names. */
@@ -25,6 +27,8 @@ data class CsvMapping(
     val quantityColumn: String? = null,
     val typeColumn: String? = null,
     val commentColumn: String? = null,
+    /** Optional column holding the institution's transaction id. */
+    val idColumn: String? = null,
     val decimalSeparator: String = ",",
 )
 
@@ -65,6 +69,7 @@ object Parsers {
         val di = idx(m.dateColumn) ?: error("Date column not found")
         val ai = idx(m.amountColumn) ?: error("Amount column not found")
         val dbi = idx(m.debitColumn); val qi = idx(m.quantityColumn); val ti = idx(m.typeColumn); val ci = idx(m.commentColumn)
+        val ii = idx(m.idColumn)
         return lines.drop(m.skipRows).mapIndexedNotNull { n, line ->
             val cells = splitCsv(line, delimiter)
             val date = runCatching { LocalDate.parse(cells.getOrNull(di)?.trim(), fmt) }.getOrElse { throw IllegalArgumentException("Line ${n + m.skipRows + 1}: invalid date") }
@@ -72,7 +77,8 @@ object Parsers {
             val debit = dbi?.let { number(cells.getOrNull(it), m.decimalSeparator) }
             val amount = (credit ?: BigDecimal.ZERO) - (debit?.abs() ?: BigDecimal.ZERO)
             if (credit == null && debit == null) return@mapIndexedNotNull null
-            ParsedRow(date, amount, qi?.let { number(cells.getOrNull(it), m.decimalSeparator) }, ti?.let { cells.getOrNull(it)?.trim() }, ci?.let { cells.getOrNull(it)?.trim() })
+            ParsedRow(date, amount, qi?.let { number(cells.getOrNull(it), m.decimalSeparator) }, ti?.let { cells.getOrNull(it)?.trim() }, ci?.let { cells.getOrNull(it)?.trim() },
+                ii?.let { cells.getOrNull(it)?.trim()?.ifEmpty { null } })
         }
     }
 
@@ -147,7 +153,11 @@ object Parsers {
             // Investment totals are negative for buys from the cash point of view: flip to the position's view.
             val amt = if (type == "BUY" || type == "SELL") amount.negate() else amount
             ParsedRow(LocalDate.parse(d, DateTimeFormatter.BASIC_ISO_DATE), amt, number(tag(b, "UNITS"), "."), type,
-                listOfNotNull(tag(b, "NAME"), tag(b, "MEMO")).joinToString(" · ").ifBlank { null })
+                listOfNotNull(tag(b, "NAME"), tag(b, "MEMO")).joinToString(" · ").ifBlank { null }, tag(b, "FITID")?.ifEmpty { null })
         }
     }
+
+    /** The account number an OFX statement is for (ACCTID), to recognise the account on the next import. */
+    fun ofxAccountId(text: String): String? =
+        Regex("<ACCTID>([^<\\r\\n]*)", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.ifEmpty { null }
 }

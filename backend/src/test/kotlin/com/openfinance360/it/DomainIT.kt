@@ -301,4 +301,49 @@ class DomainIT : IntegrationTest() {
         post(admin, "/api/v1/import/confirm", mapOf("positionId" to pos, "fileName" to "releve.csv", "rows" to rows))
         assertEquals(2, get(admin, "/api/v1/operations?positionId=$pos").size())
     }
+
+    private fun ofxPreview(admin: Caller, pos: Long, ofx: String): tools.jackson.databind.JsonNode {
+        val file = org.springframework.mock.web.MockMultipartFile("file", "releve.ofx", "application/x-ofx", ofx.toByteArray())
+        val res = mvc.perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/import/preview").file(file)
+                .param("positionId", pos.toString()).param("format", "OFX")
+                .header("Authorization", "Bearer ${admin.token}").header("X-Workspace-Id", admin.workspaceId.toString()),
+        ).andReturn().response
+        assertEquals(200, res.status, res.contentAsString)
+        return mapper.readTree(res.contentAsString)
+    }
+
+    private fun ofx(vararg lines: Triple<String, String, String>) =
+        "<OFX><BANKACCTFROM><ACCTID>FR-001</BANKACCTFROM><BANKTRANLIST>" +
+            lines.joinToString("") { (date, amount, id) -> "<STMTTRN><DTPOSTED>$date<TRNAMT>$amount<FITID>$id<NAME>VIR $id</STMTTRN>" } +
+            "</BANKTRANLIST></OFX>"
+
+    @Test
+    fun `ofx import keeps transaction ids, matches hand-typed lines and remembers the account`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "Livret A", "SAVINGS")
+        val pos = position(admin, acc, "LA", "SAVINGS")
+        val other = position(admin, account(admin, "LDDS", "SAVINGS"), "LDDS", "SAVINGS")
+        op(admin, pos, "2026-01-14", "DEPOSIT", "100") // typed by hand, the bank books it a day later
+
+        val first = ofxPreview(admin, pos, ofx(Triple("20260115", "100.00", "T1"), Triple("20260120", "-50.00", "T2")))
+        assertEquals("FR-001", first["accountRef"].asString())
+        assertEquals("NEAR_DATE", first["rows"][0]["match"].asString())
+        assertTrue(first["rows"][1]["match"].let { it == null || it.isNull })
+        @Suppress("UNCHECKED_CAST")
+        fun asMap(n: tools.jackson.databind.JsonNode) = mapper.convertValue(n, Map::class.java) as Map<String, Any?>
+        val rows = listOf(asMap(first["rows"][0]) + ("action" to "LINK"), asMap(first["rows"][1]))
+        val done = post(admin, "/api/v1/import/confirm", mapOf("positionId" to pos, "fileName" to "releve.ofx", "accountRef" to "FR-001", "rows" to rows, "readCount" to 2))
+        assertEquals(1, done["created"].asInt())
+        assertEquals(1, done["linked"].asInt())
+        assertEquals(2, get(admin, "/api/v1/operations?positionId=$pos").size())
+
+        // The same statement again, one day longer: both old lines are known by their ids.
+        val again = ofxPreview(admin, pos, ofx(Triple("20260115", "100.00", "T1"), Triple("20260120", "-50.00", "T2"), Triple("20260125", "-50.00", "T3")))
+        assertEquals(listOf("EXTERNAL_ID", "EXTERNAL_ID"), again["rows"].take(2).map { it["match"].asString() })
+        assertTrue(again["rows"][2]["match"].let { it == null || it.isNull })
+
+        // Opened on another position, the preview says where this account went last time.
+        assertEquals(pos, ofxPreview(admin, other, ofx(Triple("20260125", "-50.00", "T3")))["mappedPositionId"].asLong())
+    }
 }

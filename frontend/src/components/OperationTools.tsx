@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, download } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Frequency, Position, PreviewRow, RecurringTemplate } from '../api/types'
+import type { Frequency, ImportAction, ImportPreview, Position, PreviewRow, RecurringTemplate } from '../api/types'
 import { ErrorBox, Field } from './Ui'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS, today, tone } from '../lib/format'
@@ -184,9 +184,19 @@ export function RecurringEditor({ positions, destinations = positions }: { posit
   )
 }
 
-interface Mapping { delimiter: string; skipRows: number; dateColumn: string; dateFormat: string; amountColumn: string; debitColumn: string; quantityColumn: string; typeColumn: string; commentColumn: string; decimalSeparator: string }
+interface Mapping { delimiter: string; skipRows: number; dateColumn: string; dateFormat: string; amountColumn: string; debitColumn: string; quantityColumn: string; typeColumn: string; commentColumn: string; idColumn: string; decimalSeparator: string }
 
-/** CSV / QIF import into one of the given positions, with a preview. */
+/**
+ * What to do by default with a previewed line: a line already imported (same id or fingerprint) is skipped;
+ * a line that matches an operation without ids is matched, so the next imports recognise it.
+ */
+export function defaultImportAction(r: PreviewRow): ImportAction {
+  if (r.match === 'EXTERNAL_ID' || r.match === 'HASH') return 'SKIP'
+  if (r.match === 'SAME_DAY' || r.match === 'NEAR_DATE') return 'LINK'
+  return r.duplicate ? 'SKIP' : 'IMPORT'
+}
+
+/** CSV / QIF / OFX import into one of the given positions, with a preview and duplicate detection. */
 export function ImportForm({ positions, onDone }: { positions: Position[]; onDone: () => void }) {
   const app = useApp()
   const { t } = useTranslation()
@@ -196,9 +206,11 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
   const [file, setFile] = useState<File | null>(null)
   const [dateOrder, setDateOrder] = useState('AUTO')
   const [institution, setInstitution] = useState('')
-  const [m, setM] = useState<Mapping>({ delimiter: ';', skipRows: 1, dateColumn: '0', dateFormat: 'dd/MM/yyyy', amountColumn: '1', debitColumn: '', quantityColumn: '', typeColumn: '', commentColumn: '2', decimalSeparator: ',' })
-  const [rows, setRows] = useState<(PreviewRow & { keep: boolean })[] | null>(null)
+  const [m, setM] = useState<Mapping>({ delimiter: ';', skipRows: 1, dateColumn: '0', dateFormat: 'dd/MM/yyyy', amountColumn: '1', debitColumn: '', quantityColumn: '', typeColumn: '', commentColumn: '2', idColumn: '', decimalSeparator: ',' })
+  const [rows, setRows] = useState<(PreviewRow & { action: ImportAction })[] | null>(null)
   const [fileName, setFileName] = useState('')
+  const [accountRef, setAccountRef] = useState<string | null>(null)
+  const [mappedPositionId, setMappedPositionId] = useState<number | null>(null)
   const preview = useWrite(async () => {
     const fd = new FormData()
     fd.append('file', file!)
@@ -210,11 +222,21 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
       p.set('ambiguousDateOrder', app.lang.startsWith('en') ? 'MDY' : 'DMY')
     }
     if (format === 'CSV' && institution) await api('PUT', '/import/mappings', { institution, mapping: clean })
-    return api<{ fileName: string; rows: PreviewRow[] }>('POST', `/import/preview?${p}`, fd)
-  }, (r) => { setFileName(r.fileName); setRows(r.rows.map((x) => ({ ...x, keep: !x.duplicate }))) })
-  const confirm = useWrite(() => api<{ created: number }>('POST', '/import/confirm', { positionId, fileName, rows: rows!.filter((r) => r.keep) }), () => onDone())
+    return api<ImportPreview>('POST', `/import/preview?${p}`, fd)
+  }, (r) => {
+    setFileName(r.fileName)
+    setAccountRef(r.accountRef ?? null)
+    setMappedPositionId(r.mappedPositionId ?? null)
+    setRows(r.rows.map((x) => ({ ...x, action: defaultImportAction(x) })))
+  })
+  const confirm = useWrite(() => api<{ created: number; linked: number }>('POST', '/import/confirm', {
+    positionId, fileName, accountRef, readCount: rows!.length, rows: rows!.filter((r) => r.action !== 'SKIP'),
+  }), () => onDone())
   const set = (k: keyof Mapping) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setM({ ...m, [k]: k === 'skipRows' ? Number(e.target.value) : e.target.value })
-  const kept = rows?.filter((r) => r.keep).length ?? 0
+  const kept = rows?.filter((r) => r.action === 'IMPORT').length ?? 0
+  const linked = rows?.filter((r) => r.action === 'LINK').length ?? 0
+  const mapped = mappedPositionId != null ? positions.find((p) => p.positionId === mappedPositionId) : undefined
+  const matchLabel = (r: PreviewRow) => r.match ? t(`ops.match${r.match}`, { date: r.matchedDate ? app.fmt.date(r.matchedDate, 'short') : '' }) : null
   return (
     <div className="form">
       <ErrorBox error={preview.error ?? confirm.error} />
@@ -257,19 +279,31 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
             <Field label={t('ops.quantityColumn')}><input value={m.quantityColumn} onChange={set('quantityColumn')} /></Field>
             <Field label={t('ops.typeColumn')}><input value={m.typeColumn} onChange={set('typeColumn')} /></Field>
             <Field label={t('ops.commentColumn')}><input value={m.commentColumn} onChange={set('commentColumn')} /></Field>
+            <Field label={t('ops.idColumn')}><input value={m.idColumn} onChange={set('idColumn')} /></Field>
           </div>
         </>
       )}
       <div className="form-actions"><button className="btn" disabled={!file || preview.isPending} onClick={() => preview.mutate(undefined)}>{t('ops.preview')}</button></div>
       {rows && (
         <>
+          {accountRef && mappedPositionId != null && (
+            <p className="alert warn">{t('ops.accountMapped', { ref: accountRef, position: mapped ? `${mapped.accountName} › ${mapped.assetCode}` : `#${mappedPositionId}` })}</p>
+          )}
+          {rows.some((r) => r.matchedOperationId != null) && <p className="muted">{t('ops.linkHint')}</p>}
           <table className="data num">
-            <thead><tr><th><span className="sr-only">✓</span></th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th><th className="left">{t('app.comment')}</th></tr></thead>
+            <thead><tr><th className="left">{t('ops.action')}</th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th><th className="left">{t('app.comment')}</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={i} style={{ opacity: r.keep ? 1 : 0.5 }}>
-                  <td><input type="checkbox" checked={r.keep} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, keep: e.target.checked } : x)))} aria-label={r.comment ?? r.date} /></td>
-                  <td>{app.fmt.date(r.date, 'short')}{r.duplicate && <span className="sub loss">{t('ops.duplicate')}</span>}</td>
+                <tr key={i} style={{ opacity: r.action === 'SKIP' ? 0.5 : 1 }}>
+                  <td className="left">
+                    <select value={r.action} aria-label={`${t('ops.action')} ${r.comment ?? r.date}`}
+                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, action: e.target.value as ImportAction } : x)))}>
+                      <option value="IMPORT">{t('ops.actionIMPORT')}</option>
+                      {r.matchedOperationId != null && <option value="LINK">{t('ops.actionLINK')}</option>}
+                      <option value="SKIP">{t('ops.actionSKIP')}</option>
+                    </select>
+                  </td>
+                  <td>{app.fmt.date(r.date, 'short')}{r.match && <span className={`sub ${r.match === 'NEAR_DATE' ? 'muted' : 'loss'}`}>{matchLabel(r)}</span>}</td>
                   <td className="left">{app.label(r.operationTypeId)}</td>
                   <td className={tone(r.amount)}>{app.fmt.signedMoney(r.amount, undefined, OP_DIGITS)}</td>
                   <td>{r.quantity != null ? app.fmt.number(num(r.quantity), 8) : ''}</td>
@@ -278,7 +312,10 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
               ))}
             </tbody>
           </table>
-          <div className="form-actions"><button className="btn primary" disabled={kept === 0 || confirm.isPending} onClick={() => confirm.mutate(undefined)}>{t('ops.importN', { count: kept })}</button></div>
+          <div className="form-actions">
+            {linked > 0 && <span className="muted">{t('ops.linkN', { count: linked })}</span>}
+            <button className="btn primary" disabled={kept + linked === 0 || confirm.isPending} onClick={() => confirm.mutate(undefined)}>{t('ops.importN', { count: kept })}</button>
+          </div>
         </>
       )}
     </div>
