@@ -14,6 +14,7 @@ data class AppProperties(
     val auth: Auth = Auth(),
     val prices: Prices = Prices(),
     val jobs: Jobs = Jobs(),
+    val bankSync: BankSync = BankSync(),
 ) {
     data class Jwt(
         val secret: String = "",
@@ -32,6 +33,17 @@ data class AppProperties(
     data class Auth(val providers: Map<String, Provider> = emptyMap())
     data class Prices(val enabled: Boolean = true, val yahooBaseUrl: String = "https://query1.finance.yahoo.com")
     data class Jobs(val enabled: Boolean = true)
+    data class BankSync(val enableBanking: EnableBanking = EnableBanking())
+
+    /** Enable Banking (PSD2 account information): application id and the path of its private key (.pem). */
+    data class EnableBanking(
+        val appId: String = "",
+        val keyFile: String = "",
+        val baseUrl: String = "https://api.enablebanking.com",
+        val country: String = "FR",
+    ) {
+        val configured get() = appId.isNotBlank() && keyFile.isNotBlank()
+    }
 
     fun serverAdminEmails(): Set<String> =
         serverAdmins.split(',').map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()

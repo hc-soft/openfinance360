@@ -66,3 +66,7 @@ of360:
     yahoo-base-url: https://query1.finance.yahoo.com
   jobs:
     enabled: ${JOBS_ENABLED:true}
+  bank-sync:
+    enable-banking:
+      app-id: ${ENABLE_BANKING_APP_ID:}
+      key-file: ${ENABLE_BANKING_KEY_FILE:}

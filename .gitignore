@@ -31,6 +31,12 @@ replay_pid*
 .gradle/
 backend/build/
 deploy/.env
+# Private keys and bank credentials (Enable Banking .pem, certificates)
+*.pem
+*.key
+*.p12
+*.pfx
+deploy/secrets/
 deploy/backups/
 deploy/.built-commit
 .idea/

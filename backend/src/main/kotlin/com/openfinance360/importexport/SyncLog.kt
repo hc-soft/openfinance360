@@ -58,4 +58,18 @@ class SyncLog(private val jdbc: JdbcClient) {
                on conflict (bank_connection_id, external_id) do update set position_id = excluded.position_id, updated_at = now(), updated_by = excluded.updated_by""",
         ).args(ws.workspaceId, connectionId, accountRef.take(100), positionId, ws.actor, ws.actor).update()
     }
+
+    /** Opens a run of a bank connector; [finishRun] records what it did. */
+    fun startRun(ws: Ws, connectionId: Long, positionId: Long?): Long =
+        jdbc.sql(
+            """insert into sync_run (workspace_id, bank_connection_id, position_id, kind, created_by, updated_by)
+               values (?, ?, ?, 'SYNC', ?, ?) returning sync_run_id""",
+        ).args(ws.workspaceId, connectionId, positionId, ws.actor, ws.actor).query(Long::class.java).single()
+
+    fun finishRun(runId: Long, counts: RunCounts, success: Boolean, message: String?) {
+        jdbc.sql(
+            """update sync_run set finished_at = now(), read_count = ?, created_count = ?, linked_count = ?, skipped_count = ?,
+               success = ?, message = ?, updated_at = now() where sync_run_id = ?""",
+        ).args(counts.read, counts.created, counts.linked, counts.skipped, success, message?.take(2000), runId).update()
+    }
 }

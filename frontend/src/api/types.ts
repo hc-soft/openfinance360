@@ -166,3 +166,21 @@ export interface ProjectionResult {
   /** Average annualised return of each scenario over the horizon: current holdings alone, net of charges (null without value). */
   averageReturns: { scenario: Scenario; percentile: number; annualReturn: Dec | null }[]
 }
+
+// ---------------------------------------------------------------- bank synchronisation
+export type BankConnectionStatus = 'PENDING' | 'OK' | 'TO_RENEW' | 'ERROR' | 'DISABLED'
+export interface BankSyncStatus { enableBankingConfigured: boolean; redirectUrl: string; defaultCountry: string }
+export interface Aspsp { name: string; country: string; logo: string | null; maxConsentDays: number | null }
+export interface ExternalAccount {
+  externalAccountId: number; label: string | null; kind: string | null; currency: string | null; positionId: number | null; ignored: boolean
+  lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null
+}
+export interface BankConnection {
+  bankConnectionId: number; name: string; connector: string; institution: string | null; status: BankConnectionStatus
+  consentExpiresAt: string | null; lastSyncAt: string | null; lastError: string | null; accounts: ExternalAccount[]
+}
+export interface SyncRun {
+  syncRunId: number; bankConnectionId: number | null; positionId: number | null; kind: 'FILE' | 'SYNC'; fileName: string | null; startedAt: string
+  readCount: number; createdCount: number; linkedCount: number; skippedCount: number; success: boolean; message: string | null
+}
+export interface SyncResult { accounts: number; created: number; linked: number; errors: string[] }

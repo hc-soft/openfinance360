@@ -57,6 +57,11 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Bank synchronisation (deploy/INSTALL.md, section 9): the key file is read from ./secrets.
+      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
+      ENABLE_BANKING_KEY_FILE: /run/secrets/openfinance360/enable-banking.pem
+    volumes:
+      - ./secrets:/run/secrets/openfinance360:ro
 
   frontend:
     image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-frontend:${IMAGE_TAG:-latest}

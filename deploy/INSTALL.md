@@ -256,7 +256,7 @@ The running version is shown under the logo, top left (hover it for the interfac
 
 ## 9. Bank synchronisation (setup)
 
-Status: the import side (transaction ids, matching, import log) is in the app; the Enable Banking and Woob connectors come next. Gather what is below now so they can be switched on as soon as they ship.
+Status: file import with duplicate detection and the Enable Banking connector are available; the Woob connector comes next.
 
 | Institution | Accounts | Connector | What you need |
 | --- | --- | --- | --- |
@@ -276,10 +276,13 @@ Enable Banking is a licensed account-information provider. Its [terms](https://e
 2. Sign up at [enablebanking.com](https://enablebanking.com) and open **Control Panel › API applications**.
 3. Register an application: environment **Production**, a name (e.g. *OpenFinance360 home*), redirect URL `https://<your PUBLIC_URL host>/api/v1/bank-sync/enable-banking/callback`. Let the browser **generate the key**: a file `<application id>.pem` is downloaded. Keep it secret; it cannot be downloaded again ([Control Panel](https://enablebanking.com/docs/api/control-panel/)).
 4. Click **Activate by linking accounts**, choose Crédit Agricole (then BoursoBank if it is listed), and approve in your bank's app. The application shows *Restricted* / *Active*: expected, it can read only the accounts you linked ([own accounts](https://enablebanking.com/docs/api/linked-accounts/)).
-5. Note the **application ID**. Copy the `.pem` file next to `.env`, e.g. `deploy/secrets/enable-banking.pem`, readable only by you.
-6. In `.env` (used by the coming connector): `ENABLE_BANKING_APP_ID=<application id>` and `ENABLE_BANKING_KEY_FILE=./secrets/enable-banking.pem`.
+5. Note the **application ID**. Copy the `.pem` file to `deploy/secrets/enable-banking.pem` (that exact name; the folder is ignored by git). On Linux, let the container read it: `chmod 644 deploy/secrets/enable-banking.pem` (the container runs as uid 10001).
+6. In `deploy/.env`: `ENABLE_BANKING_APP_ID=<application id>`. Then `docker compose up -d`.
+7. In the app, **Bank connections** (administrators): **Connect a bank**, choose the bank, approve at the bank. Back in the app, choose for each account the position it goes into (e.g. *Livret A Hervé › LIVRET-A*), or tick **Ignore**, then **Synchronise now**.
 
-Your bank password never reaches the app: you sign in on the bank's site, the app receives a token. Banks ask to renew the consent every 90 to 180 days; the app will warn you before it expires.
+The first sync fetches the last 90 days, later ones the last 10 days again; lines already in the app (typed by hand or imported from a file) are recognised and matched rather than duplicated. A sync runs every morning at 06:30. Each run is listed at the bottom of the page.
+
+Your bank password never reaches the app: you sign in on the bank's site, the app receives a token. Banks ask to renew the consent every 90 to 180 days: 15 days before the end the connection shows **To renew**; click **Renew consent** (the account links are kept).
 
 The redirect is followed by your own browser, so a `*.ts.net` address reachable only on your tailnet is fine in principle: Enable Banking only requires `https://`. This has not been tested yet with a `ts.net` address; try it while linking the first account.
 
@@ -287,7 +290,7 @@ The redirect is followed by your own browser, so a `*.ts.net` address reachable 
 
 [Woob](https://gitlab.com/woob/woob) is an open-source library (LGPL) that signs in to the bank's website for you. It will run as an extra container of this Compose file; nothing to install on the PC.
 
-- Each login is stored **encrypted** in the database with a key that stays out of it: add `BANK_SECRET_KEY=` to `.env`, filled with `openssl rand -base64 32`. Back this key up separately (password manager): without it, stored logins are lost and must be typed again.
+- Each login is stored **encrypted** in the database with `ENCRYPTION_KEY` from `.env` (already required). Back this key up separately (password manager): without it, stored logins are lost and must be typed again.
 - Banks sometimes ask for an SMS or app confirmation; the app will show the request and wait for the code.
 - When a bank redesigns its website, its module can break until the Woob community fixes it; file import stays available meanwhile.
 
