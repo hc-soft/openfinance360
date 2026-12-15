@@ -33,16 +33,11 @@ data class AppProperties(
     data class Auth(val providers: Map<String, Provider> = emptyMap())
     data class Prices(val enabled: Boolean = true, val yahooBaseUrl: String = "https://query1.finance.yahoo.com")
     data class Jobs(val enabled: Boolean = true)
-    data class BankSync(val enableBanking: EnableBanking = EnableBanking())
+    data class BankSync(val woob: Woob = Woob())
 
-    /** Enable Banking (PSD2 account information): application id and the path of its private key (.pem). */
-    data class EnableBanking(
-        val appId: String = "",
-        val keyFile: String = "",
-        val baseUrl: String = "https://api.enablebanking.com",
-        val country: String = "FR",
-    ) {
-        val configured get() = appId.isNotBlank() && keyFile.isNotBlank()
+    /** The Woob bridge container (woob-bridge/), reachable on the Compose network only; empty url = off. */
+    data class Woob(val url: String = "", val token: String = "") {
+        val configured get() = url.isNotBlank()
     }
 
     fun serverAdminEmails(): Set<String> =

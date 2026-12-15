@@ -67,6 +67,6 @@ of360:
   jobs:
     enabled: ${JOBS_ENABLED:true}
   bank-sync:
-    enable-banking:
-      app-id: ${ENABLE_BANKING_APP_ID:}
-      key-file: ${ENABLE_BANKING_KEY_FILE:}
+    woob:
+      url: ${WOOB_URL:}
+      token: ${WOOB_BRIDGE_TOKEN:}

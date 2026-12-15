@@ -4,7 +4,6 @@ import com.openfinance360.common.AppProperties
 import com.openfinance360.security.Ws
 import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
-import org.springframework.http.ResponseEntity
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -17,46 +16,37 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
 
-data class BankSyncStatus(val enableBankingConfigured: Boolean, val redirectUrl: String, val defaultCountry: String, val source: CredentialSource)
-data class StartConnection(val aspsp: String, val country: String? = null, val connectionId: Long? = null)
+data class BankSyncStatus(val woobConfigured: Boolean)
 data class AccountLink(val positionId: Long? = null, val ignored: Boolean = false)
 
 @RestController
 @RequestMapping("/api/v1/bank-sync")
-class BankSyncController(private val service: BankSyncService, private val settings: BankSyncSettingsService) {
+class BankSyncController(private val service: BankSyncService) {
     @GetMapping("/status")
     fun status(ws: Ws): BankSyncStatus {
-        val s = settings.get(ws)
-        return BankSyncStatus(service.configured(ws.workspaceId), service.redirectUrl, settings.country(ws.workspaceId), s.source)
+        ws.requireAdmin()
+        return BankSyncStatus(service.configured)
     }
 
-    /** The workspace's own Enable Banking application (the private key is never returned). */
-    @GetMapping("/settings")
-    fun getSettings(ws: Ws) = settings.get(ws)
+    /** The banks offered and the login fields each one asks for. */
+    @GetMapping("/woob/modules")
+    fun modules(ws: Ws) = service.modules(ws)
 
-    @PutMapping("/settings")
-    fun putSettings(ws: Ws, @RequestBody req: BankSyncSettingsRequest) = settings.update(ws, req)
-
-    @GetMapping("/enable-banking/aspsps")
-    fun aspsps(ws: Ws, @RequestParam(required = false) country: String?) = service.aspsps(ws, country ?: settings.country(ws.workspaceId))
-
-    /** Starts a consent: the browser goes to the returned URL (the bank), then comes back to the callback. */
-    @PostMapping("/enable-banking/start")
-    fun start(ws: Ws, @RequestBody req: StartConnection) =
-        mapOf("url" to service.start(ws, req.aspsp, req.country ?: settings.country(ws.workspaceId), req.connectionId))
-
-    /** The bank's redirect. No user session here: the one-time state identifies the connection. */
-    @GetMapping("/enable-banking/callback")
-    fun callback(@RequestParam(required = false) code: String?, @RequestParam(required = false) state: String?, @RequestParam(required = false) error: String?): ResponseEntity<Void> =
-        ResponseEntity.status(HttpStatus.FOUND).location(URI.create(service.callback(code, state, error))).build()
+    /** Saves the login and lists the accounts; the answer may carry what the bank asks for (a code). */
+    @PostMapping("/connections")
+    fun create(ws: Ws, @RequestBody req: NewConnection) = service.create(ws, req)
 
     @GetMapping("/connections")
     fun connections(ws: Ws) = service.connections(ws)
 
+    @PutMapping("/connections/{id}/credentials")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun credentials(ws: Ws, @PathVariable id: Long, @RequestBody req: Credentials) = service.updateCredentials(ws, id, req)
+
+    /** Synchronises now; `answers` carries the code the bank asked for (or `resume` after a validation in its app). */
     @PostMapping("/connections/{id}/sync")
-    fun sync(ws: Ws, @PathVariable id: Long) = service.sync(ws, id)
+    fun sync(ws: Ws, @PathVariable id: Long, @RequestBody(required = false) req: SyncRequest?) = service.sync(ws, id, req?.answers.orEmpty())
 
     @DeleteMapping("/connections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -66,11 +56,15 @@ class BankSyncController(private val service: BankSyncService, private val setti
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun link(ws: Ws, @PathVariable id: Long, @RequestBody req: AccountLink) = service.updateAccount(ws, id, req.positionId, req.ignored)
 
+    /** Creates the account and asset for a bank account and links it; returns the new position id. */
+    @PostMapping("/accounts/{id}/create")
+    fun createFromBank(ws: Ws, @PathVariable id: Long, @RequestBody req: CreateFromBank) = mapOf("positionId" to service.createFromBank(ws, id, req))
+
     @GetMapping("/runs")
     fun runs(ws: Ws, @RequestParam(defaultValue = "30") limit: Int) = service.runs(ws, limit)
 }
 
-/** Daily synchronisation, early morning (banks limit unattended access to a few calls a day). */
+/** Daily synchronisation, early morning. */
 @Component
 class BankSyncJob(private val service: BankSyncService, private val props: AppProperties) {
     private val log = LoggerFactory.getLogger(javaClass)

@@ -57,11 +57,19 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      # Bank synchronisation (deploy/INSTALL.md, section 9): the key file is read from ./secrets.
-      ENABLE_BANKING_APP_ID: ${ENABLE_BANKING_APP_ID:-}
-      ENABLE_BANKING_KEY_FILE: /run/secrets/openfinance360/enable-banking.pem
-    volumes:
-      - ./secrets:/run/secrets/openfinance360:ro
+      # Bank synchronisation through the woob container (deploy/INSTALL.md, section 9).
+      WOOB_URL: http://woob:8090
+      WOOB_BRIDGE_TOKEN: ${WOOB_BRIDGE_TOKEN:-}
+
+  # Signs in to the banks' websites with Woob for the backend; no port is published.
+  woob:
+    image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-woob-bridge:${IMAGE_TAG:-latest}
+    build:
+      context: ../woob-bridge
+    restart: unless-stopped
+    environment:
+      WOOB_BRIDGE_TOKEN: ${WOOB_BRIDGE_TOKEN:-}
+      TZ: ${TZ:-Europe/Paris}
 
   frontend:
     image: ${IMAGE_REGISTRY:-ghcr.io/hc-soft/openfinance360}-frontend:${IMAGE_TAG:-latest}

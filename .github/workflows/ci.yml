@@ -46,9 +46,23 @@ jobs:
       - run: npm run build
       - run: npm test
 
+  woob-bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: woob-bridge
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      # The same Woob commit as the image.
+      - run: pip install "https://gitlab.com/woob/woob/-/archive/$(sed -n 's/^ARG WOOB_REF=//p' Dockerfile)/woob.tar.gz"
+      - run: python -m unittest discover -s tests -v
+
   e2e:
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    needs: [backend, frontend, woob-bridge]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -95,7 +109,7 @@ jobs:
       packages: write
     strategy:
       matrix:
-        image: [backend, frontend]
+        image: [backend, frontend, woob-bridge]
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-buildx-action@v3

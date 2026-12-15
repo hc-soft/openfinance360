@@ -169,21 +169,22 @@ export interface ProjectionResult {
 
 // ---------------------------------------------------------------- bank synchronisation
 export type BankConnectionStatus = 'PENDING' | 'OK' | 'TO_RENEW' | 'ERROR' | 'DISABLED'
-export type CredentialSource = 'WORKSPACE' | 'SERVER' | 'NONE'
-export interface BankSyncStatus { enableBankingConfigured: boolean; redirectUrl: string; defaultCountry: string; source: CredentialSource }
-/** The workspace's own Enable Banking application; the private key itself is never sent back. */
-export interface BankSyncSettings { appId: string | null; keySet: boolean; country: string | null; source: CredentialSource; serverConfigured: boolean }
-export interface Aspsp { name: string; country: string; logo: string | null; maxConsentDays: number | null }
+export interface BankSyncStatus { woobConfigured: boolean }
+export interface WoobField { name: string; label: string; secret: boolean; required: boolean; default: string | null; choices: { value: string; label: string }[] | null; regexp: string | null }
+export interface WoobModule { name: string; label: string; fields: WoobField[] }
+/** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
+export interface WoobPrompt { kind: 'CODE' | 'APP' | string; message: string; fields: string[] }
 export interface ExternalAccount {
   externalAccountId: number; label: string | null; kind: string | null; currency: string | null; positionId: number | null; ignored: boolean
   lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null
+  suggestedAccountType: string; suggestedAssetClass: string
 }
 export interface BankConnection {
-  bankConnectionId: number; name: string; connector: string; institution: string | null; status: BankConnectionStatus
-  consentExpiresAt: string | null; lastSyncAt: string | null; lastError: string | null; accounts: ExternalAccount[]
+  bankConnectionId: number; name: string; connector: string; module: string | null; status: BankConnectionStatus
+  lastSyncAt: string | null; lastError: string | null; prompt: WoobPrompt | null; fields: Record<string, string>; accounts: ExternalAccount[]
 }
 export interface SyncRun {
   syncRunId: number; bankConnectionId: number | null; positionId: number | null; kind: 'FILE' | 'SYNC'; fileName: string | null; startedAt: string
   readCount: number; createdCount: number; linkedCount: number; skippedCount: number; success: boolean; message: string | null
 }
-export interface SyncResult { accounts: number; created: number; linked: number; errors: string[] }
+export interface SyncResult { accounts: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null }

@@ -200,7 +200,7 @@ server {
 
 ### 5.1 HTTPS on a home PC with Tailscale (no domain, nothing opened to the internet)
 
-[Tailscale](https://tailscale.com) builds a private network (a *tailnet*) between your own devices and gives the PC a name such as `pc-herve.tail1234.ts.net`. `tailscale serve` puts a valid HTTPS certificate in front of the app, reachable only from your devices. Bank synchronisation with Enable Banking needs this (its redirect URL must start with `https://`).
+[Tailscale](https://tailscale.com) builds a private network (a *tailnet*) between your own devices and gives the PC a name such as `pc-herve.tail1234.ts.net`. `tailscale serve` puts a valid HTTPS certificate in front of the app, reachable only from your devices.
 
 1. Create a free Tailscale account and install Tailscale on the PC and on every device that will open the app (phone, laptop). Sign in with the same account on each.
 2. In the [admin console](https://login.tailscale.com/admin/dns), page **DNS**: keep **MagicDNS** on, then under **HTTPS Certificates** select **Enable HTTPS**. Machine names end up in a public certificate log: rename the PC first if its name says too much ([Tailscale: Enabling HTTPS](https://tailscale.com/docs/how-to/set-up-https-certificates)).
@@ -256,45 +256,33 @@ The running version is shown under the logo, top left (hover it for the interfac
 
 ## 9. Bank synchronisation (setup)
 
-Status: file import with duplicate detection and the Enable Banking connector are available; the Woob connector comes next.
+The app signs in to your banks' websites with [Woob](https://woob.tech), an open-source library (LGPL) maintained by a community and used by French account aggregators. It runs in the `woob` container of this Compose file: nothing to install on the PC, nothing published on the network (only the backend talks to it).
 
-| Institution | Accounts | Connector | What you need |
+| Institution | Accounts | Woob module | Login to enter |
 | --- | --- | --- | --- |
-| Crédit Agricole | Current accounts, Livret A, LDDS, Livret Sociétaire | Enable Banking | Your usual online-banking login, once per consent |
-| BoursoBank | Current account, savings, Bourso+, term deposit | Enable Banking if listed, else Woob `boursorama` | Client number and password |
-| BoursoBank | PEA, life insurance | Woob `boursorama` | Same login |
-| Linxea Spirit 2 | Life insurance (insurer Spirica) | Woob `spirica` | Login of the **Spirica** customer area (create it on the Spirica site if you only use Linxea's) |
-| CIC Épargne Salariale | PERCO, profit sharing | Woob `cmes` | Login of cic-epargnesalariale.fr |
-| Crédit Agricole | Confluence life insurance | File import | Export or statement from the website |
+| Crédit Agricole | Current accounts, Livret A, LDDS, Livret Sociétaire; Confluence balance only (no fund detail) | `cragr` | Regional bank, 11-digit identifier, 6-digit personal code |
+| BoursoBank | Current account, savings, PEA, life insurance | `boursorama` | Client number and password |
+| Linxea Spirit 2 | Life insurance (insurer Spirica) | `spirica` | Login of the **Spirica** customer area (create it on the Spirica site if you only use Linxea's) |
+| CIC Épargne Salariale | PERCO, profit sharing | `cmes` | Login of cic-epargnesalariale.fr |
 | Management companies | SCPI | File import or manual | Quarterly statements |
 
-### 9.1 Enable Banking (PSD2, free for personal use)
+### 9.1 Connect a bank
 
-Enable Banking is a licensed account-information provider. Its [terms](https://enablebanking.com/terms) open the production environment to "the personal use of private individuals"; no company and no contract are needed for your own accounts.
+1. `docker compose up -d --build` builds and starts the `woob` container with the others.
+2. In the app, **Bank connections** (workspace administrators): **Add a bank**, choose it, type the login asked for, then **Sign in**.
+3. If the bank asks for a code (SMS, e-mail) the page shows a field: type the code and **Send**. If it asks for a validation in its app, validate there, then click **I validated it**.
+4. The bank's accounts are listed with their balance. For each one, choose where it is recorded (e.g. *Livret A Hervé › LIVRET-A*), or **Create** the account and asset from what the bank sent (name, type and currency prefilled; choose the holder, and reuse an asset such as the shared Livret A if you want), or tick **Ignore**.
+5. **Synchronise now**. The first sync reads the last 90 days, later ones the last 10 days again; lines already in the app (typed by hand or imported from a file) are recognised and matched rather than duplicated. A sync runs every morning at 06:30 and each run is listed at the bottom of the page.
 
-1. Get the HTTPS address of the app first (section 5.1).
-2. Sign up at [enablebanking.com](https://enablebanking.com) and open **Control Panel › API applications**.
-3. Register an application: environment **Production**, a name (e.g. *OpenFinance360 home*), redirect URL `https://<your PUBLIC_URL host>/api/v1/bank-sync/enable-banking/callback`. Let the browser **generate the key**: a file `<application id>.pem` is downloaded. Keep it secret; it cannot be downloaded again ([Control Panel](https://enablebanking.com/docs/api/control-panel/)).
-4. Click **Activate by linking accounts**, choose Crédit Agricole (then BoursoBank if it is listed), and approve in your bank's app. The application shows *Restricted* / *Active*: expected, it can read only the accounts you linked ([own accounts](https://enablebanking.com/docs/api/linked-accounts/)).
-5. Note the **application ID**. Then give the application to the app, in one of two ways:
-   - **In the app (recommended)**: **Bank connections › Enable Banking application › Edit** (workspace administrators). Enter the application ID and upload the `.pem` file. The key is stored encrypted with `ENCRYPTION_KEY` and is never shown again; **Remove the key** deletes it. Each workspace can have its own application; the default country of the bank list is set there too.
-   - **On the server** (used by every workspace that has no application of its own): copy the `.pem` file to `deploy/secrets/enable-banking.pem` (that exact name; the folder is ignored by git; on Linux `chmod 644` it, the container runs as uid 10001), set `ENABLE_BANKING_APP_ID=<application id>` in `deploy/.env`, then `docker compose up -d`.
-6. A workspace's own application takes precedence over the server's. Consents are tied to the application that created them: after switching to another application, click **Renew consent** on each connection.
-7. In the app, **Bank connections** (administrators): **Connect a bank**, choose the bank, approve at the bank. Back in the app, choose for each account the position it goes into (e.g. *Livret A Hervé › LIVRET-A*), or tick **Ignore**, then **Synchronise now**.
+**Logins and security.** Each login is stored **encrypted** in the database with `ENCRYPTION_KEY` from `.env` and is never shown again (**Login** on a connection replaces it; empty fields keep the stored value). Back `ENCRYPTION_KEY` up separately (password manager): without it, stored logins are lost and must be typed again. The website session (cookies that make the bank trust the device) is kept encrypted too, so codes are asked for rarely. Optional: set `WOOB_BRIDGE_TOKEN` in `.env` (e.g. `openssl rand -hex 32`) so that only the backend can call the `woob` container.
 
-The first sync fetches the last 90 days, later ones the last 10 days again; lines already in the app (typed by hand or imported from a file) are recognised and matched rather than duplicated. A sync runs every morning at 06:30. Each run is listed at the bottom of the page.
+**When the bank asks again.** The morning sync cannot type a code: when the bank wants one, the connection shows **Confirmation needed**; click **Synchronise now** and follow the request.
 
-Your bank password never reaches the app: you sign in on the bank's site, the app receives a token. Banks ask to renew the consent every 90 to 180 days: 15 days before the end the connection shows **To renew**; click **Renew consent** (the account links are kept).
+**When a module breaks.** Banks redesign their websites; the module then fails (the error is shown on the connection) until the Woob community fixes it. To pick up fixes, set a newer commit of [gitlab.com/woob/woob](https://gitlab.com/woob/woob/-/commits/master) in `WOOB_REF` (`woob-bridge/Dockerfile`), then `docker compose build woob && docker compose up -d`. File import stays available meanwhile.
 
-The redirect is followed by your own browser, so a `*.ts.net` address reachable only on your tailnet is fine in principle: Enable Banking only requires `https://`. This has not been tested yet with a `ts.net` address; try it while linking the first account.
+### 9.2 Why not PSD2 (Enable Banking)
 
-### 9.2 Woob (life insurance, PEA, employee savings)
-
-[Woob](https://gitlab.com/woob/woob) is an open-source library (LGPL) that signs in to the bank's website for you. It will run as an extra container of this Compose file; nothing to install on the PC.
-
-- Each login is stored **encrypted** in the database with `ENCRYPTION_KEY` from `.env` (already required). Back this key up separately (password manager): without it, stored logins are lost and must be typed again.
-- Banks sometimes ask for an SMS or app confirmation; the app will show the request and wait for the code.
-- When a bank redesigns its website, its module can break until the Woob community fixes it; file import stays available meanwhile.
+An Enable Banking connector was tried first (licensed PSD2 provider, no password stored). With Crédit Agricole it only exposed current accounts: PSD2 obliges banks to open payment accounts only, not savings, life insurance or PEA. It was removed in favour of Woob.
 
 ### 9.3 File import (always available)
 

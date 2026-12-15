@@ -21,7 +21,7 @@ Nothing is sent to the authors of OpenFinance360. There is no analytics, trackin
 Only those the person running the instance enables:
 
 - **Sign-in providers** (Google, Microsoft, Facebook, LinkedIn or an OpenID Connect server), to sign users in.
-- **Enable Banking** (licensed account-information service provider), to read the bank accounts a user explicitly consents to share, under PSD2. The bank password is entered on the bank's own site and never reaches the instance. The consent can be withdrawn at any time from the instance (Bank connections › Remove) or from the bank.
+- **The websites of the banks** an administrator connects, signed in to with the login they entered (through the open-source Woob library, running on the instance itself), to read balances and transactions. The login is stored encrypted on the instance and can be removed at any time (Bank connections › Remove).
 - **Yahoo Finance**, to fetch market prices (no personal data is sent).
 - **The SMTP server** configured by the administrator, to send summary e-mails.
 
