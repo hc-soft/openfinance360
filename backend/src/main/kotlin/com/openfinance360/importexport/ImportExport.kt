@@ -35,10 +35,33 @@ import java.time.LocalDate
 
 data class PreviewRow(
     val date: LocalDate, val amount: BigDecimal, val quantity: BigDecimal?, val operationTypeId: Long, val operationTypeCode: String,
-    val comment: String?, val duplicate: Boolean,
+    val comment: String?,
+    /** A certain duplicate (same id, fingerprint, or same day and amount): not imported by default. */
+    val duplicate: Boolean,
+    val externalId: String? = null,
+    val importHash: String? = null,
+    /** The label as read from the file, kept on the operation even if the comment is edited later. */
+    val bankLabel: String? = null,
+    /** How the line matched an existing operation (MatchKind), or null for a new line. */
+    val match: String? = null,
+    val matchedOperationId: Long? = null,
+    val matchedDate: LocalDate? = null,
+    /** On confirm: IMPORT (default) creates the operation, LINK stores the line's ids on the matched one. */
+    val action: String? = null,
 )
-data class Preview(val fileName: String, val rows: List<PreviewRow>)
-data class ConfirmImport(val positionId: Long, val fileName: String, val rows: List<PreviewRow>)
+data class Preview(
+    val fileName: String, val rows: List<PreviewRow>,
+    /** The institution account number found in the file (OFX ACCTID). */
+    val accountRef: String? = null,
+    /** The position that account was imported into last time, when it differs from the chosen one. */
+    val mappedPositionId: Long? = null,
+)
+data class ConfirmImport(
+    val positionId: Long, val fileName: String, val rows: List<PreviewRow>,
+    val accountRef: String? = null,
+    /** Lines in the file, for the import log (defaults to the lines sent). */
+    val readCount: Int? = null,
+)
 data class SavedMapping(val institution: String, val mapping: CsvMapping)
 
 @RestController
@@ -49,6 +72,7 @@ class ImportController(
     private val operations: OperationService,
     private val jdbc: JdbcClient,
     private val mapper: ObjectMapper,
+    private val syncLog: SyncLog,
 ) {
     /** Reads a file (CSV with a mapping, QIF, OFX/QFX) and flags operations that already exist. */
     @PostMapping("/preview", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -81,26 +105,45 @@ class ImportController(
             throw BadRequestException("parse_error", e.message ?: "Unreadable file")
         }
         val types = lists.values(ws.workspaceId, "OPERATION_TYPE")
-        val existing = operations.list(ws, OperationFilter(positionId = positionId, limit = 10000)).map { it.operationDate to it.amount.stripTrailingZeros() }.toMutableList()
-        return Preview(file.originalFilename ?: "import", rows.map { r ->
+        val incoming = rows.map { IncomingLine(it.date, it.amount, it.comment, it.externalId) }
+        val hashes = Dedup.hashes(incoming)
+        val matches = Dedup.match(incoming, hashes, syncLog.existingLines(ws, positionId))
+        val accountRef = if (format.uppercase() in setOf("OFX", "QFX")) Parsers.ofxAccountId(text) else null
+        val mapped = accountRef?.let { syncLog.positionForFileAccount(ws, it) }
+            ?.takeIf { it != positionId && runCatching { permissions.requireWritePosition(ws, it) }.isSuccess }
+        return Preview(file.originalFilename ?: "import", rows.mapIndexed { i, r ->
             val type = r.typeCode?.let { t -> types.firstOrNull { v -> v.code.equals(t, true) || v.labels.values.any { it.equals(t, true) } } }
                 ?: types.first { it.code == if (r.amount.signum() >= 0) OpType.DEPOSIT else OpType.WITHDRAWAL }
-            val key = r.date to r.amount.stripTrailingZeros()
-            val dup = existing.remove(key)
-            PreviewRow(r.date, r.amount, r.quantity, type.listValueId, type.code, r.comment, dup)
-        })
+            val m = matches[i]
+            PreviewRow(
+                r.date, r.amount, r.quantity, type.listValueId, type.code, r.comment, m?.kind?.certain == true,
+                r.externalId, hashes[i], r.comment, m?.kind?.name, m?.operationId, m?.date,
+            )
+        }, accountRef, mapped)
     }
 
+    /**
+     * Creates the kept lines, or for a line the user recognised as an existing operation (LINK), stores the
+     * line's ids on that operation so the next import of the same line is a certain duplicate.
+     */
     @PostMapping("/confirm")
     @Transactional
     fun confirm(ws: Ws, @RequestBody req: ConfirmImport): Map<String, Int> {
         permissions.requireWritePosition(ws, req.positionId)
-        var n = 0
-        for (r in req.rows) {
-            operations.create(ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, comment = r.comment ?: "import"), "IMPORT", req.fileName)
-            n++
+        val toLink = req.rows.filter { it.action.equals("LINK", true) && it.matchedOperationId != null }
+        val toCreate = req.rows - toLink.toSet()
+        val runId = syncLog.fileRun(ws, req.positionId, req.fileName, RunCounts(maxOf(req.readCount ?: 0, req.rows.size), toCreate.size, toLink.size))
+        for (r in toLink) {
+            if (!syncLog.tag(ws, req.positionId, r.matchedOperationId!!, r.externalId, r.importHash, r.bankLabel, null)) {
+                throw BadRequestException("unknown_operation", "The matched operation is not on this position")
+            }
         }
-        return mapOf("created" to n)
+        for (r in toCreate) {
+            val created = operations.create(ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, comment = r.comment ?: "import"), "IMPORT", req.fileName)
+            syncLog.tag(ws, req.positionId, created.first().operationId, r.externalId, r.importHash, r.bankLabel, runId)
+        }
+        req.accountRef?.let { syncLog.rememberFileAccount(ws, it, req.positionId) }
+        return mapOf("created" to toCreate.size, "linked" to toLink.size)
     }
 
     @GetMapping("/mappings")

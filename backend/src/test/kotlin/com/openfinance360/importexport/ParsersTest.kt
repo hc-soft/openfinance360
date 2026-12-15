@@ -45,4 +45,22 @@ class ParsersTest {
         assertEquals("INTEREST", row.typeCode)
         assertEquals("Bank · Year 2025", row.comment)
     }
+
+    @Test
+    fun `OFX keeps the transaction id and the account number`() {
+        val ofx = """OFXHEADER:100
+<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKACCTFROM><BANKID>40618<ACCTID>00012345678<ACCTTYPE>SAVINGS</BANKACCTFROM>
+<BANKTRANLIST><STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20260115<TRNAMT>100.00<FITID>ABC123<NAME>VIR LIVRET</STMTTRN></BANKTRANLIST>
+</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>"""
+        val row = Parsers.ofx(ofx).single()
+        assertEquals("ABC123", row.externalId)
+        assertEquals(BigDecimal("100.00"), row.amount)
+        assertEquals("00012345678", Parsers.ofxAccountId(ofx))
+    }
+
+    @Test
+    fun `CSV reads an optional transaction id column`() {
+        val rows = Parsers.csv("Date;Montant;Id\n15/01/2026;10,00;X1\n16/01/2026;5,00;\n", CsvMapping(idColumn = "Id"))
+        assertEquals(listOf("X1", null), rows.map { it.externalId })
+    }
 }
