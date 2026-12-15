@@ -198,6 +198,30 @@ server {
 }
 ```
 
+### 5.1 HTTPS on a home PC with Tailscale (no domain, nothing opened to the internet)
+
+[Tailscale](https://tailscale.com) builds a private network (a *tailnet*) between your own devices and gives the PC a name such as `pc-herve.tail1234.ts.net`. `tailscale serve` puts a valid HTTPS certificate in front of the app, reachable only from your devices. Bank synchronisation with Enable Banking needs this (its redirect URL must start with `https://`).
+
+1. Create a free Tailscale account and install Tailscale on the PC and on every device that will open the app (phone, laptop). Sign in with the same account on each.
+2. In the [admin console](https://login.tailscale.com/admin/dns), page **DNS**: keep **MagicDNS** on, then under **HTTPS Certificates** select **Enable HTTPS**. Machine names end up in a public certificate log: rename the PC first if its name says too much ([Tailscale: Enabling HTTPS](https://tailscale.com/docs/how-to/set-up-https-certificates)).
+3. On the PC, in a terminal: `tailscale serve --bg 8080` (8080 = `HTTP_PORT`). It prints the address, e.g. `https://pc-herve.tail1234.ts.net`. `tailscale serve status` shows it, `tailscale serve reset` removes it ([Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)).
+4. Set `PUBLIC_URL=https://pc-herve.tail1234.ts.net` in `.env`, then `docker compose up -d`.
+5. Add `https://pc-herve.tail1234.ts.net/login/oauth2/code/<provider>` as a redirect URI at each sign-in provider (section 3), next to the old one.
+
+Do not use `tailscale funnel`: it publishes the app on the internet.
+
+**Alternatives**
+
+| Tool | What it does | Reach | HTTPS certificate | Fits here when |
+| --- | --- | --- | --- | --- |
+| Tailscale (`serve`) | WireGuard mesh, hosted control server | Your devices only | Yes, `*.ts.net`, automatic | Default choice: nothing exposed, no domain to buy |
+| [Headscale](https://github.com/juanfont/headscale) | Self-hosted Tailscale control server, same clients | Your devices only | Bring your own | You refuse any hosted control server; needs a small public server |
+| [NetBird](https://netbird.io) | Open-source WireGuard mesh, hosted or self-hosted | Your devices only | Not built in (add Caddy + a domain) | You want an open-source stack end to end |
+| [ZeroTier](https://www.zerotier.com) | Virtual LAN between devices | Your devices only | Not built in | You already use it |
+| [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) | Outbound tunnel to Cloudflare's edge | **Public** (add Cloudflare Access to restrict) | Yes, on your own domain | You need access without a VPN app, and own a domain |
+| [ngrok](https://ngrok.com) | Public tunnel | **Public** | Yes, ngrok domain | Quick tests only |
+| Caddy / nginx + own domain | Reverse proxy (section 5) | LAN, or public with port forwarding | Yes (Let's Encrypt) | A server with a domain |
+
 ## 6. First sign-in
 
 1. Open `PUBLIC_URL` and sign in with an e-mail listed in `SERVER_ADMIN_EMAILS`. A first workspace is created for you.
@@ -230,7 +254,48 @@ docker compose pull && docker compose up -d --wait
 
 The running version is shown under the logo, top left (hover it for the interface and server build dates). A released image shows `0.2.0`; an image built from a commit (`latest` from `main`, or `docker compose up --build` from a clone) shows `0.2.0+<commit>`, e.g. `0.2.0+b465411`. A build without the repository's `.git` shows `0.2.0-dev`.
 
-## 9. Troubleshooting
+## 9. Bank synchronisation (setup)
+
+Status: the import side (transaction ids, matching, import log) is in the app; the Enable Banking and Woob connectors come next. Gather what is below now so they can be switched on as soon as they ship.
+
+| Institution | Accounts | Connector | What you need |
+| --- | --- | --- | --- |
+| Crédit Agricole | Current accounts, Livret A, LDDS, Livret Sociétaire | Enable Banking | Your usual online-banking login, once per consent |
+| BoursoBank | Current account, savings, Bourso+, term deposit | Enable Banking if listed, else Woob `boursorama` | Client number and password |
+| BoursoBank | PEA, life insurance | Woob `boursorama` | Same login |
+| Linxea Spirit 2 | Life insurance (insurer Spirica) | Woob `spirica` | Login of the **Spirica** customer area (create it on the Spirica site if you only use Linxea's) |
+| CIC Épargne Salariale | PERCO, profit sharing | Woob `cmes` | Login of cic-epargnesalariale.fr |
+| Crédit Agricole | Confluence life insurance | File import | Export or statement from the website |
+| Management companies | SCPI | File import or manual | Quarterly statements |
+
+### 9.1 Enable Banking (PSD2, free for personal use)
+
+Enable Banking is a licensed account-information provider. Its [terms](https://enablebanking.com/terms) open the production environment to "the personal use of private individuals"; no company and no contract are needed for your own accounts.
+
+1. Get the HTTPS address of the app first (section 5.1).
+2. Sign up at [enablebanking.com](https://enablebanking.com) and open **Control Panel › API applications**.
+3. Register an application: environment **Production**, a name (e.g. *OpenFinance360 home*), redirect URL `https://<your PUBLIC_URL host>/api/v1/bank-sync/enable-banking/callback`. Let the browser **generate the key**: a file `<application id>.pem` is downloaded. Keep it secret; it cannot be downloaded again ([Control Panel](https://enablebanking.com/docs/api/control-panel/)).
+4. Click **Activate by linking accounts**, choose Crédit Agricole (then BoursoBank if it is listed), and approve in your bank's app. The application shows *Restricted* / *Active*: expected, it can read only the accounts you linked ([own accounts](https://enablebanking.com/docs/api/linked-accounts/)).
+5. Note the **application ID**. Copy the `.pem` file next to `.env`, e.g. `deploy/secrets/enable-banking.pem`, readable only by you.
+6. In `.env` (used by the coming connector): `ENABLE_BANKING_APP_ID=<application id>` and `ENABLE_BANKING_KEY_FILE=./secrets/enable-banking.pem`.
+
+Your bank password never reaches the app: you sign in on the bank's site, the app receives a token. Banks ask to renew the consent every 90 to 180 days; the app will warn you before it expires.
+
+The redirect is followed by your own browser, so a `*.ts.net` address reachable only on your tailnet is fine in principle: Enable Banking only requires `https://`. This has not been tested yet with a `ts.net` address; try it while linking the first account.
+
+### 9.2 Woob (life insurance, PEA, employee savings)
+
+[Woob](https://gitlab.com/woob/woob) is an open-source library (LGPL) that signs in to the bank's website for you. It will run as an extra container of this Compose file; nothing to install on the PC.
+
+- Each login is stored **encrypted** in the database with a key that stays out of it: add `BANK_SECRET_KEY=` to `.env`, filled with `openssl rand -base64 32`. Back this key up separately (password manager): without it, stored logins are lost and must be typed again.
+- Banks sometimes ask for an SMS or app confirmation; the app will show the request and wait for the code.
+- When a bank redesigns its website, its module can break until the Woob community fixes it; file import stays available meanwhile.
+
+### 9.3 File import (always available)
+
+**Account page › Operations › Import**: CSV (with a saved column mapping per institution), QIF or OFX. Lines already imported are recognised by their transaction id or fingerprint; a line that matches an operation typed by hand can be **matched** to it instead of imported twice.
+
+## 10. Troubleshooting
 
 - `docker compose logs backend` shows sign-in, price update and e-mail errors.
 - Sign-in loops back to the login page: check `PUBLIC_URL` (scheme and host) and that the proxy sends `X-Forwarded-Proto https`.
