@@ -46,3 +46,4 @@ deploy/.built-commit
 !.vscode/extensions.json
 !.vscode/settings.json
 backend/bin/
+__pycache__/
