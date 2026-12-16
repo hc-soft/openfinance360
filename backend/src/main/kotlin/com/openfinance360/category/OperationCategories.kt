@@ -187,6 +187,20 @@ class OperationCategoryService(private val jdbc: JdbcClient, private val lists: 
         return id
     }
 
+    /**
+     * Category of a QIF transaction field, which may end with "/Class": the whole text when it is a
+     * known category (names may contain '/'), else the part before the last '/' when that is known,
+     * else the whole text, created.
+     */
+    @Transactional
+    fun resolveQifField(ws: Ws, field: String, kind: CategoryKind, cache: MutableMap<String, Long> = mutableMapOf()): Long? {
+        val known = list(ws.workspaceId).associate { it.path.lowercase() to it.categoryId }
+        fun key(p: String) = p.split(':').map { it.trim() }.filter { it.isNotEmpty() }.joinToString(":").lowercase()
+        known[key(field)]?.let { return it }
+        if (field.contains('/')) known[key(field.substringBeforeLast('/'))]?.let { return it }
+        return resolvePath(ws, field, kind, cache)
+    }
+
     /** Imports a QIF category list (!Type:Cat): creates the categories that do not exist yet. */
     @Transactional
     fun importQif(ws: Ws, text: String): CategoryImportResult {

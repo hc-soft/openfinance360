@@ -64,19 +64,21 @@ class OperationCategoriesIT : IntegrationTest() {
     @Test
     fun `QIF category list and categorised lines are imported`() {
         val admin = newWorkspace()
-        val qif = "!Type:Cat\nNSalaire\nI\n^\nNAlimentation:Restaurant\nE\n^\n".toByteArray()
+        val qif = "!Type:Cat\nNSalaire\nI\n^\nNAlimentation:Restaurant\nE\n^\nNAuto/moto:Carburant\nE\n^\n".toByteArray()
         val res = mvc.perform(
             MockMvcRequestBuilders.multipart("/api/v1/categories/import").file(MockMultipartFile("file", "categories.qif", "text/plain", qif))
                 .header("Authorization", "Bearer ${admin.token}").header(WORKSPACE_HEADER, admin.workspaceId.toString()),
         ).andReturn().response
         assertEquals(200, res.status, res.contentAsString)
-        assertEquals(3, get(admin, "/api/v1/categories").size()) // Salaire, Alimentation, Alimentation:Restaurant
+        assertEquals(5, get(admin, "/api/v1/categories").size()) // Salaire, Alimentation, Alimentation:Restaurant, Auto/moto, Auto/moto:Carburant
         val pos = position(admin, account(admin, "Compte courant", "CASH"), "CC", "CASH")
         val withdrawal = listId(admin, "OPERATION_TYPE", "WITHDRAWAL")
         val deposit = listId(admin, "OPERATION_TYPE", "DEPOSIT")
         post(admin, "/api/v1/import/confirm", mapOf(
             "positionId" to pos, "fileName" to "cc.qif", "rows" to listOf(
-                mapOf("date" to "2026-01-05", "amount" to "2000", "operationTypeId" to deposit, "operationTypeCode" to "DEPOSIT", "duplicate" to false, "category" to "Salaire"),
+                // "/Hervé" is a QIF class; "Auto/moto" is a name with a slash.
+                mapOf("date" to "2026-01-05", "amount" to "2000", "operationTypeId" to deposit, "operationTypeCode" to "DEPOSIT", "duplicate" to false, "category" to "Salaire/Hervé"),
+                mapOf("date" to "2026-01-07", "amount" to "-40", "operationTypeId" to withdrawal, "operationTypeCode" to "WITHDRAWAL", "duplicate" to false, "category" to "Auto/moto:Carburant"),
                 mapOf("date" to "2026-01-06", "amount" to "-80", "operationTypeId" to withdrawal, "operationTypeCode" to "WITHDRAWAL", "duplicate" to false,
                     "splits" to listOf(mapOf("category" to "Alimentation:Restaurant", "amount" to "-50"), mapOf("category" to "Transport:Essence", "amount" to "-20"))),
             ),
@@ -84,7 +86,11 @@ class OperationCategoriesIT : IntegrationTest() {
         val cats = get(admin, "/api/v1/categories")
         assertTrue(cats.any { it["path"].asString() == "Transport:Essence" && it["kind"].asString() == "EXPENSE" })
         val ops = get(admin, "/api/v1/operations?positionId=$pos")
-        val split = ops.first { it["amount"].decimalValue().signum() < 0 }["splits"]
+        val byPath = cats.associate { it["categoryId"].asLong() to it["path"].asString() }
+        assertEquals("Salaire", byPath[ops.first { it["amount"].decimalValue().signum() > 0 }["splits"][0]["categoryId"].asLong()])
+        assertEquals("Auto/moto:Carburant", byPath[ops.first { it["amount"].decimalValue().compareTo(java.math.BigDecimal("-40")) == 0 }["splits"][0]["categoryId"].asLong()])
+        assertEquals(5 + 2, cats.size()) // + Transport, Transport:Essence; no "Salaire/Hervé" nor "Auto"
+        val split = ops.first { it["amount"].decimalValue().compareTo(java.math.BigDecimal("-80")) == 0 }["splits"]
         // The file's lines add up to -70: a remainder line keeps the total at -80.
         assertEquals(3, split.size())
         assertTrue(split[2]["categoryId"] == null || split[2]["categoryId"].isNull)

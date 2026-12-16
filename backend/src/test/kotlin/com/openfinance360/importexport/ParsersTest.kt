@@ -92,7 +92,8 @@ class ParsersTest {
             listOf(ParsedSplit("Alimentation:Supermarché", null, BigDecimal("-95.00")), ParsedSplit("Alimentation:Restaurant", "remboursement", BigDecimal("15.00"))),
             rows[0].splits,
         )
-        assertEquals("Salaire", rows[1].category)
+        // Kept whole: names may contain '/'; the class is told apart on lookup.
+        assertEquals("Salaire/Hervé", rows[1].category)
         assertEquals(null, rows[2].category)
         assertEquals(emptyList(), rows[2].splits)
     }

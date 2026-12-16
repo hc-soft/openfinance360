@@ -171,12 +171,12 @@ class ImportController(
         fun kind(a: BigDecimal) = if (a.signum() > 0) CategoryKind.INCOME else CategoryKind.EXPENSE
         val splits = r.splits.orEmpty()
         if (splits.isNotEmpty()) {
-            val lines = splits.map { SplitRequest(it.category?.let { c -> categories.resolvePath(ws, c, kind(it.amount), cache) }, it.amount, it.memo) }
+            val lines = splits.map { SplitRequest(it.category?.let { c -> categories.resolveQifField(ws, c, kind(it.amount), cache) }, it.amount, it.memo) }
             val rest = r.amount - splits.fold(BigDecimal.ZERO) { a, s -> a + s.amount }
             return if (rest.setScale(2, java.math.RoundingMode.HALF_EVEN).signum() == 0) lines else lines + SplitRequest(null, rest, null)
         }
         val c = r.category ?: return null
-        return listOf(SplitRequest(categories.resolvePath(ws, c, kind(r.amount), cache), null, null))
+        return listOf(SplitRequest(categories.resolveQifField(ws, c, kind(r.amount), cache), null, null))
     }
 
     @GetMapping("/mappings")

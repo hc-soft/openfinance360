@@ -163,13 +163,14 @@ object Parsers {
     }
 
     /**
-     * A QIF category field: "Category:Subcategory", optionally followed by "/Class". A transfer
-     * ("[Account]") or an empty field gives null.
+     * A QIF category field: "Category:Subcategory", possibly followed by "/Class". It is kept whole,
+     * because category names may contain '/' (Money: "Auto/moto"); the class is told apart when the
+     * category is looked up. A transfer ("[Account]") or an empty field gives null.
      */
     fun qifCategoryPath(v: String): String? {
         val s = v.trim()
         if (s.isEmpty() || s.startsWith("[")) return null
-        return s.substringBefore('/').trim().ifEmpty { null }
+        return s
     }
 
     /** QIF category list (!Type:Cat): N name ("Category:Subcategory"), D description, I income, E expense. */
