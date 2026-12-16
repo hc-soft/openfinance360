@@ -26,6 +26,7 @@ import kotlin.test.assertTrue
 /** In-memory Woob bridge: one bank that asks for an SMS code once, then trusts the session state. */
 class FakeWoob : WoobBridge {
     var transactions: List<BankTransaction> = emptyList()
+    var checking: List<BankTransaction> = emptyList()
     val requests = mutableListOf<WoobFetch>()
     override val configured = true
     override fun modules() = listOf(
@@ -42,7 +43,7 @@ class FakeWoob : WoobBridge {
             else WoobResult("ERROR", "NEED_INTERACTIVE", "Confirmation needed", null, emptyList(), null)
         }
         val accounts = listOf(
-            WoobAccount("CC1", "Compte chèque", "CHECKING", "EUR", BigDecimal("812.50"), null),
+            WoobAccount("CC1", "Compte chèque", "CHECKING", "EUR", BigDecimal("812.50"), if ("CC1" in req.accounts) checking else null),
             WoobAccount("LA1", "Livret A", "LIVRET_A", "EUR", BigDecimal("1162.34"), if ("LA1" in req.accounts) transactions.filter { req.since == null || !it.bookingDate.isBefore(req.since) } else null),
         )
         return WoobResult("OK", null, null, null, accounts, """{"trusted":true}""")
@@ -118,8 +119,25 @@ class BankSyncIT : IntegrationTest() {
             "holderId" to holder, "name" to "Compte chèque CA", "accountTypeId" to listId(admin, "ACCOUNT_TYPE", "CASH"),
             "assetClassId" to listId(admin, "ASSET_CLASS", "CASH"), "institution" to "Crédit Agricole",
         ))["positionId"].asLong()
-        val linked = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }
+        var linked = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }
         assertEquals(created, linked["positionId"].asLong())
+        // Its first sync reads 2 recent lines (-50 and +20); the opening balance makes up the bank's 812.50.
+        bank.checking = listOf(
+            BankTransaction(null, BigDecimal("-50"), "EUR", d(3), d(3), "CB SUPERMARCHE"),
+            BankTransaction(null, BigDecimal("20"), "EUR", d(2), d(2), "VIR"),
+        )
+        post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        val ccOps = get(admin, "/api/v1/operations?positionId=$created")
+        assertEquals(3, ccOps.size())
+        val opening = ccOps.first { it["comment"].asString() == BankSyncService.OPENING_LABEL }
+        assertEquals(0, BigDecimal("842.50").compareTo(BigDecimal(opening["amount"].asString())))
+        assertEquals(d(4).toString(), opening["operationDate"].asString())
+        linked = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }
+        assertEquals(0, BigDecimal("812.50").compareTo(BigDecimal(linked["appBalance"].asString())))
+        // Once only: a later sync adds nothing; a manual reconcile with no gap adds nothing either.
+        post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        assertEquals(3, get(admin, "/api/v1/operations?positionId=$created").size())
+        assertEquals(0, BigDecimal.ZERO.compareTo(BigDecimal(post(admin, "/api/v1/bank-sync/accounts/${linked["externalAccountId"].asLong()}/reconcile", null)["amount"].asString())))
         assertTrue(get(admin, "/api/v1/accounts").any { it["account"]["name"].asString() == "Compte chèque CA" })
 
         // Changing only the password keeps the login and the regional bank.

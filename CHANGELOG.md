@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Opening balance from the bank**: an account created from a bank account gets, after its first sync, an operation dated before the first one that brings it to the bank's balance (the bank only sends the last months); for other linked accounts, the page shows the gap and **Add the opening balance** (migration V13).
 - **Privacy policy and terms of use** (`PRIVACY.md`, `TERMS.md`).
 - **Predefined asset types** in every workspace: Livret A, LDDS, LEP, Livret Jeune, CEL, PEL, fonds euros, ETF MSCI World / S&P 500 / Europe / emerging markets, SCPI, gold, bitcoin and more, with assumptions per scenario and the official dated rates of regulated savings (checked 2026-12-14). Existing types with the same name or an alias (e.g. `LIVRET-A`, `LDD`) are kept as they are (migration V8). [#30](https://github.com/hc-soft/openfinance360/pull/30)
 - **Select all / deselect all** in the multi-select filters (accounts, assets, categories), and a checkbox on each group header (Accounts, Positions, Families, Assets, each category) that selects or deselects the whole group; the column picker gets a "Show all" button.

@@ -764,6 +764,9 @@
     "kindPER": "PER",
     "kindCARD": "Karte",
     "kindLOAN": "Darlehen",
-    "kindREAL_ESTATE": "Immobilien"
+    "kindREAL_ESTATE": "Immobilien",
+    "appBalance": "In der App:",
+    "reconcile": "Anfangssaldo hinzufügen",
+    "reconcileHint": "Fügt eine Buchung vor der ersten hinzu, damit die App den Saldo der Bank zeigt (die Bank liefert nur die letzten Monate)."
   }
 }
