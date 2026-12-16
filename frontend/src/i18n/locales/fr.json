@@ -821,7 +821,7 @@
     "inherited": "Héritée de la catégorie",
     "usage": "Lignes",
     "empty": "Aucune catégorie.",
-    "importQif": "Importer une liste QIF",
+    "importQif": "Importer (QIF ou CAT.csv de Money)",
     "imported": "{{created}} catégories créées, {{existing}} déjà présentes.",
     "confirmDelete_one": "Supprimer {{name}} et sa sous-catégorie ?",
     "confirmDelete": "Supprimer {{name}} et ses {{count}} sous-catégories ?",
@@ -829,6 +829,14 @@
     "replaceWith": "{{count}} lignes d'opération l'utilisent : les déplacer vers",
     "accountTypeOption": "Opérations catégorisables (budget)",
     "fillExisting_one": "Compléter les catégories de l'opération déjà présente (si elle n'en a pas)",
-    "fillExisting": "Compléter les catégories des {{count}} opérations déjà présentes (celles qui n'en ont pas)"
+    "fillExisting": "Compléter les catégories des {{count}} opérations déjà présentes (celles qui n'en ont pas)",
+    "importHint": "Liste QIF (!Type:Cat) ou table CAT.csv écrite par mny2qif --categories",
+    "includeHidden": "CAT.csv : inclure les catégories masquées dans Money (importées inactives)",
+    "hiddenSkipped_one": "{{count}} catégorie masquée dans Money ignorée.",
+    "hiddenSkipped": "{{count}} catégories masquées dans Money ignorées.",
+    "deleteAll": "Supprimer toutes les catégories",
+    "deleteAllText": "Les {{count}} catégories et sous-catégories seront supprimées définitivement. Les opérations ne sont pas supprimées : elles perdent seulement leur catégorie et redeviennent non catégorisées ({{lines}} lignes de catégorie retirées). Les familles de dépense sont conservées.",
+    "deleteAllConfirm": "Supprimer les {{count}} catégories",
+    "deletedAll": "{{categories}} catégories supprimées ; {{operations}} opérations sont redevenues non catégorisées."
   }
 }

@@ -124,4 +124,72 @@ class OperationCategoriesIT : IntegrationTest() {
         // An operation that already has categories keeps them.
         assertEquals(other, ops.first { it["operationId"].asLong() == done }["splits"][0]["categoryId"].asLong())
     }
+
+    private fun upload(c: Caller, name: String, text: String, query: String = "") =
+        mvc.perform(
+            MockMvcRequestBuilders.multipart("/api/v1/categories/import$query").file(MockMultipartFile("file", name, "text/plain", text.toByteArray()))
+                .header("Authorization", "Bearer ${c.token}").header(WORKSPACE_HEADER, c.workspaceId.toString()),
+        ).andReturn().response.also { assertEquals(200, it.status, it.contentAsString) }
+
+    // Fictitious CAT.csv as written by mny2qif --categories (Money's own column names, extra columns ignored).
+    private val moneyCsv = """
+        hcat;hct;nLevel;hcatParent;szAls;szFull;mComment;fGlobal;fHidden
+        130;0;0;;;REVENUS;;false;false
+        131;0;0;;;DÉPENSES;;false;false
+        200;0;1;130;;Salaires;;false;false
+        201;0;2;200;;Prime;annuelle;false;false
+        210;0;1;131;;Maison;;false;false
+        211;0;2;210;;Travaux: peinture;;false;false
+        212;0;2;210;ALIM;Courses;;false;false
+        300;0;1;131;;Auto/moto;;true;true
+        301;0;2;300;;Carburant;;true;true
+    """.trimIndent()
+
+    @Test
+    fun `Money CAT csv keeps its hierarchy and leaves hidden categories out`() {
+        val admin = newWorkspace()
+        val res = upload(admin, "CAT.csv", moneyCsv)
+        assertTrue(res.contentAsString.contains("\"created\":5"), res.contentAsString)
+        assertTrue(res.contentAsString.contains("\"hidden\":2"), res.contentAsString)
+        val cats = get(admin, "/api/v1/categories")
+        val byPath = cats.associateBy { it["path"].asString() }
+        assertEquals(setOf("Salaires", "Salaires:Prime", "Maison", "Maison:Travaux- peinture", "Maison:Courses"), byPath.keys)
+        assertEquals("INCOME", byPath["Salaires:Prime"]!!["kind"].asString())
+        assertEquals("EXPENSE", byPath["Maison:Courses"]!!["kind"].asString())
+        assertEquals("annuelle", byPath["Salaires:Prime"]!!["comment"].asString())
+        // Imported again: nothing new. With hidden ones: they come in inactive.
+        assertTrue(upload(admin, "CAT.csv", moneyCsv).contentAsString.contains("\"created\":0"))
+        upload(admin, "CAT.csv", moneyCsv, "?includeHidden=true")
+        val all = get(admin, "/api/v1/categories")
+        assertEquals(7, all.size())
+        assertTrue(all.first { it["path"].asString() == "Auto/moto:Carburant" }["active"].asBoolean().not())
+        // A QIF line of an operation finds the category by its Money path.
+        val pos = position(admin, account(admin, "Compte courant", "CASH"), "CC", "CASH")
+        val type = listId(admin, "OPERATION_TYPE", "WITHDRAWAL")
+        post(admin, "/api/v1/import/confirm", mapOf("positionId" to pos, "fileName" to "cc.qif", "rows" to listOf(
+            mapOf("date" to "2026-01-07", "amount" to "-40", "operationTypeId" to type, "operationTypeCode" to "WITHDRAWAL", "duplicate" to false, "category" to "maison:courses"),
+        )))
+        assertEquals(7, get(admin, "/api/v1/categories").size())
+        assertEquals(1, get(admin, "/api/v1/operations?categoryId=${byPath["Maison:Courses"]!!["categoryId"].asLong()}").size())
+    }
+
+    @Test
+    fun `deleting every category keeps the operations`() {
+        val admin = newWorkspace()
+        upload(admin, "CAT.csv", moneyCsv)
+        val food = get(admin, "/api/v1/categories").first { it["path"].asString() == "Maison:Courses" }["categoryId"].asLong()
+        val pos = position(admin, account(admin, "Livret", "SAVINGS"), "LIV", "SAVINGS")
+        post(admin, "/api/v1/operations", mapOf(
+            "positionId" to pos, "operationDate" to "2026-02-02", "operationTypeId" to listId(admin, "OPERATION_TYPE", "WITHDRAWAL"),
+            "amount" to "-10", "splits" to listOf(mapOf("categoryId" to food)),
+        ), 201)
+        call(admin, "DELETE", "/api/v1/categories", null, 400) // confirm required
+        val res = call(admin, "DELETE", "/api/v1/categories?confirm=true", null, 200)
+        assertEquals(5, res["categories"].asInt())
+        assertEquals(1, res["operations"].asInt())
+        assertEquals(0, get(admin, "/api/v1/categories").size())
+        val ops = get(admin, "/api/v1/operations?positionId=$pos")
+        assertEquals(1, ops.size())
+        assertTrue(ops[0]["splits"] == null || ops[0]["splits"].isNull || ops[0]["splits"].size() == 0)
+    }
 }

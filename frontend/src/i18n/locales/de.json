@@ -821,7 +821,7 @@
     "inherited": "Von der Kategorie",
     "usage": "Zeilen",
     "empty": "Noch keine Kategorie.",
-    "importQif": "QIF-Liste importieren",
+    "importQif": "Importieren (QIF oder Money-CAT.csv)",
     "imported": "{{created}} Kategorien angelegt, {{existing}} schon vorhanden.",
     "confirmDelete_one": "{{name}} und seine Unterkategorie löschen?",
     "confirmDelete": "{{name}} und seine {{count}} Unterkategorien löschen?",
@@ -829,6 +829,14 @@
     "replaceWith": "{{count}} Buchungszeilen verwenden sie: verschieben nach",
     "accountTypeOption": "Buchungen kategorisierbar (Budget)",
     "fillExisting_one": "Kategorien der bereits erfassten Buchung ergänzen (nur ohne Kategorie)",
-    "fillExisting": "Kategorien der {{count}} bereits erfassten Buchungen ergänzen (nur ohne Kategorie)"
+    "fillExisting": "Kategorien der {{count}} bereits erfassten Buchungen ergänzen (nur ohne Kategorie)",
+    "importHint": "QIF-Liste (!Type:Cat) oder die von mny2qif --categories geschriebene Tabelle CAT.csv",
+    "includeHidden": "CAT.csv: in Money ausgeblendete Kategorien einschließen (inaktiv importiert)",
+    "hiddenSkipped_one": "{{count}} in Money ausgeblendete Kategorie ausgelassen.",
+    "hiddenSkipped": "{{count}} in Money ausgeblendete Kategorien ausgelassen.",
+    "deleteAll": "Alle Kategorien löschen",
+    "deleteAllText": "Die {{count}} Kategorien und Unterkategorien werden endgültig gelöscht. Buchungen werden nicht gelöscht: Sie verlieren nur ihre Kategorie ({{lines}} Kategoriezeilen entfernt). Ausgabenfamilien bleiben erhalten.",
+    "deleteAllConfirm": "Die {{count}} Kategorien löschen",
+    "deletedAll": "{{categories}} Kategorien gelöscht; {{operations}} Buchungen sind wieder ohne Kategorie."
   }
 }

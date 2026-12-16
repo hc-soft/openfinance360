@@ -62,7 +62,17 @@ data class CategoryRequest(
     val comment: String? = null,
 )
 
-data class CategoryImportResult(val created: Int, val existing: Int)
+data class CategoryImportResult(
+    val created: Int,
+    val existing: Int,
+    /** Money CAT.csv: categories hidden in Money (its unused built-in list), left out unless asked for. */
+    val hidden: Int = 0,
+)
+
+data class CategoriesDeleted(val categories: Int, val operations: Int)
+
+/** One row of Money's CAT table, as written by mny2qif --categories (CAT.csv). */
+data class MoneyCategory(val id: Long, val parentId: Long?, val level: Int, val name: String, val comment: String?, val hidden: Boolean)
 
 @Service
 class OperationCategoryService(private val jdbc: JdbcClient, private val lists: ListService) {
@@ -201,6 +211,69 @@ class OperationCategoryService(private val jdbc: JdbcClient, private val lists: 
         return resolvePath(ws, field, kind, cache)
     }
 
+    /**
+     * Imports Money's category table (CAT.csv from mny2qif --categories): the two roots (Income,
+     * Expenses) give the kind, their children are categories, the next level subcategories. Categories
+     * hidden in Money (its built-in list, unused) are left out, or imported inactive with [includeHidden].
+     */
+    @Transactional
+    fun importMoneyCsv(ws: Ws, text: String, includeHidden: Boolean): CategoryImportResult {
+        val rows = parseMoneyCsv(text)
+        val byId = rows.associateBy { it.id }
+        fun root(r: MoneyCategory): MoneyCategory {
+            var c = r; var guard = 0
+            while (c.parentId != null && byId.containsKey(c.parentId) && guard++ < 10) c = byId.getValue(c.parentId!!)
+            return c
+        }
+        val created = mutableMapOf<Long, Long>() // Money id -> category id
+        var nCreated = 0; var nExisting = 0; var nHidden = 0
+        // Categories before subcategories.
+        for (r in rows.filter { it.level in 1..2 }.sortedBy { it.level }) {
+            val parent = r.parentId?.let { byId[it] }
+            val hidden = r.hidden || (r.level == 2 && parent?.hidden == true)
+            if (hidden && !includeHidden) { nHidden++; continue }
+            val rootName = Parsers.normalise(root(r).name)
+            val kind = if (rootName.contains("revenu") || rootName.contains("income") || rootName.contains("recette")) CategoryKind.INCOME else CategoryKind.EXPENSE
+            val parentId = if (r.level == 2) created[r.parentId] ?: continue else null
+            val name = r.name.trim().replace(':', '-')
+            val same = list(ws.workspaceId).firstOrNull { it.parentId == parentId && it.kind == kind && it.name.equals(name, true) }
+            if (same != null) { created[r.id] = same.categoryId; nExisting++; continue }
+            created[r.id] = create(ws, CategoryRequest(name, kind, parentId, null, 0, !hidden, r.comment)).categoryId
+            nCreated++
+        }
+        return CategoryImportResult(nCreated, nExisting, if (includeHidden) 0 else nHidden)
+    }
+
+    /** Reads CAT.csv: ';' separated, a header with hcat, hcatParent, nLevel, szFull, mComment, fHidden. */
+    fun parseMoneyCsv(text: String): List<MoneyCategory> {
+        val lines = text.removePrefix("\uFEFF").lines().filter { it.isNotBlank() }
+        val header = lines.firstOrNull()?.split(';')?.map { it.trim().lowercase() } ?: return emptyList()
+        fun col(n: String) = header.indexOf(n.lowercase()).takeIf { it >= 0 } ?: throw BadRequestException("money_csv", "CAT.csv: column $n missing")
+        val id = col("hcat"); val parent = col("hcatParent"); val level = col("nLevel"); val name = col("szFull")
+        val comment = header.indexOf("mcomment"); val hidden = header.indexOf("fhidden")
+        return lines.drop(1).mapNotNull { line ->
+            val c = line.split(';')
+            val h = c.getOrNull(id)?.trim()?.toLongOrNull() ?: return@mapNotNull null
+            MoneyCategory(
+                h, c.getOrNull(parent)?.trim()?.toLongOrNull()?.takeIf { it > 0 }, c.getOrNull(level)?.trim()?.toIntOrNull() ?: 0,
+                c.getOrNull(name)?.trim().orEmpty(), c.getOrNull(comment)?.trim()?.ifEmpty { null },
+                c.getOrNull(hidden)?.trim().equals("true", true),
+            )
+        }.filter { it.name.isNotEmpty() }
+    }
+
+    /**
+     * Deletes every category of the workspace. Operations stay; they only lose their category lines
+     * (they become uncategorised). Returns how many categories and operations were affected.
+     */
+    @Transactional
+    fun deleteAll(ws: Ws): CategoriesDeleted {
+        val ops = jdbc.sql("select count(distinct operation_id) from operation_split where workspace_id = ?").param(ws.workspaceId).query(Int::class.java).single()
+        jdbc.sql("delete from operation_split where workspace_id = ?").param(ws.workspaceId).update()
+        val cats = jdbc.sql("delete from category where workspace_id = ?").param(ws.workspaceId).update()
+        return CategoriesDeleted(cats, ops)
+    }
+
     /** Imports a QIF category list (!Type:Cat): creates the categories that do not exist yet. */
     @Transactional
     fun importQif(ws: Ws, text: String): CategoryImportResult {
@@ -250,10 +323,27 @@ class OperationCategoryController(private val categories: OperationCategoryServi
         categories.delete(ws, id, replaceWith, uncategorise)
     }
 
-    /** Imports a QIF category list (Microsoft Money, Quicken: !Type:Cat). */
+    /**
+     * Imports a category list: a QIF list (Microsoft Money, Quicken: !Type:Cat), or Money's category
+     * table CAT.csv written by mny2qif (recognised by its header), hidden Money categories left out
+     * unless [includeHidden].
+     */
     @PostMapping("/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
-    fun import(ws: Ws, @RequestPart("file") file: MultipartFile, @RequestParam(defaultValue = "UTF-8") encoding: String): CategoryImportResult {
+    fun import(
+        ws: Ws, @RequestPart("file") file: MultipartFile, @RequestParam(defaultValue = "UTF-8") encoding: String,
+        @RequestParam(defaultValue = "false") includeHidden: Boolean,
+    ): CategoryImportResult {
         ws.requireNotReader()
-        return categories.importQif(ws, String(file.bytes, Charset.forName(encoding)).removePrefix("﻿"))
+        val text = String(file.bytes, Charset.forName(encoding)).removePrefix("\uFEFF")
+        return if (text.trimStart().lowercase().startsWith("hcat;")) categories.importMoneyCsv(ws, text, includeHidden)
+        else categories.importQif(ws, text)
+    }
+
+    /** Deletes every category; operations are kept and become uncategorised. Needs confirm=true. */
+    @DeleteMapping
+    fun deleteAll(ws: Ws, @RequestParam(defaultValue = "false") confirm: Boolean): CategoriesDeleted {
+        ws.requireAdmin()
+        if (!confirm) throw BadRequestException("confirm_required", "Confirm the deletion of every category")
+        return categories.deleteAll(ws)
     }
 }
