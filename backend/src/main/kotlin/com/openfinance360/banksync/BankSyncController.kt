@@ -60,6 +60,10 @@ class BankSyncController(private val service: BankSyncService) {
     @PostMapping("/accounts/{id}/create")
     fun createFromBank(ws: Ws, @PathVariable id: Long, @RequestBody req: CreateFromBank) = mapOf("positionId" to service.createFromBank(ws, id, req))
 
+    /** Adds the opening balance that brings the linked position to the bank's balance. */
+    @PostMapping("/accounts/{id}/reconcile")
+    fun reconcile(ws: Ws, @PathVariable id: Long) = mapOf("amount" to service.reconcile(ws, id))
+
     @GetMapping("/runs")
     fun runs(ws: Ws, @RequestParam(defaultValue = "30") limit: Int) = service.runs(ws, limit)
 }
