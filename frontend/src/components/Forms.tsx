@@ -6,6 +6,7 @@ import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Hol
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { ErrorBox, Field, InOut } from './Ui'
+import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
 
 function Actions({ onCancel, busy }: { onCancel: () => void; busy?: boolean }) {
   const { t } = useTranslation()
@@ -392,6 +393,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
   })
   const code = types.find((v) => v.listValueId === f.operationTypeId)?.code ?? ''
   const [sign, setSign] = useState<1 | -1>(operation ? (num(operation.amount) < 0 ? -1 : 1) : DEFAULT_SIGN[code] ?? 1)
+  const [lines, setLines] = useState<SplitLine[]>(() => splitLines(operation))
   const pos = positions.find((p) => p.positionId === f.positionId)
   const market = pos?.valuationMode === 'MARKET_PRICE'
   const isValuation = code === 'VALUATION'
@@ -408,6 +410,8 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       amount, quantity: f.quantity ? Number(f.quantity) * sign : null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
       fees: f.fees ? Number(f.fees) : null, comment: f.comment || null,
       counterpartPositionId: !operation && f.counterpartPositionId ? f.counterpartPositionId : null,
+      // Category lines, on accounts that categorise their operations; elsewhere any lines are dropped.
+      splits: pos?.categoriesEnabled && !isValuation ? splitsBody(lines, amount) : operation?.splits?.length ? [] : null,
     }
     return operation ? api('PUT', `/operations/${operation.operationId}`, body) : api('POST', '/operations', body)
   }, onDone)
@@ -444,6 +448,9 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         {market && !isValuation && <Field label={t('ops.unitPrice')}><input type="number" step="any" min="0" value={f.unitPrice} placeholder={computed.unitPrice} onChange={(e) => setF({ ...f, unitPrice: e.target.value })} /></Field>}
       </div>
       {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
+      {pos?.categoriesEnabled && !isValuation && (
+        <SplitEditor lines={lines} onChange={setLines} total={parseFloat(f.amount) || 0} currency={pos.currency} />
+      )}
       {!operation && ['BUY', 'SELL', 'TRANSFER'].includes(code) && (
         <Field label={t('ops.counterpart')}>
           <select value={f.counterpartPositionId || ''} onChange={(e) => setF({ ...f, counterpartPositionId: Number(e.target.value) })}>

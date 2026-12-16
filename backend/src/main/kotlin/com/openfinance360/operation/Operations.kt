@@ -3,10 +3,12 @@ package com.openfinance360.operation
 import com.openfinance360.account.PositionService
 import com.openfinance360.calc.OpType
 import com.openfinance360.calc.ValuationMode
+import com.openfinance360.category.OperationCategoryService
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.date
+import com.openfinance360.common.longOrNull
 import com.openfinance360.history.RecomputeQueue
 import com.openfinance360.list.ListService
 import com.openfinance360.security.PermissionService
@@ -38,9 +40,16 @@ data class Operation(
     val comment: String?,
     val source: String,
     val sourceFile: String?,
+    /** Category lines (budget); empty when the operation is not categorised. Their amounts add up to [amount]. */
+    val splits: List<OperationSplit> = emptyList(),
     /** Balance of the position after this operation (balance positions, in lists only): statements reset it. */
     val balance: BigDecimal? = null,
 )
+
+data class OperationSplit(val categoryId: Long?, val amount: BigDecimal, val memo: String?)
+
+/** A category line. With a single line, the amount may be left out: it is the operation's. */
+data class SplitRequest(val categoryId: Long? = null, val amount: BigDecimal? = null, val memo: String? = null)
 
 data class OperationRequest(
     val positionId: Long,
@@ -55,6 +64,11 @@ data class OperationRequest(
     val comment: String? = null,
     /** For BUY / SELL / TRANSFER: the linked position (cash position, other side of a transfer). */
     val counterpartPositionId: Long? = null,
+    /**
+     * Category lines, on accounts whose type allows categories. Null on an update keeps the current
+     * lines (a single line follows the new amount); an empty list removes them.
+     */
+    val splits: List<SplitRequest>? = null,
 )
 
 data class TransferRequest(
@@ -86,6 +100,8 @@ data class OperationFilter(
     val from: LocalDate? = null,
     val to: LocalDate? = null,
     val limit: Int = 1000,
+    /** Operations with a line in this category or one of its subcategories. */
+    val categoryId: Long? = null,
 )
 
 @Service
@@ -95,6 +111,7 @@ class OperationService(
     private val positions: PositionService,
     private val lists: ListService,
     private val queue: RecomputeQueue,
+    private val categories: OperationCategoryService,
 ) {
     private val mc = MathContext.DECIMAL64
     private val select = """
@@ -122,11 +139,49 @@ class OperationService(
                and (?::bigint is null or p.account_id = ?) and (?::bigint is null or o.position_id = ?)
                and (?::bigint is null or o.operation_type_id = ?)
                and (?::date is null or o.operation_date >= ?) and (?::date is null or o.operation_date <= ?)
+               and (?::bigint is null or exists (select 1 from operation_split s join category c on c.category_id = s.category_id
+                    where s.operation_id = o.operation_id and (c.category_id = ? or c.parent_id = ?)))
                order by o.operation_date desc, o.operation_id desc limit ?""",
         ).args(
             ws.workspaceId, visible.toTypedArray(), f.accountId, f.accountId, f.positionId, f.positionId,
-            f.operationTypeId, f.operationTypeId, f.from, f.from, f.to, f.to, f.limit.coerceIn(1, 10000),
-        ).query(::map).list().let { withBalances(ws.workspaceId, it) }
+            f.operationTypeId, f.operationTypeId, f.from, f.from, f.to, f.to, f.categoryId, f.categoryId, f.categoryId, f.limit.coerceIn(1, 10000),
+        ).query(::map).list().let { withBalances(ws.workspaceId, it) }.withSplits()
+    }
+
+    /** Adds their category lines to the operations, in one query. */
+    private fun List<Operation>.withSplits(): List<Operation> {
+        if (isEmpty()) return this
+        val lines = jdbc.sql(
+            "select operation_id, category_id, amount, memo from operation_split where operation_id = any(?) order by operation_id, line_no, operation_split_id",
+        ).param(map { it.operationId }.toTypedArray()).query { rs, _ ->
+            rs.getLong("operation_id") to OperationSplit(rs.longOrNull("category_id"), rs.getBigDecimal("amount"), rs.getString("memo"))
+        }.list().groupBy({ it.first }, { it.second })
+        return map { op -> lines[op.operationId]?.let { op.copy(splits = it) } ?: op }
+    }
+
+    /**
+     * Checks category lines against the operation amount and replaces the operation's lines.
+     * Lines must add up to the amount (to the cent); a line may be negative (a refund in a purchase).
+     */
+    private fun saveSplits(ws: Ws, operationId: Long, positionId: Long, amount: BigDecimal, splits: List<SplitRequest>) {
+        jdbc.sql("delete from operation_split where operation_id = ? and workspace_id = ?").args(operationId, ws.workspaceId).update()
+        if (splits.isEmpty()) return
+        if (!positions.find(ws.workspaceId, positionId).categoriesEnabled) {
+            throw BadRequestException("categories_not_allowed", "Operations of this account type are not categorised")
+        }
+        val lines = if (splits.size == 1 && splits[0].amount == null) listOf(splits[0].copy(amount = amount)) else splits
+        if (lines.any { it.amount == null }) throw BadRequestException("split_amount_required", "Enter the amount of each category line")
+        categories.requireAll(ws.workspaceId, lines.mapNotNull { it.categoryId })
+        val total = lines.fold(BigDecimal.ZERO) { a, l -> a + l.amount!! }
+        if (total.setScale(2, java.math.RoundingMode.HALF_EVEN).compareTo(amount.setScale(2, java.math.RoundingMode.HALF_EVEN)) != 0) {
+            throw BadRequestException("split_total", "The category lines add up to ${total.toPlainString()} instead of ${amount.toPlainString()}")
+        }
+        lines.forEachIndexed { i, l ->
+            jdbc.sql(
+                """insert into operation_split (workspace_id, operation_id, category_id, amount, memo, line_no, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?)""",
+            ).args(ws.workspaceId, operationId, l.categoryId, l.amount, l.memo?.ifBlank { null }, i, ws.actor, ws.actor).update()
+        }
     }
 
     /**
@@ -153,11 +208,11 @@ class OperationService(
         val op = jdbc.sql("$select where o.workspace_id = ? and o.operation_id = ?").args(ws.workspaceId, id).query(::map).optional()
             .orElseThrow { NotFoundException("Operation") }
         permissions.requireRead(ws, op.accountId)
-        return op
+        return listOf(op).withSplits().first()
     }
 
     private fun linked(ws: Ws, transferId: UUID): List<Operation> =
-        jdbc.sql("$select where o.workspace_id = ? and o.transfer_id = ? order by o.operation_id").args(ws.workspaceId, transferId).query(::map).list()
+        jdbc.sql("$select where o.workspace_id = ? and o.transfer_id = ? order by o.operation_id").args(ws.workspaceId, transferId).query(::map).list().withSplits()
 
     /** Completes amount / quantity / unit price: two of them give the third. */
     fun complete(amount: BigDecimal?, quantity: BigDecimal?, unitPrice: BigDecimal?): Triple<BigDecimal, BigDecimal?, BigDecimal?> = when {
@@ -205,6 +260,7 @@ class OperationService(
             UUID.randomUUID()
         } else null
         val ids = mutableListOf(insert(ws, req.positionId, req.operationDate, valueDate, req.operationTypeId, amount, quantity, unitPrice, req.fees, transferId, req.comment, source, sourceFile))
+        req.splits?.let { saveSplits(ws, ids.first(), req.positionId, amount, it) }
         if (cp != null) ids += insert(ws, cp, req.operationDate, valueDate, req.operationTypeId, amount.negate(), null, null, null, transferId, req.comment, source, sourceFile)
         return ids.map { get(ws, it) }
     }
@@ -270,6 +326,14 @@ class OperationService(
             """update operation set position_id = ?, operation_date = ?, value_date = ?, operation_type_id = ?, amount = ?, quantity = ?,
                unit_price = ?, fees = ?, comment = ?, updated_at = now(), updated_by = ? where operation_id = ? and workspace_id = ?""",
         ).args(req.positionId, req.operationDate, vd, req.operationTypeId, amount, quantity, unitPrice, req.fees, req.comment, ws.actor, id, ws.workspaceId).update()
+        when {
+            req.splits != null -> saveSplits(ws, id, req.positionId, amount, req.splits)
+            // Moved to an account whose operations are not categorised: the lines go.
+            !positions.find(ws.workspaceId, req.positionId).categoriesEnabled -> saveSplits(ws, id, req.positionId, amount, emptyList())
+            // Lines kept: one line follows the new amount, several must still add up to it.
+            before.splits.size == 1 -> saveSplits(ws, id, req.positionId, amount, listOf(SplitRequest(before.splits[0].categoryId, null, before.splits[0].memo)))
+            before.splits.isNotEmpty() -> saveSplits(ws, id, req.positionId, amount, before.splits.map { SplitRequest(it.categoryId, it.amount, it.memo) })
+        }
         queue.enqueuePosition(ws.workspaceId, before.positionId, minOf(before.operationDate, before.valueDate, req.operationDate, vd))
         queue.enqueuePosition(ws.workspaceId, req.positionId, minOf(before.operationDate, before.valueDate, req.operationDate, vd))
         val tid = before.transferId ?: return listOf(get(ws, id))
@@ -293,6 +357,24 @@ class OperationService(
             queue.enqueuePosition(ws.workspaceId, other.positionId, minOf(before.operationDate, before.valueDate, req.operationDate, vd))
         }
         return linked(ws, tid)
+    }
+
+    /**
+     * Gives category lines to an operation that has none (filling categories from a file imported
+     * again). Returns false, changing nothing, when it already has lines, its account type is not
+     * categorised, or the lines do not add up to its amount.
+     */
+    @Transactional
+    fun categoriseIfEmpty(ws: Ws, id: Long, splits: List<SplitRequest>): Boolean {
+        val op = get(ws, id)
+        permissions.requireWrite(ws, op.accountId)
+        if (op.splits.isNotEmpty() || splits.isEmpty() || !positions.find(ws.workspaceId, op.positionId).categoriesEnabled) return false
+        return try {
+            saveSplits(ws, id, op.positionId, op.amount, splits)
+            true
+        } catch (e: BadRequestException) {
+            if (e.code == "split_total") false else throw e
+        }
     }
 
     /** Deletes an operation and every operation linked to it. */

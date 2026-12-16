@@ -60,6 +60,8 @@ export interface Position {
   categoryTagIds: number[]; categoryOverrideIds: number[]
   /** Effective social charges rate on interest: the asset's, else the workspace's. */
   socialChargesRate: Dec
+  /** Its account's type allows operation categories (current accounts, savings). */
+  categoriesEnabled?: boolean
 }
 export interface PositionSummary {
   value: Dec; quantity: Dec | null; price: Dec | null; netDeposits: Dec; costBasis: Dec; accruedInterest: Dec
@@ -77,6 +79,17 @@ export interface Operation {
   comment: string | null; source: string; sourceFile: string | null
   /** Balance of the position after this operation (balance positions only). */
   balance?: Dec | null
+  /** Category lines; their amounts add up to the operation's amount. */
+  splits?: OperationSplit[]
+}
+export interface OperationSplit { categoryId: number | null; amount: Dec; memo?: string | null }
+export type CategoryKind = 'INCOME' | 'EXPENSE'
+/** Budget category: Income / Expense > Category > Subcategory (parentId set). */
+export interface OperationCategory {
+  categoryId: number; parentId: number | null; kind: CategoryKind; name: string
+  familyId: number | null; effectiveFamilyId: number | null; sortOrder: number; active: boolean; comment: string | null
+  /** "Category" or "Category:Subcategory". */
+  path: string; usage: number
 }
 export interface Summary {
   asOf: string; currency: string; periodStart: string | null; value: Dec; netDeposits: Dec; totalGain: Dec
@@ -120,6 +133,8 @@ export interface PreviewRow {
   /** How the line matched an operation already on the position. */
   match?: 'EXTERNAL_ID' | 'HASH' | 'SAME_DAY' | 'NEAR_DATE' | null
   matchedOperationId?: number | null; matchedDate?: string | null
+  /** QIF category of the line, or its split lines. */
+  category?: string | null; splits?: { category: string | null; memo: string | null; amount: Dec }[] | null
 }
 export type ImportAction = 'IMPORT' | 'LINK' | 'SKIP'
 export interface ImportPreview { fileName: string; rows: PreviewRow[]; accountRef?: string | null; mappedPositionId?: number | null }

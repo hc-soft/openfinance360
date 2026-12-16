@@ -20,6 +20,7 @@ const Assets = lazy(() => import('./pages/Assets'))
 const AssetDetail = lazy(() => import('./pages/AssetDetail'))
 const AssetTypes = lazy(() => import('./pages/AssetTypes'))
 const Lists = lazy(() => import('./pages/Lists'))
+const Categories = lazy(() => import('./pages/Categories'))
 const Users = lazy(() => import('./pages/Users'))
 const BankConnections = lazy(() => import('./pages/BankConnections'))
 const Parameters = lazy(() => import('./pages/Parameters'))
@@ -82,6 +83,7 @@ export default function App() {
                 {/* Operations are managed from each account page. */}
                 <Route path="operations" element={<Navigate to="/accounts" replace />} />
                 <Route path="lists" element={<Lists />} />
+                <Route path="categories" element={<Categories />} />
                 <Route path="users" element={<Users />} />
                 <Route path="bank-connections" element={<BankConnections />} />
                 <Route path="parameters" element={<Parameters />} />

@@ -27,7 +27,8 @@ class OperationController(private val operations: OperationService) {
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate?,
         @RequestParam(defaultValue = "1000") limit: Int,
-    ) = operations.list(ws, OperationFilter(accountId, positionId, operationTypeId, from, to, limit))
+        @RequestParam(required = false) categoryId: Long?,
+    ) = operations.list(ws, OperationFilter(accountId, positionId, operationTypeId, from, to, limit, categoryId))
 
     @GetMapping("/{id}")
     fun get(ws: Ws, @PathVariable id: Long) = operations.get(ws, id)

@@ -67,7 +67,8 @@
     "version": "Version {{version}}",
     "versionUi": "Oberfläche",
     "versionServer": "Server",
-    "versionBuilt": "erstellt am {{date}}"
+    "versionBuilt": "erstellt am {{date}}",
+    "categories": "Kategorien"
   },
   "role": {
     "ADMIN": "Administrator",
@@ -430,7 +431,8 @@
     "decimals": "Dezimalstellen",
     "new": "Neuer Wert",
     "TAG_DIMENSION": "Kategorien",
-    "dimension": "Kategorie"
+    "dimension": "Kategorie",
+    "EXPENSE_FAMILY": "Ausgabenfamilien"
   },
   "users": {
     "title": "Benutzer und Inhaber",
@@ -788,5 +790,45 @@
     "historyMonths_other": "Letzte {{count}} Monate",
     "historyAll": "Alles, was die Bank liefert",
     "historyFrom": "Ab einem Datum…"
+  },
+  "cat": {
+    "title": "Kategorien",
+    "intro": "Einnahmen- und Ausgabenkategorien für Giro- und Sparkonten (nicht für Lebensversicherung, PEA oder Depot). Kategorien sind optional; eine Buchung kann auf mehrere Kategorien aufgeteilt werden.",
+    "INCOME": "Einnahmen",
+    "EXPENSE": "Ausgaben",
+    "category": "Kategorie",
+    "subcategory": "Unterkategorie",
+    "none": "Ohne Kategorie",
+    "split": "Aufteilen",
+    "splitTitle": "Auf mehrere Kategorien aufteilen",
+    "splitHint": "Ein Betrag pro Zeile, in Richtung der Buchung; ein negativer Betrag geht in die andere Richtung (z. B. eine Erstattung in einem Einkauf).",
+    "memo": "Notiz",
+    "addLine": "Zeile",
+    "remaining": "Noch aufzuteilen: {{amount}}",
+    "balanced": "Vollständig aufgeteilt",
+    "splitN_one": "Aufgeteilt ({{count}})",
+    "splitN": "Aufgeteilt ({{count}})",
+    "new": "Neue Kategorie",
+    "newSub": "Neue Unterkategorie",
+    "edit": "Kategorie bearbeiten",
+    "name": "Name",
+    "nameHint": "Ohne ':'",
+    "parent": "Unter",
+    "topLevel": "— (Kategorie)",
+    "kind": "Art",
+    "family": "Ausgabenfamilie",
+    "familyInherits": "Leer: {{family}}, von der Kategorie",
+    "inherited": "Von der Kategorie",
+    "usage": "Zeilen",
+    "empty": "Noch keine Kategorie.",
+    "importQif": "QIF-Liste importieren",
+    "imported": "{{created}} Kategorien angelegt, {{existing}} schon vorhanden.",
+    "confirmDelete_one": "{{name}} und seine Unterkategorie löschen?",
+    "confirmDelete": "{{name}} und seine {{count}} Unterkategorien löschen?",
+    "replaceWith_one": "{{count}} Buchungszeile verwendet sie: verschieben nach",
+    "replaceWith": "{{count}} Buchungszeilen verwenden sie: verschieben nach",
+    "accountTypeOption": "Buchungen kategorisierbar (Budget)",
+    "fillExisting_one": "Kategorien der bereits erfassten Buchung ergänzen (nur ohne Kategorie)",
+    "fillExisting": "Kategorien der {{count}} bereits erfassten Buchungen ergänzen (nur ohne Kategorie)"
   }
 }

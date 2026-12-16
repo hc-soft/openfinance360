@@ -67,7 +67,8 @@
     "version": "Versión {{version}}",
     "versionUi": "Interfaz",
     "versionServer": "Servidor",
-    "versionBuilt": "compilada el {{date}}"
+    "versionBuilt": "compilada el {{date}}",
+    "categories": "Categorías"
   },
   "role": {
     "ADMIN": "Administrador",
@@ -430,7 +431,8 @@
     "decimals": "Decimales",
     "new": "Nuevo valor",
     "TAG_DIMENSION": "Categorías",
-    "dimension": "Categoría"
+    "dimension": "Categoría",
+    "EXPENSE_FAMILY": "Familias de gasto"
   },
   "users": {
     "title": "Usuarios y titulares",
@@ -788,5 +790,45 @@
     "historyMonths_other": "Los últimos {{count}} meses",
     "historyAll": "Todo lo que da el banco",
     "historyFrom": "Desde una fecha…"
+  },
+  "cat": {
+    "title": "Categorías",
+    "intro": "Categorías de ingresos y gastos para cuentas corrientes y de ahorro (no seguros de vida, PEA ni cuentas de valores). Las categorías son opcionales; una operación puede repartirse entre varias categorías.",
+    "INCOME": "Ingresos",
+    "EXPENSE": "Gastos",
+    "category": "Categoría",
+    "subcategory": "Subcategoría",
+    "none": "Sin categoría",
+    "split": "Dividir",
+    "splitTitle": "Reparto entre varias categorías",
+    "splitHint": "Un importe por línea, en el sentido de la operación; un importe negativo va en el otro sentido (por ejemplo, un reembolso en una compra).",
+    "memo": "Nota",
+    "addLine": "Línea",
+    "remaining": "Pendiente de repartir: {{amount}}",
+    "balanced": "Totalmente repartido",
+    "splitN_one": "Dividida ({{count}})",
+    "splitN": "Dividida ({{count}})",
+    "new": "Nueva categoría",
+    "newSub": "Nueva subcategoría",
+    "edit": "Editar categoría",
+    "name": "Nombre",
+    "nameHint": "Sin ':'",
+    "parent": "Dentro de",
+    "topLevel": "— (categoría)",
+    "kind": "Tipo",
+    "family": "Familia de gasto",
+    "familyInherits": "Vacío: {{family}}, de la categoría",
+    "inherited": "De la categoría",
+    "usage": "Líneas",
+    "empty": "Ninguna categoría.",
+    "importQif": "Importar una lista QIF",
+    "imported": "{{created}} categorías creadas, {{existing}} ya existentes.",
+    "confirmDelete_one": "¿Eliminar {{name}} y su subcategoría?",
+    "confirmDelete": "¿Eliminar {{name}} y sus {{count}} subcategorías?",
+    "replaceWith_one": "{{count}} línea de operación la usa: moverla a",
+    "replaceWith": "{{count}} líneas de operación la usan: moverlas a",
+    "accountTypeOption": "Operaciones categorizables (presupuesto)",
+    "fillExisting_one": "Completar las categorías de la operación ya registrada (si no tiene)",
+    "fillExisting": "Completar las categorías de las {{count}} operaciones ya registradas (las que no tienen)"
   }
 }

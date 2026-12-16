@@ -1,0 +1,157 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { api } from '../api/client'
+import { useWrite } from '../api/hooks'
+import type { CategoryKind, OperationCategory } from '../api/types'
+import { CategoryOptions, useOperationCategories } from '../components/CategorySplits'
+import { ErrorBox, Field, Modal } from '../components/Ui'
+import { useApp } from '../lib/app'
+
+interface Draft { categoryId?: number; name: string; kind: CategoryKind; parentId: number | null; familyId: number | null; sortOrder: number; active: boolean; comment: string }
+
+/**
+ * Operation categories (budget): Income / Expense > Category > Subcategory, each with an optional
+ * expense family (a subcategory without one takes its category's). Import from a QIF list (Money).
+ */
+export default function Categories() {
+  const app = useApp()
+  const { t } = useTranslation()
+  const { list } = useOperationCategories()
+  const write = app.permissions?.role !== 'READER'
+  const families = (app.lists.EXPENSE_FAMILY ?? []).filter((f) => f.active)
+  const [editing, setEditing] = useState<Draft | null>(null)
+  const [deleting, setDeleting] = useState<OperationCategory | null>(null)
+  const [replaceWith, setReplaceWith] = useState<string>('')
+  const [imported, setImported] = useState<{ created: number; existing: number } | null>(null)
+  const save = useWrite(() => {
+    const d = editing!
+    const body = { name: d.name, kind: d.kind, parentId: d.parentId, familyId: d.familyId, sortOrder: d.sortOrder, active: d.active, comment: d.comment || null }
+    return d.categoryId ? api('PUT', `/categories/${d.categoryId}`, body) : api('POST', '/categories', body)
+  }, () => setEditing(null))
+  const del = useWrite(() => {
+    const p = new URLSearchParams()
+    if (replaceWith === 'NONE') p.set('uncategorise', 'true')
+    else if (replaceWith) p.set('replaceWith', replaceWith)
+    return api('DELETE', `/categories/${deleting!.categoryId}${p.size ? `?${p}` : ''}`)
+  }, () => { setDeleting(null); setReplaceWith('') })
+  const importQif = useWrite((file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return api<{ created: number; existing: number }>('POST', '/categories/import', fd)
+  }, setImported)
+  const blank = (kind: CategoryKind, parent?: OperationCategory): Draft => ({
+    name: '', kind, parentId: parent?.categoryId ?? null, familyId: null, active: true, comment: '',
+    sortOrder: (list.filter((c) => c.kind === kind && c.parentId === (parent?.categoryId ?? null)).length + 1) * 10,
+  })
+  const edit = (c: OperationCategory): Draft => ({
+    categoryId: c.categoryId, name: c.name, kind: c.kind, parentId: c.parentId, familyId: c.familyId, sortOrder: c.sortOrder, active: c.active, comment: c.comment ?? '',
+  })
+  const parent = editing?.parentId != null ? list.find((c) => c.categoryId === editing.parentId) : undefined
+  const subsOfDeleted = deleting ? list.filter((c) => c.parentId === deleting.categoryId) : []
+  const usedByDeleted = deleting ? deleting.usage + subsOfDeleted.reduce((a, c) => a + c.usage, 0) : 0
+
+  const row = (c: OperationCategory, sub: boolean) => (
+    <tr key={c.categoryId} style={c.active ? undefined : { opacity: 0.55 }}>
+      <td className="left name" style={sub ? { paddingLeft: 36 } : { fontWeight: 600 }}>{c.name}</td>
+      <td className="left">
+        {c.familyId ? app.label(c.familyId) : c.effectiveFamilyId ? <span className="muted" title={t('cat.inherited')}>{app.label(c.effectiveFamilyId)} ↑</span> : <span className="muted">—</span>}
+      </td>
+      <td className="num muted">{c.usage || ''}</td>
+      <td>{c.active ? '✓' : ''}</td>
+      <td style={{ whiteSpace: 'nowrap' }}>{write && <>
+        {!sub && <button className="btn ghost small" onClick={() => setEditing(blank(c.kind, c))}>+ {t('cat.subcategory')}</button>}
+        <button className="btn ghost small" onClick={() => setEditing(edit(c))}>{t('app.edit')}</button>
+        <button className="btn ghost small danger" onClick={() => setDeleting(c)}>{t('app.delete')}</button>
+      </>}</td>
+    </tr>
+  )
+
+  return (
+    <>
+      <header className="page-head">
+        <h1>{t('cat.title')}</h1>
+        {write && (
+          <label className="btn">
+            {t('cat.importQif')}
+            <input type="file" accept=".qif,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importQif.mutate(f); e.target.value = '' }} />
+          </label>
+        )}
+      </header>
+      <p className="muted" style={{ marginTop: 0 }}>{t('cat.intro')}</p>
+      <ErrorBox error={importQif.error ?? del.error} />
+      {imported && <p className="alert">{t('cat.imported', { created: imported.created, existing: imported.existing })}</p>}
+      {(['EXPENSE', 'INCOME'] as const).map((kind) => {
+        const tops = list.filter((c) => c.kind === kind && c.parentId == null)
+        return (
+          <section key={kind} className="card flush" aria-labelledby={`cat-${kind}`}>
+            <div className="card-head" style={{ padding: '14px 20px 0' }}>
+              <h2 id={`cat-${kind}`}>{t(`cat.${kind}`)}</h2>
+              {write && <button className="btn small" onClick={() => setEditing(blank(kind))}>+ {t('cat.new')}</button>}
+            </div>
+            {tops.length === 0 ? <div className="empty">{t('cat.empty')}</div> : (
+              <table className="data">
+                <thead><tr><th className="left">{t('cat.name')}</th><th className="left">{t('cat.family')}</th><th>{t('cat.usage')}</th><th>{t('app.active')}</th><th><span className="sr-only">{t('app.actions')}</span></th></tr></thead>
+                <tbody>{tops.flatMap((c) => [row(c, false), ...list.filter((s) => s.parentId === c.categoryId).map((s) => row(s, true))])}</tbody>
+              </table>
+            )}
+          </section>
+        )
+      })}
+      <Modal title={editing?.categoryId ? t('cat.edit') : editing?.parentId ? t('cat.newSub') : t('cat.new')} open={editing != null} onClose={() => setEditing(null)}>
+        {editing && (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+            <ErrorBox error={save.error} />
+            <div className="row">
+              <Field label={t('cat.name')} hint={t('cat.nameHint')}><input required maxLength={120} pattern="[^:]+" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>
+              <Field label={t('cat.parent')}>
+                <select value={editing.parentId ?? ''} onChange={(e) => {
+                  const id = e.target.value ? Number(e.target.value) : null
+                  setEditing({ ...editing, parentId: id, kind: list.find((c) => c.categoryId === id)?.kind ?? editing.kind })
+                }}>
+                  <option value="">{t('cat.topLevel')}</option>
+                  {list.filter((c) => c.parentId == null && c.categoryId !== editing.categoryId).map((c) => <option key={c.categoryId} value={c.categoryId}>{t(`cat.${c.kind}`)} › {c.name}</option>)}
+                </select>
+              </Field>
+            </div>
+            <div className="row">
+              <Field label={t('cat.kind')}>
+                <select disabled={editing.parentId != null} value={parent?.kind ?? editing.kind} onChange={(e) => setEditing({ ...editing, kind: e.target.value as CategoryKind })}>
+                  <option value="EXPENSE">{t('cat.EXPENSE')}</option>
+                  <option value="INCOME">{t('cat.INCOME')}</option>
+                </select>
+              </Field>
+              <Field label={t('cat.family')} hint={parent?.effectiveFamilyId ? t('cat.familyInherits', { family: app.label(parent.effectiveFamilyId) }) : undefined}>
+                <select value={editing.familyId ?? ''} onChange={(e) => setEditing({ ...editing, familyId: e.target.value ? Number(e.target.value) : null })}>
+                  <option value="">—</option>
+                  {families.map((f) => <option key={f.listValueId} value={f.listValueId}>{app.label(f)}</option>)}
+                </select>
+              </Field>
+              <Field label={t('lists.order')}><input type="number" value={editing.sortOrder} onChange={(e) => setEditing({ ...editing, sortOrder: Number(e.target.value) })} /></Field>
+            </div>
+            <Field label={t('app.comment')}><input value={editing.comment} onChange={(e) => setEditing({ ...editing, comment: e.target.value })} /></Field>
+            <label className="check"><input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />{t('app.active')}</label>
+            <div className="form-actions"><button type="button" className="btn" onClick={() => setEditing(null)}>{t('app.cancel')}</button><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>
+          </form>
+        )}
+      </Modal>
+      <Modal title={t('app.delete')} open={deleting != null} onClose={() => setDeleting(null)}>
+        {deleting && (
+          <form className="form" onSubmit={(e) => { e.preventDefault(); del.mutate(undefined) }}>
+            <ErrorBox error={del.error} />
+            <p style={{ margin: 0 }}>{t('cat.confirmDelete', { name: deleting.name, count: subsOfDeleted.length })}</p>
+            {usedByDeleted > 0 && (
+              <Field label={t('cat.replaceWith', { count: usedByDeleted })}>
+                <select required value={replaceWith} onChange={(e) => setReplaceWith(e.target.value)}>
+                  <option value="">—</option>
+                  <option value="NONE">{t('cat.none')}</option>
+                  <CategoryOptions categories={list.filter((c) => c.categoryId !== deleting.categoryId && c.parentId !== deleting.categoryId)} />
+                </select>
+              </Field>
+            )}
+            <div className="form-actions"><button type="button" className="btn" onClick={() => setDeleting(null)}>{t('app.cancel')}</button><button className="btn primary danger" disabled={del.isPending}>{t('app.delete')}</button></div>
+          </form>
+        )}
+      </Modal>
+    </>
+  )
+}

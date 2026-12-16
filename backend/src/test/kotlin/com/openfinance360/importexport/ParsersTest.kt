@@ -63,4 +63,49 @@ class ParsersTest {
         val rows = Parsers.csv("Date;Montant;Id\n15/01/2026;10,00;X1\n16/01/2026;5,00;\n", CsvMapping(idColumn = "Id"))
         assertEquals(listOf("X1", null), rows.map { it.externalId })
     }
+
+    @Test
+    fun `QIF category and splits are read, transfers are not categories`() {
+        val text = """
+            !Type:Bank
+            D06/01/2026
+            T-80.00
+            PCarrefour
+            SAlimentation:Supermarché
+            ${'$'}-95.00
+            SAlimentation:Restaurant
+            Eremboursement
+            ${'$'}15.00
+            ^
+            D07/01/2026
+            T2000.00
+            LSalaire/Hervé
+            ^
+            D08/01/2026
+            T-50.00
+            L[Livret A]
+            ^
+        """.trimIndent()
+        val rows = Parsers.qif(text)
+        assertEquals(3, rows.size)
+        assertEquals(
+            listOf(ParsedSplit("Alimentation:Supermarché", null, BigDecimal("-95.00")), ParsedSplit("Alimentation:Restaurant", "remboursement", BigDecimal("15.00"))),
+            rows[0].splits,
+        )
+        // Kept whole: names may contain '/'; the class is told apart on lookup.
+        assertEquals("Salaire/Hervé", rows[1].category)
+        assertEquals(null, rows[2].category)
+        assertEquals(emptyList(), rows[2].splits)
+    }
+
+    @Test
+    fun `QIF category list gives paths and kinds`() {
+        val text = "!Type:Cat\nNSalaire\nI\n^\nNAlimentation\nE\n^\nNAlimentation:Restaurant\nDSorties\nE\n^\n!Type:Bank\nD01/01/2026\nT1\n^\n"
+        assertEquals(
+            listOf(QifCategory("Salaire", true, null), QifCategory("Alimentation", false, null), QifCategory("Alimentation:Restaurant", false, "Sorties")),
+            Parsers.qifCategories(text),
+        )
+        // The transaction part of the same file still reads its one operation.
+        assertEquals(1, Parsers.qif(text).size)
+    }
 }

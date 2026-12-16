@@ -7,7 +7,7 @@ import { ErrorBox, Field, Modal, Tabs } from '../components/Ui'
 import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
 
-const TYPES = ['ACCOUNT_TYPE', 'ASSET_CLASS', 'OPERATION_TYPE', 'FAMILY', 'TAG_DIMENSION', 'TAG', 'CURRENCY'] as const
+const TYPES = ['ACCOUNT_TYPE', 'ASSET_CLASS', 'OPERATION_TYPE', 'FAMILY', 'TAG_DIMENSION', 'TAG', 'EXPENSE_FAMILY', 'CURRENCY'] as const
 type T = (typeof TYPES)[number]
 
 export default function Lists() {
@@ -41,7 +41,7 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
     <section className="card flush">
       <ErrorBox error={del.error} />
       <table className="data">
-        <thead><tr><th>{t('app.code')}</th>{isTag && <th className="left">{t('lists.dimension')}</th>}{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
+        <thead><tr><th>{t('app.code')}</th>{isTag && <th className="left">{t('lists.dimension')}</th>}{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}{type === 'ACCOUNT_TYPE' && <th>{t('cat.title')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
         <tbody>
           {(isTag ? sortByDimension(values, dimensions) : values).map((v) => (
             <tr key={v.listValueId}>
@@ -49,6 +49,7 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
               {isTag && <td className="left">{v.parentId ? app.label(v.parentId) : '—'}</td>}
               {LANGUAGES.map((l) => <td key={l} className="left">{v.labels[l] ?? ''}</td>)}
               {type === 'ASSET_CLASS' && <td>{v.attributes.unit_linked ? '✓' : ''}</td>}
+              {type === 'ACCOUNT_TYPE' && <td>{v.attributes.categories ? '✓' : ''}</td>}
               <td>{v.active ? '✓' : ''}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{admin && <>
                 <button className="btn ghost small" onClick={() => setEditing(v)}>{t('app.edit')}</button>
@@ -84,6 +85,9 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
             ))}
             {type === 'ASSET_CLASS' && (
               <label className="check"><input type="checkbox" checked={!!editing.attributes?.unit_linked} onChange={(e) => setEditing({ ...editing, attributes: { ...editing.attributes, unit_linked: e.target.checked } })} />{t('assets.unitLinked')}</label>
+            )}
+            {type === 'ACCOUNT_TYPE' && (
+              <label className="check"><input type="checkbox" checked={!!editing.attributes?.categories} onChange={(e) => setEditing({ ...editing, attributes: { ...editing.attributes, categories: e.target.checked } })} />{t('cat.accountTypeOption')}</label>
             )}
             <label className="check"><input type="checkbox" checked={editing.active ?? true} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />{t('app.active')}</label>
             <div className="form-actions"><button type="button" className="btn" onClick={() => setEditing(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
