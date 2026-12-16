@@ -25,6 +25,8 @@ export default function BankConnections() {
     (r) => setResult(r.prompt ? null : r))
   const link = useWrite((v: { id: number; positionId: number | null; ignored: boolean }) => api('PUT', `/bank-sync/accounts/${v.id}`, { positionId: v.positionId, ignored: v.ignored }))
   const remove = useWrite((id: number) => api('DELETE', `/bank-sync/connections/${id}`), () => setRemoving(null))
+  const reconcile = useWrite((id: number) => api('POST', `/bank-sync/accounts/${id}/reconcile`))
+  const gap = (a: ExternalAccount) => (a.lastBalance != null && a.appBalance != null ? Number(a.lastBalance) - Number(a.appBalance) : 0)
   const positionName = (id: number | null) => {
     const p = positions.data?.find((x) => x.positionId === id)
     return p ? `${p.accountName} › ${p.assetCode}` : ''
@@ -41,7 +43,7 @@ export default function BankConnections() {
       </header>
       <p className="muted">{t('bank.intro')}</p>
       {status.data && !configured && <div className="alert warn">{t('bank.notConfigured')}</div>}
-      <ErrorBox error={sync.error ?? link.error ?? remove.error ?? connections.error} />
+      <ErrorBox error={sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
       {result && (
         <div className={`alert${result.errors.length ? ' warn' : ''}`} role="status" onClick={() => setResult(null)}>
           {t('bank.syncResult', { created: result.created, linked: result.linked })}{result.errors.length > 0 && ` · ${result.errors.join(' · ')}`}
@@ -79,7 +81,15 @@ export default function BankConnections() {
                   <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
                     <td className="name">{a.label}</td>
                     <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
-                    <td className="num">{a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}</td>
+                    <td className="num">
+                      {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
+                      {a.positionId != null && Math.abs(gap(a)) >= 0.01 && (
+                        <div className="small loss">
+                          {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />{' '}
+                          <button className="btn small ghost" title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</button>
+                        </div>
+                      )}
+                    </td>
                     <td className="left">
                       <select aria-label={t('bank.position')} value={a.positionId ?? ''} disabled={a.ignored}
                         onChange={(e) => link.mutate({ id: a.externalAccountId, positionId: e.target.value ? Number(e.target.value) : null, ignored: a.ignored })}>

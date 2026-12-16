@@ -192,6 +192,8 @@ export interface WoobPrompt { kind: 'CODE' | 'APP' | string; message: string; fi
 export interface ExternalAccount {
   externalAccountId: number; label: string | null; kind: string | null; currency: string | null; positionId: number | null; ignored: boolean
   lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null
+  /** The linked position's value in the app today (balance positions only). */
+  appBalance: Dec | null
   suggestedAccountType: string; suggestedAssetClass: string
 }
 export interface BankConnection {

@@ -766,7 +766,10 @@
     "kindPER": "PER",
     "kindCARD": "Carte",
     "kindLOAN": "Prêt",
-    "kindREAL_ESTATE": "Immobilier"
+    "kindREAL_ESTATE": "Immobilier",
+    "appBalance": "Dans l'appli :",
+    "reconcile": "Ajouter le solde initial",
+    "reconcileHint": "Ajoute une opération datée de la veille de la première, pour que l'appli affiche le solde de la banque (la banque n'envoie que les derniers mois)."
   },
   "cat": {
     "title": "Catégories",

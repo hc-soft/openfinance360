@@ -766,7 +766,10 @@
     "kindPER": "PER",
     "kindCARD": "Tarjeta",
     "kindLOAN": "Préstamo",
-    "kindREAL_ESTATE": "Inmobiliario"
+    "kindREAL_ESTATE": "Inmobiliario",
+    "appBalance": "En la aplicación:",
+    "reconcile": "Añadir el saldo inicial",
+    "reconcileHint": "Añade una operación fechada antes de la primera para que la aplicación muestre el saldo del banco (el banco solo envía los últimos meses)."
   },
   "cat": {
     "title": "Categorías",
