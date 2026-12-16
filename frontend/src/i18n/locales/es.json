@@ -804,6 +804,8 @@
     "confirmDelete": "¿Eliminar {{name}} y sus {{count}} subcategorías?",
     "replaceWith_one": "{{count}} línea de operación la usa: moverla a",
     "replaceWith": "{{count}} líneas de operación la usan: moverlas a",
-    "accountTypeOption": "Operaciones categorizables (presupuesto)"
+    "accountTypeOption": "Operaciones categorizables (presupuesto)",
+    "fillExisting_one": "Completar las categorías de la operación ya registrada (si no tiene)",
+    "fillExisting": "Completar las categorías de las {{count}} operaciones ya registradas (las que no tienen)"
   }
 }

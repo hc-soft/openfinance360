@@ -68,6 +68,11 @@ data class ConfirmImport(
     val accountRef: String? = null,
     /** Lines in the file, for the import log (defaults to the lines sent). */
     val readCount: Int? = null,
+    /**
+     * Fill the categories of operations already recorded: a line that matched one (action LINK, or
+     * CATEGORIZE for a line otherwise skipped) gives it its category lines when it has none.
+     */
+    val fillCategories: Boolean = false,
 )
 data class SavedMapping(val institution: String, val mapping: CsvMapping)
 
@@ -141,7 +146,8 @@ class ImportController(
     fun confirm(ws: Ws, @RequestBody req: ConfirmImport): Map<String, Int> {
         permissions.requireWritePosition(ws, req.positionId)
         val toLink = req.rows.filter { it.action.equals("LINK", true) && it.matchedOperationId != null }
-        val toCreate = req.rows - toLink.toSet()
+        val toCategorise = req.rows.filter { it.action.equals("CATEGORIZE", true) && it.matchedOperationId != null }
+        val toCreate = req.rows - toLink.toSet() - toCategorise.toSet()
         val runId = syncLog.fileRun(ws, req.positionId, req.fileName, RunCounts(maxOf(req.readCount ?: 0, req.rows.size), toCreate.size, toLink.size))
         for (r in toLink) {
             if (!syncLog.tag(ws, req.positionId, r.matchedOperationId!!, r.externalId, r.importHash, r.bankLabel, null)) {
@@ -158,8 +164,18 @@ class ImportController(
             )
             syncLog.tag(ws, req.positionId, created.first().operationId, r.externalId, r.importHash, r.bankLabel, runId)
         }
+        var categorisedCount = 0
+        if (categorised && (req.fillCategories || toCategorise.isNotEmpty())) {
+            for (r in (if (req.fillCategories) toLink else emptyList()) + toCategorise) {
+                val splits = importSplits(ws, r, cache) ?: continue
+                if (operations.get(ws, r.matchedOperationId!!).positionId != req.positionId) {
+                    throw BadRequestException("unknown_operation", "The matched operation is not on this position")
+                }
+                if (operations.categoriseIfEmpty(ws, r.matchedOperationId, splits)) categorisedCount++
+            }
+        }
         req.accountRef?.let { syncLog.rememberFileAccount(ws, it, req.positionId) }
-        return mapOf("created" to toCreate.size, "linked" to toLink.size)
+        return mapOf("created" to toCreate.size, "linked" to toLink.size, "categorised" to categorisedCount)
     }
 
     /**

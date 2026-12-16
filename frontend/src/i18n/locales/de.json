@@ -804,6 +804,8 @@
     "confirmDelete": "{{name}} und seine {{count}} Unterkategorien löschen?",
     "replaceWith_one": "{{count}} Buchungszeile verwendet sie: verschieben nach",
     "replaceWith": "{{count}} Buchungszeilen verwenden sie: verschieben nach",
-    "accountTypeOption": "Buchungen kategorisierbar (Budget)"
+    "accountTypeOption": "Buchungen kategorisierbar (Budget)",
+    "fillExisting_one": "Kategorien der bereits erfassten Buchung ergänzen (nur ohne Kategorie)",
+    "fillExisting": "Kategorien der {{count}} bereits erfassten Buchungen ergänzen (nur ohne Kategorie)"
   }
 }

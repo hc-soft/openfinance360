@@ -95,4 +95,33 @@ class OperationCategoriesIT : IntegrationTest() {
         assertEquals(3, split.size())
         assertTrue(split[2]["categoryId"] == null || split[2]["categoryId"].isNull)
     }
+
+    @Test
+    fun `a file imported again fills the categories of operations that have none`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Livret", "SAVINGS"), "LIV", "SAVINGS")
+        val plain = op(admin, pos, "2026-02-01", "WITHDRAWAL", "-30")[0]["operationId"].asLong()
+        val other = category(admin, "Déjà")
+        val done = post(admin, "/api/v1/operations", mapOf(
+            "positionId" to pos, "operationDate" to "2026-02-02", "operationTypeId" to listId(admin, "OPERATION_TYPE", "WITHDRAWAL"),
+            "amount" to "-10", "splits" to listOf(mapOf("categoryId" to other)),
+        ), 201)[0]["operationId"].asLong()
+        val type = listId(admin, "OPERATION_TYPE", "WITHDRAWAL")
+        fun row(date: String, amount: String, matched: Long, action: String) = mapOf(
+            "date" to date, "amount" to amount, "operationTypeId" to type, "operationTypeCode" to "WITHDRAWAL", "duplicate" to true,
+            "matchedOperationId" to matched, "action" to action, "category" to "Loisirs:Cinéma",
+        )
+        val res = post(admin, "/api/v1/import/confirm", mapOf(
+            "positionId" to pos, "fileName" to "again.qif", "fillCategories" to true,
+            "rows" to listOf(row("2026-02-01", "-30", plain, "CATEGORIZE"), row("2026-02-02", "-10", done, "CATEGORIZE")),
+        ))
+        assertEquals(0, res["created"].asInt())
+        assertEquals(1, res["categorised"].asInt())
+        val ops = get(admin, "/api/v1/operations?positionId=$pos")
+        assertEquals(2, ops.size())
+        val cinema = get(admin, "/api/v1/categories").first { it["path"].asString() == "Loisirs:Cinéma" }["categoryId"].asLong()
+        assertEquals(cinema, ops.first { it["operationId"].asLong() == plain }["splits"][0]["categoryId"].asLong())
+        // An operation that already has categories keeps them.
+        assertEquals(other, ops.first { it["operationId"].asLong() == done }["splits"][0]["categoryId"].asLong())
+    }
 }

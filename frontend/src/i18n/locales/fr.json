@@ -804,6 +804,8 @@
     "confirmDelete": "Supprimer {{name}} et ses {{count}} sous-catégories ?",
     "replaceWith_one": "{{count}} ligne d'opération l'utilise : la déplacer vers",
     "replaceWith": "{{count}} lignes d'opération l'utilisent : les déplacer vers",
-    "accountTypeOption": "Opérations catégorisables (budget)"
+    "accountTypeOption": "Opérations catégorisables (budget)",
+    "fillExisting_one": "Compléter les catégories de l'opération déjà présente (si elle n'en a pas)",
+    "fillExisting": "Compléter les catégories des {{count}} opérations déjà présentes (celles qui n'en ont pas)"
   }
 }

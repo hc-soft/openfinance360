@@ -229,8 +229,14 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
     setMappedPositionId(r.mappedPositionId ?? null)
     setRows(r.rows.map((x) => ({ ...x, action: defaultImportAction(x) })))
   })
+  // Lines of operations already recorded that carry a category: they can fill its categories.
+  const [fillCategories, setFillCategories] = useState(true)
+  const hasCategory = (r: PreviewRow) => !!r.category || (r.splits?.length ?? 0) > 0
+  const categorisable = rows?.filter((r) => r.matchedOperationId != null && hasCategory(r) && r.action !== 'IMPORT').length ?? 0
   const confirm = useWrite(() => api<{ created: number; linked: number }>('POST', '/import/confirm', {
-    positionId, fileName, accountRef, readCount: rows!.length, rows: rows!.filter((r) => r.action !== 'SKIP'),
+    positionId, fileName, accountRef, readCount: rows!.length, fillCategories,
+    rows: rows!.flatMap((r) => r.action !== 'SKIP' ? [r]
+      : fillCategories && r.matchedOperationId != null && hasCategory(r) ? [{ ...r, action: 'CATEGORIZE' }] : []),
   }), () => onDone())
   const set = (k: keyof Mapping) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setM({ ...m, [k]: k === 'skipRows' ? Number(e.target.value) : e.target.value })
   const kept = rows?.filter((r) => r.action === 'IMPORT').length ?? 0
@@ -319,7 +325,13 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
           </table>
           <div className="form-actions">
             {linked > 0 && <span className="muted">{t('ops.linkN', { count: linked })}</span>}
-            <button className="btn primary" disabled={kept + linked === 0 || confirm.isPending} onClick={() => confirm.mutate(undefined)}>{t('ops.importN', { count: kept })}</button>
+            {categorisable > 0 && (
+              <label className="check" style={{ marginRight: 'auto' }}>
+                <input type="checkbox" checked={fillCategories} onChange={(e) => setFillCategories(e.target.checked)} />
+                {t('cat.fillExisting', { count: categorisable })}
+              </label>
+            )}
+            <button className="btn primary" disabled={(kept + linked === 0 && !(fillCategories && categorisable > 0)) || confirm.isPending} onClick={() => confirm.mutate(undefined)}>{t('ops.importN', { count: kept })}</button>
           </div>
         </>
       )}

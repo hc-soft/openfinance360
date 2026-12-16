@@ -337,6 +337,24 @@ class OperationService(
         return linked(ws, tid)
     }
 
+    /**
+     * Gives category lines to an operation that has none (filling categories from a file imported
+     * again). Returns false, changing nothing, when it already has lines, its account type is not
+     * categorised, or the lines do not add up to its amount.
+     */
+    @Transactional
+    fun categoriseIfEmpty(ws: Ws, id: Long, splits: List<SplitRequest>): Boolean {
+        val op = get(ws, id)
+        permissions.requireWrite(ws, op.accountId)
+        if (op.splits.isNotEmpty() || splits.isEmpty() || !positions.find(ws.workspaceId, op.positionId).categoriesEnabled) return false
+        return try {
+            saveSplits(ws, id, op.positionId, op.amount, splits)
+            true
+        } catch (e: BadRequestException) {
+            if (e.code == "split_total") false else throw e
+        }
+    }
+
     /** Deletes an operation and every operation linked to it. */
     @Transactional
     fun delete(ws: Ws, id: Long) {
