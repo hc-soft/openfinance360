@@ -38,6 +38,8 @@ data class Operation(
     val comment: String?,
     val source: String,
     val sourceFile: String?,
+    /** Balance of the position after this operation (balance positions, in lists only): statements reset it. */
+    val balance: BigDecimal? = null,
 )
 
 data class OperationRequest(
@@ -124,7 +126,27 @@ class OperationService(
         ).args(
             ws.workspaceId, visible.toTypedArray(), f.accountId, f.accountId, f.positionId, f.positionId,
             f.operationTypeId, f.operationTypeId, f.from, f.from, f.to, f.to, f.limit.coerceIn(1, 10000),
-        ).query(::map).list()
+        ).query(::map).list().let { withBalances(ws.workspaceId, it) }
+    }
+
+    /**
+     * Adds the running balance to the operations of balance positions (current accounts, savings accounts),
+     * computed over all the position's operations in the calculation's order: by date, statements last in a day.
+     */
+    private fun withBalances(workspaceId: Long, ops: List<Operation>): List<Operation> {
+        val balanced = ops.map { it.positionId }.distinct().filter { id ->
+            runCatching { positions.find(workspaceId, id).valuationMode == ValuationMode.BALANCE }.getOrDefault(false)
+        }
+        if (balanced.isEmpty()) return ops
+        val after = HashMap<Long, BigDecimal>()
+        for (id in balanced) {
+            var balance = BigDecimal.ZERO
+            for (o in ofPosition(workspaceId, id).sortedWith(compareBy({ it.operationDate }, { it.operationTypeCode == OpType.VALUATION }))) {
+                balance = if (o.operationTypeCode == OpType.VALUATION) o.amount else balance + o.amount
+                after[o.operationId] = balance
+            }
+        }
+        return ops.map { o -> after[o.operationId]?.let { o.copy(balance = it) } ?: o }
     }
 
     fun get(ws: Ws, id: Long): Operation {

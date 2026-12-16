@@ -64,6 +64,10 @@ class BankSyncController(private val service: BankSyncService) {
     @PostMapping("/accounts/{id}/reconcile")
     fun reconcile(ws: Ws, @PathVariable id: Long) = mapOf("amount" to service.reconcile(ws, id))
 
+    /** The bank accounts linked to the positions of an app account (read-only, for anyone who can read it). */
+    @GetMapping("/linked")
+    fun linked(ws: Ws, @RequestParam accountId: Long) = service.linkedTo(ws, accountId)
+
     @GetMapping("/runs")
     fun runs(ws: Ws, @RequestParam(defaultValue = "30") limit: Int) = service.runs(ws, limit)
 }

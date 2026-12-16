@@ -105,6 +105,20 @@ def _str(v: Any) -> str | None:
     return v if isinstance(v, str) and v else None
 
 
+def _owner(a: Any) -> str | None:
+    """Names of the holders the bank gives (account party), holders first, joined with " / "."""
+    party = getattr(a, "party", None)
+    identities = getattr(party, "party_identities", None) if party is not None else None
+    if not isinstance(identities, list):
+        return None
+    names: list[str] = []
+    for p in sorted(identities, key=lambda p: 0 if str(_enum(getattr(p, "role", None))).upper() == "HOLDER" else 1):
+        n = _str(getattr(p, "full_name", None))
+        if n and n not in names:
+            names.append(n)
+    return " / ".join(names) or None
+
+
 def module_fields(name: str) -> list[dict]:
     """The login fields of a module (not the transient ones Woob uses for 2FA)."""
     from woob.tools.value import ValueBackendPassword, ValueTransient
@@ -164,6 +178,10 @@ def fetch(req: dict) -> dict:
                 "balance": _num(a.balance),
                 "iban": _str(getattr(a, "iban", None)),
                 "number": _str(getattr(a, "number", None)),
+                # Who the account belongs to, to tell apart accounts with the same label (e.g. two "Compte chèque").
+                "owner": _owner(a),
+                "ownership": _str(getattr(a, "ownership", None)),
+                "openingDate": _date(getattr(a, "opening_date", None)),
                 "transactions": None,
             }
             if a.id in wanted:

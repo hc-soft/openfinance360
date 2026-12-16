@@ -75,6 +75,8 @@ export interface Operation {
   operationDate: string; valueDate: string; operationTypeId: number; operationTypeCode: string
   amount: Dec; quantity: Dec | null; unitPrice: Dec | null; fees: Dec | null; transferId: string | null
   comment: string | null; source: string; sourceFile: string | null
+  /** Balance of the position after this operation (balance positions only). */
+  balance?: Dec | null
 }
 export interface Summary {
   asOf: string; currency: string; periodStart: string | null; value: Dec; netDeposits: Dec; totalGain: Dec
@@ -180,6 +182,14 @@ export interface ExternalAccount {
   /** The linked position's value in the app today (balance positions only). */
   appBalance: Dec | null
   suggestedAccountType: string; suggestedAssetClass: string
+  identity: BankAccountIdentity
+}
+/** What tells a bank account apart, as the bank gives it; the IBAN comes masked. */
+export interface BankAccountIdentity { iban: string | null; number: string | null; owner: string | null; ownership: string | null; openingDate: string | null }
+/** A bank account linked to a position of an app account. */
+export interface LinkedBankAccount {
+  externalAccountId: number; positionId: number; connectionName: string; module: string | null; label: string | null; kind: string | null
+  lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null; identity: BankAccountIdentity
 }
 export interface BankConnection {
   bankConnectionId: number; name: string; connector: string; module: string | null; status: BankConnectionStatus

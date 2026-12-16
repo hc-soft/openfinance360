@@ -43,7 +43,8 @@ class FakeWoob : WoobBridge {
             else WoobResult("ERROR", "NEED_INTERACTIVE", "Confirmation needed", null, emptyList(), null)
         }
         val accounts = listOf(
-            WoobAccount("CC1", "Compte chèque", "CHECKING", "EUR", BigDecimal("812.50"), if ("CC1" in req.accounts) checking else null),
+            WoobAccount("CC1", "Compte chèque", "CHECKING", "EUR", BigDecimal("812.50"), if ("CC1" in req.accounts) checking else null,
+                iban = "FR76 3000 4000 0312 3456 7890 143", number = "XXXXXXX0143", owner = "M. JEAN DUPONT", ownership = "owner"),
             WoobAccount("LA1", "Livret A", "LIVRET_A", "EUR", BigDecimal("1162.34"), if ("LA1" in req.accounts) transactions.filter { req.since == null || !it.bookingDate.isBefore(req.since) } else null),
         )
         return WoobResult("OK", null, null, null, accounts, """{"trusted":true}""")
@@ -117,26 +118,40 @@ class BankSyncIT : IntegrationTest() {
         val holder = get(admin, "/api/v1/workspace/holders").first()["holderId"].asLong()
         val created = post(admin, "/api/v1/bank-sync/accounts/${cc["externalAccountId"].asLong()}/create", mapOf(
             "holderId" to holder, "name" to "Compte chèque CA", "accountTypeId" to listId(admin, "ACCOUNT_TYPE", "CASH"),
-            "assetClassId" to listId(admin, "ASSET_CLASS", "CASH"), "institution" to "Crédit Agricole",
+            "assetClassId" to listId(admin, "ASSET_CLASS", "CASH"), "institution" to "Crédit Agricole", "historyFrom" to d(200).toString(),
         ))["positionId"].asLong()
         var linked = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }
         assertEquals(created, linked["positionId"].asLong())
-        // Its first sync reads 2 recent lines (-50 and +20); the opening balance makes up the bank's 812.50.
+        // Its first sync reads the lines since the chosen date (200 days ago: +100, -50 and +20, not the older -999);
+        // the opening balance makes up the bank's 812.50.
         bank.checking = listOf(
             BankTransaction(null, BigDecimal("-50"), "EUR", d(3), d(3), "CB SUPERMARCHE"),
             BankTransaction(null, BigDecimal("20"), "EUR", d(2), d(2), "VIR"),
+            BankTransaction(null, BigDecimal("100"), "EUR", d(150), d(150), "VIR ANCIEN"),
+            BankTransaction(null, BigDecimal("-999"), "EUR", d(400), d(400), "TROP ANCIEN"),
         )
         post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        assertEquals(d(200), bank.requests.last().since)
         val ccOps = get(admin, "/api/v1/operations?positionId=$created")
-        assertEquals(3, ccOps.size())
+        assertEquals(4, ccOps.size())
         val opening = ccOps.first { it["comment"].asString() == BankSyncService.OPENING_LABEL }
-        assertEquals(0, BigDecimal("842.50").compareTo(BigDecimal(opening["amount"].asString())))
-        assertEquals(d(4).toString(), opening["operationDate"].asString())
+        assertEquals(0, BigDecimal("742.50").compareTo(BigDecimal(opening["amount"].asString())))
+        assertEquals(d(151).toString(), opening["operationDate"].asString())
+        // Running balance on each line, newest first: 812.50 after the last one, 742.50 after the opening balance.
+        assertEquals(listOf("812.50", "792.50", "842.50", "742.50"), (0 until ccOps.size()).map { ccOps[it] }.map { BigDecimal(it["balance"].asString()).setScale(2).toPlainString() })
+        // What identifies the bank account: masked IBAN, number, holder; also shown on the app's account.
+        val identity = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }["identity"]
+        assertEquals("FR76 •••• 0143", identity["iban"].asString())
+        assertEquals("M. JEAN DUPONT", identity["owner"].asString())
+        val accountId = get(admin, "/api/v1/positions/$created")["position"]["accountId"].asLong()
+        val onAccount = get(admin, "/api/v1/bank-sync/linked?accountId=$accountId").single()
+        assertEquals("XXXXXXX0143", onAccount["identity"]["number"].asString())
+        assertEquals("cragr", onAccount["module"].asString())
         linked = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }
         assertEquals(0, BigDecimal("812.50").compareTo(BigDecimal(linked["appBalance"].asString())))
         // Once only: a later sync adds nothing; a manual reconcile with no gap adds nothing either.
         post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
-        assertEquals(3, get(admin, "/api/v1/operations?positionId=$created").size())
+        assertEquals(4, get(admin, "/api/v1/operations?positionId=$created").size())
         assertEquals(0, BigDecimal.ZERO.compareTo(BigDecimal(post(admin, "/api/v1/bank-sync/accounts/${linked["externalAccountId"].asLong()}/reconcile", null)["amount"].asString())))
         assertTrue(get(admin, "/api/v1/accounts").any { it["account"]["name"].asString() == "Compte chèque CA" })
 

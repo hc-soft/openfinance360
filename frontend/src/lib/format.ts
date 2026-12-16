@@ -54,4 +54,26 @@ export function label(v: ListValue | undefined, lang: string): string {
   return v.labels[lang] ?? v.labels[lang.split('-')[0]] ?? v.labels.en ?? v.code
 }
 
+/** A balance position without interest (current account): its value is its balance, there is no gain to show. */
+export const isPlainBalance = (p: { valuationMode: string; interestMethod: string }) => p.valuationMode === 'BALANCE' && p.interestMethod === 'NONE'
+
+/**
+ * Balance once the operations dated after [day] are booked: [current] (the balance today) plus those operations;
+ * a future statement (valuation) resets it. [ops] are in any order.
+ */
+export function forecastBalance(current: Dec, ops: { operationDate: string; operationTypeCode: string; amount: Dec }[], day: string): { value: number; count: number } {
+  const future = ops.filter((o) => o.operationDate > day).sort((a, b) => a.operationDate.localeCompare(b.operationDate))
+  let value = num(current)
+  for (const o of future) value = o.operationTypeCode === 'VALUATION' ? num(o.amount) : value + num(o.amount)
+  return { value, count: future.length }
+}
+
 export const today = () => new Date().toISOString().slice(0, 10)
+
+/** First day of history to read: a number of months back, everything the bank gives, or a chosen date. */
+export function historyFrom(choice: string, date: string, now = new Date()): string | null {
+  if (choice === 'DATE') return date || null
+  if (choice === 'ALL') return '1900-01-01'
+  const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - Number(choice), now.getDate()))
+  return d.toISOString().slice(0, 10)
+}

@@ -39,6 +39,26 @@ data class ExternalAccountView(
     val appBalance: BigDecimal?,
     /** What to create for it in the app, from the bank's account type: ACCOUNT_TYPE and ASSET_CLASS codes. */
     val suggestedAccountType: String, val suggestedAssetClass: String,
+    val identity: BankAccountIdentity,
+)
+
+/** What tells a bank account apart: the IBAN (masked), the number shown by the bank, the holders. */
+data class BankAccountIdentity(
+    val iban: String?, val number: String?, val owner: String?, val ownership: String?, val openingDate: LocalDate?,
+) {
+    companion object {
+        /** FR76 3000 4000 0312 3456 7890 143 -> FR76 •••• 0143: the country, the check digits and the last 4 characters. */
+        fun maskIban(iban: String?): String? {
+            val s = iban?.replace(" ", "")?.uppercase()?.takeIf { it.length >= 8 } ?: return iban
+            return "${s.take(4)} •••• ${s.takeLast(4)}"
+        }
+    }
+}
+
+/** A bank account linked to a position of an account, shown read-only on the account. */
+data class LinkedBankAccount(
+    val externalAccountId: Long, val positionId: Long, val connectionName: String, val module: String?, val label: String?, val kind: String?,
+    val lastBalance: BigDecimal?, val lastBalanceDate: LocalDate?, val syncedUntil: LocalDate?, val identity: BankAccountIdentity,
 )
 
 data class ConnectionView(
@@ -71,6 +91,8 @@ data class CreateFromBank(
     val assetId: Long? = null,
     val assetClassId: Long? = null,
     val institution: String? = null,
+    /** First day of history to read at the first sync; null = the last [BankSyncService.FIRST_SYNC_DAYS] days. */
+    val historyFrom: LocalDate? = null,
 )
 
 /**
@@ -111,7 +133,8 @@ class BankSyncService(
     fun connections(ws: Ws): List<ConnectionView> {
         ws.requireAdmin()
         val accounts = jdbc.sql(
-            """select external_account_id, bank_connection_id, label, kind, currency, position_id, ignored, last_balance, last_balance_date, synced_until
+            """select external_account_id, bank_connection_id, label, kind, currency, position_id, ignored, last_balance, last_balance_date, synced_until,
+               iban, number, owner_name, ownership, opening_date
                from external_account where workspace_id = ? order by label, external_account_id""",
         ).args(ws.workspaceId).query { rs, _ ->
             val kind = rs.getString(4)
@@ -120,7 +143,7 @@ class BankSyncService(
                 rs.getLong(1), rs.getString(3), kind, rs.getString(5), positionId, rs.getBoolean(7),
                 rs.getBigDecimal(8), rs.getObject(9, LocalDate::class.java), rs.getObject(10, LocalDate::class.java),
                 positionId?.let { appBalance(ws.workspaceId, it) },
-                suggestAccountType(kind), suggestAssetClass(kind),
+                suggestAccountType(kind), suggestAssetClass(kind), identity(rs, 11),
             )
         }.list().groupBy({ it.first }, { it.second })
         return jdbc.sql(
@@ -133,6 +156,28 @@ class BankSyncService(
                 rs.getString(8)?.let { mapper.readValue(it, WoobPrompt::class.java) },
                 rs.getString(9)?.let { j -> mapper.readTree(j).let { n -> n.propertyNames().associateWith { n[it].asString() } } }.orEmpty(),
                 accounts[id].orEmpty(),
+            )
+        }.list()
+    }
+
+    private fun identity(rs: java.sql.ResultSet, from: Int) = BankAccountIdentity(
+        BankAccountIdentity.maskIban(rs.getString(from)), rs.getString(from + 1), rs.getString(from + 2), rs.getString(from + 3),
+        rs.getObject(from + 4, LocalDate::class.java),
+    )
+
+    /** The bank accounts linked to the positions of an account, for anyone who can read the account. */
+    fun linkedTo(ws: Ws, accountId: Long): List<LinkedBankAccount> {
+        permissions.requireRead(ws, accountId)
+        return jdbc.sql(
+            """select e.external_account_id, e.position_id, c.name, c.settings->>'module', e.label, e.kind, e.last_balance, e.last_balance_date, e.synced_until,
+                      e.iban, e.number, e.owner_name, e.ownership, e.opening_date
+               from external_account e join bank_connection c on c.bank_connection_id = e.bank_connection_id
+               join position p on p.position_id = e.position_id
+               where e.workspace_id = ? and p.account_id = ? and not e.ignored order by e.label, e.external_account_id""",
+        ).args(ws.workspaceId, accountId).query { rs, _ ->
+            LinkedBankAccount(
+                rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7),
+                rs.getObject(8, LocalDate::class.java), rs.getObject(9, LocalDate::class.java), identity(rs, 10),
             )
         }.list()
     }
@@ -220,6 +265,7 @@ class BankSyncService(
             )
             val position = positions.create(ws, account.accountId, PositionRequest(assetId = req.assetId, newAsset = newAsset))
             updateAccount(ws, externalAccountId, position.positionId, false)
+            jdbc.sql("update external_account set history_from = ? where external_account_id = ?").args(req.historyFrom, externalAccountId).update()
             // The bank sends only the last months: the next sync adds the balance before them.
             jdbc.sql("update external_account set reconcile_pending = true where external_account_id = ?").args(externalAccountId).update()
             position.positionId
@@ -294,16 +340,23 @@ class BankSyncService(
 
     private fun encrypt(text: String) = crypto.encrypt(text).toByteArray()
 
-    private data class AccountToSync(val id: Long, val externalId: String, val positionId: Long, val syncedUntil: LocalDate?, val reconcilePending: Boolean)
+    private data class AccountToSync(
+        val id: Long, val externalId: String, val positionId: Long, val syncedUntil: LocalDate?, val reconcilePending: Boolean, val historyFrom: LocalDate?,
+    ) {
+        /** First day to read: a few days before the last sync, else the history chosen at creation, else the last 90 days. */
+        val since: LocalDate get() = syncedUntil?.minusDays(OVERLAP_DAYS) ?: historyFrom ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS)
+    }
 
     private fun run(workspaceId: Long, connectionId: Long, interactive: Boolean, answers: Map<String, String>): SyncResult {
         val ws = systemWs(workspaceId)
         val stored = load(workspaceId, connectionId)
         val linked = jdbc.sql(
-            """select external_account_id, external_id, position_id, synced_until, reconcile_pending from external_account
+            """select external_account_id, external_id, position_id, synced_until, reconcile_pending, history_from from external_account
                where bank_connection_id = ? and position_id is not null and not ignored""",
-        ).args(connectionId).query { rs, _ -> AccountToSync(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getObject(4, LocalDate::class.java), rs.getBoolean(5)) }.list()
-        val since = linked.minOfOrNull { it.syncedUntil?.minusDays(OVERLAP_DAYS) ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS) }
+        ).args(connectionId).query { rs, _ ->
+            AccountToSync(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getObject(4, LocalDate::class.java), rs.getBoolean(5), rs.getObject(6, LocalDate::class.java))
+        }.list()
+        val since = linked.minOfOrNull { it.since }
         val result = try {
             woob.fetch(WoobFetch(stored.module, stored.params, stored.state, interactive, answers, linked.map { it.externalId }, since))
         } catch (e: WoobException) {
@@ -325,21 +378,28 @@ class BankSyncService(
         tx.executeWithoutResult {
             for (a in result.accounts) {
                 jdbc.sql(
-                    """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date, created_by, updated_by)
-                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date,
+                       iban, number, owner_name, ownership, opening_date, created_by, updated_by)
+                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                        on conflict (bank_connection_id, external_id) do update set label = excluded.label, kind = excluded.kind, currency = excluded.currency,
+                       iban = coalesce(excluded.iban, external_account.iban), number = coalesce(excluded.number, external_account.number),
+                       owner_name = coalesce(excluded.owner_name, external_account.owner_name),
+                       ownership = coalesce(excluded.ownership, external_account.ownership),
+                       opening_date = coalesce(excluded.opening_date, external_account.opening_date),
                        last_balance = coalesce(excluded.last_balance, external_account.last_balance),
                        last_balance_date = case when excluded.last_balance is null then external_account.last_balance_date else excluded.last_balance_date end,
                        updated_at = now(), updated_by = excluded.updated_by""",
                 ).args(workspaceId, connectionId, a.id.take(100), a.label.take(200), a.type?.take(40), a.currency?.take(3), a.balance,
-                    a.balance?.let { LocalDate.now() }, ACTOR, ACTOR).update()
+                    a.balance?.let { LocalDate.now() }, a.iban?.replace(" ", "")?.take(34), a.number?.take(60), a.owner?.take(300), a.ownership?.take(20),
+                    a.openingDate, ACTOR, ACTOR).update()
             }
         }
         var created = 0; var linkedCount = 0
         val errors = mutableListOf<String>()
         val byId = result.accounts.associateBy { it.id }
         for (a in linked) {
-            val txs = byId[a.externalId]?.transactions ?: continue
+            // One call reads from the earliest start of the linked accounts: keep each account's own lines only.
+            val txs = byId[a.externalId]?.transactions?.filter { !it.bookingDate.isBefore(a.since) } ?: continue
             val runId = syncLog.startRun(ws, connectionId, a.positionId)
             try {
                 val counts = tx.execute { ingest(ws, a.positionId, txs, runId) }!!

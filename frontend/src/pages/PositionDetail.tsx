@@ -11,7 +11,7 @@ import { DcaPlan } from '../components/OperationTools'
 import { OperationTable } from '../components/OperationList'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { num, tone } from '../lib/format'
+import { forecastBalance, isPlainBalance, num, today, tone } from '../lib/format'
 
 export default function PositionDetail() {
   const id = Number(useParams().id)
@@ -30,6 +30,9 @@ export default function PositionDetail() {
   const write = app.canWrite(p.accountId)
   const writable = (all.data ?? []).filter((x) => app.canWrite(x.accountId))
   const market = p.valuationMode === 'MARKET_PRICE'
+  // Current account (no interest): the value is the balance; show what is planned instead of gains.
+  const plain = isPlainBalance(p)
+  const forecast = forecastBalance(s.value, ops.data ?? [], today())
   const fig = (k: string, v: React.ReactNode, sub?: React.ReactNode) => (
     <div><p className="k">{k}</p><p className="v num">{v}</p>{sub && <p className="s muted num">{sub}</p>}</div>
   )
@@ -45,10 +48,17 @@ export default function PositionDetail() {
           <PrivacyToggle />
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
-          {write && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
+          {write && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
           {write && <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
+      {plain ? (
+        <section className="figures" aria-label={t('positions.figures')}>
+          <div><p className="k">{t('accounts.balance')}</p><p className="v big num">{app.fmt.money(s.value, p.currency)}</p></div>
+          <div><p className="k">{t('accounts.forecastBalance')}</p><p className={`v num${forecast.value < 0 ? ' loss' : ''}`}>{app.fmt.money(forecast.value, p.currency)}</p>
+            <p className="s muted">{forecast.count ? t('accounts.plannedOps', { count: forecast.count }) : t('accounts.noPlannedOps')}</p></div>
+        </section>
+      ) : (
       <section className="figures" aria-label={t('positions.figures')}>
         <div><p className="k">{t('positions.value')}</p><p className="v big num">{app.fmt.money(s.value, p.currency)}</p>
           {market && <p className="s muted num">{app.fmt.number(s.quantity, 4)} × {app.fmt.number(s.price, 4)}</p>}</div>
@@ -64,6 +74,7 @@ export default function PositionDetail() {
           t('dash.interestNet', { amount: app.fmt.money(num(s.accruedInterest) * (1 - num(p.socialChargesRate)), p.currency, 2) }))}
         {num(s.withdrawalGainShare) !== 0 && fig(t('positions.withdrawalGain'), app.fmt.money(s.withdrawalGainShare, p.currency), t('positions.withdrawalGainHint'))}
       </section>
+      )}
       <div className="grid-2" style={{ alignItems: 'flex-start' }}>
         <section className="card">
           <h2 style={{ marginBottom: 12 }}>{t('positions.assetInfo')}</h2>
@@ -79,7 +90,7 @@ export default function PositionDetail() {
             </div>
           )}
         </section>
-        {!market && <Rates positionId={id} rates={q.data.rates} inherited={q.data.inheritedRates ?? []} write={write} />}
+        {!market && !plain && <Rates positionId={id} rates={q.data.rates} inherited={q.data.inheritedRates ?? []} write={write} />}
       </div>
       <DcaPlan position={p} sources={writable} write={write} />
       <section className="card flush">

@@ -3,15 +3,15 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { AccountWithFigures, Member, Operation, Position, PositionLine, SeriesPoint } from '../api/types'
+import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionLine, SeriesPoint } from '../api/types'
 import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
-import { AccountForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
+import { AccountForm, BankIdentityLine, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { Confirm, ErrorBox, Field, Loading, Modal, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { num, OP_DIGITS, tone } from '../lib/format'
+import { forecastBalance, isPlainBalance, num, OP_DIGITS, today, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
 
@@ -29,6 +29,7 @@ export default function AccountDetail() {
   const lines = useGet<PositionLine[]>(`/dashboard/positions?accounts=${id}&currency=${acc.data?.account.currency ?? ''}`)
   const ops = useGet<Operation[]>(`/operations?accountId=${id}&limit=200`)
   const series = useGet<{ date: string; value: number; netDeposits: number; cumulativeGain: number }[]>(`/accounts/${id}/series?period=ALL`)
+  const bankAccounts = useGet<LinkedBankAccount[]>(`/bank-sync/linked?accountId=${id}`)
   const del = useWrite(() => api('DELETE', `/accounts/${id}`), () => nav('/accounts'))
   if (acc.error) return <ErrorBox error={acc.error} />
   if (!acc.data) return <Loading />
@@ -38,6 +39,10 @@ export default function AccountDetail() {
   const accountPositions = positions.data ?? []
   const lineById = new Map((lines.data ?? []).map((l) => [l.positionId, l]))
   const visiblePositions = accountPositions.filter((p) => showClosed || !p.closed)
+  // Current account: every open line is a balance without interest. Value = balance, net deposits and gains say nothing.
+  const openPositions = accountPositions.filter((p) => !p.closed)
+  const plain = openPositions.length > 0 && openPositions.every(isPlainBalance)
+  const forecast = forecastBalance(f.value, ops.data ?? [], today())
   return (
     <>
       <header className="page-head">
@@ -47,6 +52,7 @@ export default function AccountDetail() {
           <p className="subtitle">
             {[a.institution, t('accounts.holderLabel', { name: a.holderName }), a.openingDate && t('accounts.openedOn', { date: app.fmt.date(a.openingDate, 'long') }), a.currency].filter(Boolean).join(' · ')}
           </p>
+          {(bankAccounts.data ?? []).map((b) => <p key={b.externalAccountId} className="subtitle small"><BankIdentityLine account={b} /></p>)}
         </div>
         <div className="toolbar">
           <PrivacyToggle />
@@ -55,6 +61,13 @@ export default function AccountDetail() {
           {write && <button className="btn primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
+      {plain ? (
+        <section aria-label={t('accounts.balance')} className="figures">
+          <div><p className="k">{t('accounts.balance')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p></div>
+          <div><p className="k">{t('accounts.forecastBalance')}</p><p className={`v num${forecast.value < 0 ? ' loss' : ''}`}>{app.fmt.money(forecast.value, a.currency)}</p>
+            <p className="s muted">{forecast.count ? t('accounts.plannedOps', { count: forecast.count }) : t('accounts.noPlannedOps')}</p></div>
+        </section>
+      ) : (
       <section aria-label={t('accounts.value')} className="figures">
         <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p></div>
         <div><p className="k">{t('accounts.netDeposits')}</p><p className="v num">{app.fmt.money(f.netDeposits, a.currency)}</p></div>
@@ -65,18 +78,19 @@ export default function AccountDetail() {
             <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(f.accruedInterestNet, a.currency) })}</p></div>
         )}
       </section>
+      )}
       {series.data && series.data.length > 1 && (
         <section className="card">
           <div className="card-head">
-            <h2>{t('dash.evolution')}</h2>
+            <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
             <div className="card-tools">
-              <ValueLegend />
+              <ValueLegend balanceOnly={plain} />
               <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle>
-                {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} /></>}
+                {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
               </ExpandChart>
             </div>
           </div>
-          <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} />
+          <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
         </section>
       )}
       <Tabs label={a.name} value={tab} onChange={setTab} tabs={[
@@ -86,8 +100,8 @@ export default function AccountDetail() {
         <div className="grid-2" style={{ alignItems: 'flex-start' }}>
           <section className="card flush wide">
             {visiblePositions.length === 0 ? <div className="empty">{t('positions.noPositions')}</div> : (
-              <table className="data num" style={{ minWidth: 640 }}>
-                <thead><tr><th>{t('positions.support')}</th><th>{t('positions.qtyPrice')}</th><th>{t('positions.value')}</th><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th><th>{t('positions.weight')}</th></tr></thead>
+              <table className="data num" style={{ minWidth: plain ? undefined : 640 }}>
+                <thead><tr><th>{t('positions.support')}</th>{!plain && <th>{t('positions.qtyPrice')}</th>}<th>{plain ? t('accounts.balance') : t('positions.value')}</th>{!plain && <><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th></>}<th>{t('positions.weight')}</th></tr></thead>
                 <tbody>
                   {visiblePositions.map((p) => {
                     const l = lineById.get(p.positionId)
@@ -95,10 +109,10 @@ export default function AccountDetail() {
                     return (
                       <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
                         <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
-                        <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>
+                        {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>}
                         <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
-                        <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>
-                        <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>
+                        {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
+                        {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>}
                         <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
                       </tr>
                     )
