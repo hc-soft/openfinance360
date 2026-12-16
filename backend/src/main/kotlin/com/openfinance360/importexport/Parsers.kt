@@ -13,7 +13,17 @@ data class ParsedRow(
     val comment: String? = null,
     /** The institution's transaction id (OFX FITID, or a CSV column), used to recognise the line later. */
     val externalId: String? = null,
+    /** QIF category ("Category:Subcategory"), when the line is not split. Transfers ("[Account]") are not kept. */
+    val category: String? = null,
+    /** QIF split lines (S / E / $). */
+    val splits: List<ParsedSplit> = emptyList(),
 )
+
+/** One QIF split line: a category path (null when blank or a transfer), its memo and its signed amount. */
+data class ParsedSplit(val category: String?, val memo: String?, val amount: BigDecimal)
+
+/** One entry of a QIF category list (!Type:Cat). */
+data class QifCategory(val path: String, val income: Boolean, val description: String?)
 
 /** CSV column mapping, saved per institution. Columns are 0-based indexes or header names. */
 data class CsvMapping(
@@ -92,24 +102,45 @@ object Parsers {
      * month/day; when every date is ambiguous, [ambiguous] is used.
      */
     fun qif(text: String, order: DateOrder = DateOrder.AUTO, ambiguous: DateOrder = DateOrder.MDY): List<ParsedRow> {
-        class Raw(val date: String, val amount: BigDecimal, val qty: BigDecimal?, val action: String?, val comment: String?)
+        class Raw(
+            val date: String, val amount: BigDecimal, val qty: BigDecimal?, val action: String?, val comment: String?,
+            val category: String?, val splits: List<ParsedSplit>,
+        )
         val raws = mutableListOf<Raw>()
         var date: String? = null; var amount: BigDecimal? = null; var memo: String? = null; var payee: String? = null
-        var qty: BigDecimal? = null; var action: String? = null
+        var qty: BigDecimal? = null; var action: String? = null; var category: String? = null
+        val splits = mutableListOf<ParsedSplit>()
+        var splitCat: String? = null; var splitMemo: String? = null; var inSplit = false
+        fun amountOf(v: String) = number(v, if (v.contains(',') && !v.contains('.')) "," else ".")
+        var section: String? = null
         for (raw in text.lines()) {
             val line = raw.trim()
-            if (line.isEmpty() || line.startsWith("!")) continue
+            if (line.isEmpty()) continue
+            if (line.startsWith("!")) { section = line.lowercase(); continue }
+            // Only transaction sections: a category or account list in the same file is not read here.
+            if (section != null && (section.startsWith("!type:cat") || section.startsWith("!account") || section.startsWith("!type:class") ||
+                    section.startsWith("!type:memorized") || section.startsWith("!option"))) continue
             val v = line.drop(1)
             when (line[0]) {
                 'D' -> date = v
-                'T', 'U' -> amount = number(v, if (v.contains(',') && !v.contains('.')) "," else ".")
+                'T', 'U' -> amount = amountOf(v)
                 'M' -> memo = v
                 'P' -> payee = v
                 'Q' -> qty = number(v, ".")
                 'N' -> action = v
+                'L' -> category = qifCategoryPath(v)
+                'S' -> { splitCat = qifCategoryPath(v); splitMemo = v.trim().takeIf { it.startsWith("[") }; inSplit = true }
+                'E' -> if (inSplit && v.isNotBlank()) splitMemo = listOfNotNull(v.trim(), splitMemo?.takeIf { it.startsWith("[") }).joinToString(" ")
+                '$' -> if (inSplit) {
+                    amountOf(v)?.let { splits += ParsedSplit(splitCat, splitMemo, it) }
+                    splitCat = null; splitMemo = null; inSplit = false
+                }
                 '^' -> {
-                    if (date != null && amount != null) raws += Raw(date, amount, qty, action, listOfNotNull(payee, memo).joinToString(" · ").ifBlank { null })
-                    date = null; amount = null; memo = null; payee = null; qty = null; action = null
+                    if (date != null && amount != null) {
+                        raws += Raw(date, amount, qty, action, listOfNotNull(payee, memo).joinToString(" · ").ifBlank { null }, category, splits.toList())
+                    }
+                    date = null; amount = null; memo = null; payee = null; qty = null; action = null; category = null
+                    splits.clear(); splitCat = null; splitMemo = null; inSplit = false
                 }
             }
         }
@@ -127,8 +158,43 @@ object Parsers {
             val (a, b, year) = parts[i]
             val d = runCatching { if (resolved == DateOrder.DMY) LocalDate.of(year, b, a) else LocalDate.of(year, a, b) }
                 .getOrElse { throw IllegalArgumentException("Invalid QIF date ${r.date}") }
-            ParsedRow(d, r.amount, r.qty, r.action, r.comment)
+            ParsedRow(d, r.amount, r.qty, r.action, r.comment, category = r.category, splits = r.splits)
         }
+    }
+
+    /**
+     * A QIF category field: "Category:Subcategory", optionally followed by "/Class". A transfer
+     * ("[Account]") or an empty field gives null.
+     */
+    fun qifCategoryPath(v: String): String? {
+        val s = v.trim()
+        if (s.isEmpty() || s.startsWith("[")) return null
+        return s.substringBefore('/').trim().ifEmpty { null }
+    }
+
+    /** QIF category list (!Type:Cat): N name ("Category:Subcategory"), D description, I income, E expense. */
+    fun qifCategories(text: String): List<QifCategory> {
+        val out = mutableListOf<QifCategory>()
+        var inCat = false
+        var name: String? = null; var desc: String? = null; var income = false
+        for (raw in text.lines()) {
+            val line = raw.trim()
+            if (line.isEmpty()) continue
+            if (line.startsWith("!")) { inCat = line.lowercase().startsWith("!type:cat"); continue }
+            if (!inCat) continue
+            val v = line.drop(1)
+            when (line[0]) {
+                'N' -> name = v.trim()
+                'D' -> desc = v.trim().ifEmpty { null }
+                'I' -> income = true
+                'E' -> income = false
+                '^' -> {
+                    name?.takeIf { it.isNotEmpty() }?.let { out += QifCategory(it, income, desc) }
+                    name = null; desc = null; income = false
+                }
+            }
+        }
+        return out
     }
 
     /** Splits a QIF date (1/31'2024, 31/01/24, 01.31.2024...) into its two first numbers and a 4-digit year. */

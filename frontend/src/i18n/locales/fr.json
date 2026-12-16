@@ -67,7 +67,8 @@
     "version": "Version {{version}}",
     "versionUi": "Interface",
     "versionServer": "Serveur",
-    "versionBuilt": "compilée le {{date}}"
+    "versionBuilt": "compilée le {{date}}",
+    "categories": "Catégories"
   },
   "role": {
     "ADMIN": "Administrateur",
@@ -422,7 +423,8 @@
     "decimals": "Décimales",
     "new": "Nouvelle valeur",
     "TAG_DIMENSION": "Catégories",
-    "dimension": "Catégorie"
+    "dimension": "Catégorie",
+    "EXPENSE_FAMILY": "Familles de dépense"
   },
   "users": {
     "title": "Utilisateurs et titulaires",
@@ -765,5 +767,43 @@
     "kindCARD": "Carte",
     "kindLOAN": "Prêt",
     "kindREAL_ESTATE": "Immobilier"
+  },
+  "cat": {
+    "title": "Catégories",
+    "intro": "Catégories de revenus et de dépenses pour les comptes courants et l'épargne (pas l'assurance vie, le PEA ni le compte-titres). Les catégories sont facultatives ; une opération peut être ventilée sur plusieurs catégories.",
+    "INCOME": "Revenus",
+    "EXPENSE": "Dépenses",
+    "category": "Catégorie",
+    "subcategory": "Sous-catégorie",
+    "none": "Non catégorisé",
+    "split": "Ventiler",
+    "splitTitle": "Ventilation sur plusieurs catégories",
+    "splitHint": "Un montant par ligne, dans le sens de l'opération ; un montant négatif va dans l'autre sens (par exemple un remboursement dans un achat).",
+    "memo": "Mémo",
+    "addLine": "Ligne",
+    "remaining": "Reste à ventiler : {{amount}}",
+    "balanced": "Entièrement ventilé",
+    "splitN_one": "Ventilée ({{count}})",
+    "splitN": "Ventilée ({{count}})",
+    "new": "Nouvelle catégorie",
+    "newSub": "Nouvelle sous-catégorie",
+    "edit": "Modifier la catégorie",
+    "name": "Nom",
+    "nameHint": "Sans « : »",
+    "parent": "Sous",
+    "topLevel": "— (catégorie)",
+    "kind": "Type",
+    "family": "Famille de dépense",
+    "familyInherits": "Vide : {{family}}, de la catégorie",
+    "inherited": "Héritée de la catégorie",
+    "usage": "Lignes",
+    "empty": "Aucune catégorie.",
+    "importQif": "Importer une liste QIF",
+    "imported": "{{created}} catégories créées, {{existing}} déjà présentes.",
+    "confirmDelete_one": "Supprimer {{name}} et sa sous-catégorie ?",
+    "confirmDelete": "Supprimer {{name}} et ses {{count}} sous-catégories ?",
+    "replaceWith_one": "{{count}} ligne d'opération l'utilise : la déplacer vers",
+    "replaceWith": "{{count}} lignes d'opération l'utilisent : les déplacer vers",
+    "accountTypeOption": "Opérations catégorisables (budget)"
   }
 }

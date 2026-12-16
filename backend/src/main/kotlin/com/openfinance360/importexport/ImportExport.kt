@@ -6,12 +6,15 @@ import com.openfinance360.asset.AssetService
 import com.openfinance360.asset.PriceFilter
 import com.openfinance360.asset.PriceService
 import com.openfinance360.calc.OpType
+import com.openfinance360.category.CategoryKind
+import com.openfinance360.category.OperationCategoryService
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.args
 import com.openfinance360.list.ListService
 import com.openfinance360.operation.OperationFilter
 import com.openfinance360.operation.OperationRequest
 import com.openfinance360.operation.OperationService
+import com.openfinance360.operation.SplitRequest
 import com.openfinance360.security.PermissionService
 import com.openfinance360.security.Ws
 import org.springframework.http.HttpHeaders
@@ -48,6 +51,10 @@ data class PreviewRow(
     val matchedDate: LocalDate? = null,
     /** On confirm: IMPORT (default) creates the operation, LINK stores the line's ids on the matched one. */
     val action: String? = null,
+    /** QIF category ("Category:Subcategory") of a line that is not split. */
+    val category: String? = null,
+    /** QIF split lines. */
+    val splits: List<ParsedSplit>? = null,
 )
 data class Preview(
     val fileName: String, val rows: List<PreviewRow>,
@@ -73,6 +80,8 @@ class ImportController(
     private val jdbc: JdbcClient,
     private val mapper: ObjectMapper,
     private val syncLog: SyncLog,
+    private val positions: PositionService,
+    private val categories: OperationCategoryService,
 ) {
     /** Reads a file (CSV with a mapping, QIF, OFX/QFX) and flags operations that already exist. */
     @PostMapping("/preview", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -118,6 +127,7 @@ class ImportController(
             PreviewRow(
                 r.date, r.amount, r.quantity, type.listValueId, type.code, r.comment, m?.kind?.certain == true,
                 r.externalId, hashes[i], r.comment, m?.kind?.name, m?.operationId, m?.date,
+                category = r.category, splits = r.splits.ifEmpty { null },
             )
         }, accountRef, mapped)
     }
@@ -138,12 +148,35 @@ class ImportController(
                 throw BadRequestException("unknown_operation", "The matched operation is not on this position")
             }
         }
+        val categorised = positions.find(ws.workspaceId, req.positionId).categoriesEnabled
+        val cache = mutableMapOf<String, Long>()
         for (r in toCreate) {
-            val created = operations.create(ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, comment = r.comment ?: "import"), "IMPORT", req.fileName)
+            val splits = if (categorised) importSplits(ws, r, cache) else null
+            val created = operations.create(
+                ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, comment = r.comment ?: "import", splits = splits),
+                "IMPORT", req.fileName,
+            )
             syncLog.tag(ws, req.positionId, created.first().operationId, r.externalId, r.importHash, r.bankLabel, runId)
         }
         req.accountRef?.let { syncLog.rememberFileAccount(ws, it, req.positionId) }
         return mapOf("created" to toCreate.size, "linked" to toLink.size)
+    }
+
+    /**
+     * Category lines of an imported line: its QIF splits (a remainder line keeps the total right when
+     * the file's splits do not add up), else its single category. Missing categories are created, as
+     * income for money in and expense for money out.
+     */
+    private fun importSplits(ws: Ws, r: PreviewRow, cache: MutableMap<String, Long>): List<SplitRequest>? {
+        fun kind(a: BigDecimal) = if (a.signum() > 0) CategoryKind.INCOME else CategoryKind.EXPENSE
+        val splits = r.splits.orEmpty()
+        if (splits.isNotEmpty()) {
+            val lines = splits.map { SplitRequest(it.category?.let { c -> categories.resolvePath(ws, c, kind(it.amount), cache) }, it.amount, it.memo) }
+            val rest = r.amount - splits.fold(BigDecimal.ZERO) { a, s -> a + s.amount }
+            return if (rest.setScale(2, java.math.RoundingMode.HALF_EVEN).signum() == 0) lines else lines + SplitRequest(null, rest, null)
+        }
+        val c = r.category ?: return null
+        return listOf(SplitRequest(categories.resolvePath(ws, c, kind(r.amount), cache), null, null))
     }
 
     @GetMapping("/mappings")
@@ -172,6 +205,7 @@ class ExportController(
     private val prices: PriceService,
     private val lists: ListService,
     private val mapper: ObjectMapper,
+    private val categories: OperationCategoryService,
 ) {
     private fun csvCell(v: Any?): String {
         val s = v?.toString() ?: ""
@@ -187,10 +221,14 @@ class ExportController(
     @GetMapping("/operations.csv")
     fun operationsCsv(ws: Ws) = csv(
         "operations.csv",
-        listOf("operation_id", "account", "asset", "operation_date", "value_date", "type", "amount", "quantity", "unit_price", "fees", "transfer_id", "comment", "source"),
-        operations.list(ws, OperationFilter(limit = 10000)).map {
-            listOf(it.operationId, it.accountName, it.assetCode, it.operationDate, it.valueDate, it.operationTypeCode, it.amount.toPlainString(),
-                it.quantity?.toPlainString(), it.unitPrice?.toPlainString(), it.fees?.toPlainString(), it.transferId, it.comment, it.source)
+        listOf("operation_id", "account", "asset", "operation_date", "value_date", "type", "amount", "quantity", "unit_price", "fees", "transfer_id", "comment", "source", "categories"),
+        categories.list(ws.workspaceId).associate { it.categoryId to it.path }.let { paths ->
+            operations.list(ws, OperationFilter(limit = 10000)).map {
+                listOf(it.operationId, it.accountName, it.assetCode, it.operationDate, it.valueDate, it.operationTypeCode, it.amount.toPlainString(),
+                    it.quantity?.toPlainString(), it.unitPrice?.toPlainString(), it.fees?.toPlainString(), it.transferId, it.comment, it.source,
+                    // "Category:Subcategory=amount" per line, separated by " | ".
+                    it.splits.joinToString(" | ") { s -> "${s.categoryId?.let(paths::get) ?: ""}=${s.amount.toPlainString()}" })
+            }
         },
     )
 
@@ -216,6 +254,7 @@ class ExportController(
             "exportedAt" to java.time.OffsetDateTime.now().toString(),
             "lists" to lists.values(ws.workspaceId),
             "currencies" to lists.currencies(ws.workspaceId),
+            "categories" to categories.list(ws.workspaceId),
             "accounts" to accounts.list(ws),
             "assets" to assets.list(ws.workspaceId).filter { ws.isAdmin || it.assetId in assetIds },
             "positions" to ps,

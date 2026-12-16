@@ -148,7 +148,7 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .segmented.inout button[aria-pressed='true'].out { color: var(--loss); }
 
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); min-width: 0; }
-.field input, .field select, .field textarea {
+.field input, .field select, .field textarea, .split-lines input, .split-lines select {
   min-height: 40px; padding: 0 10px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0;
 }
 .field textarea { padding: 8px 10px; min-height: 64px; }
@@ -288,3 +288,16 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .projection-controls .field { flex: 0 1 260px; }
 .compound-controls .field { flex: 0 1 190px; }
+
+/* Operation categories: one category with a Split button, or split lines (category, memo, amount). */
+.split-single { display: flex; gap: 8px; align-items: center; }
+.split-single select { flex: 1; min-width: 0; }
+.split-lines { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; margin: 0; display: grid; gap: 8px; min-width: 0; }
+.split-lines legend { padding: 0 6px; font-size: 13px; font-weight: 500; }
+.split-line { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) 110px auto; gap: 8px; align-items: center; }
+.split-line input.num { text-align: right; }
+.split-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .split-line { grid-template-columns: minmax(0, 1fr) 96px auto; }
+  .split-line input:not(.num) { grid-column: 1 / -1; grid-row: 2; }
+}

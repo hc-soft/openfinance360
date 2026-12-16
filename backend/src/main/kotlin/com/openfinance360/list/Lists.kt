@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import tools.jackson.databind.ObjectMapper
 
-val LIST_TYPES = listOf("ACCOUNT_TYPE", "ASSET_CLASS", "OPERATION_TYPE", "FAMILY", "TAG_DIMENSION", "TAG")
+val LIST_TYPES = listOf("ACCOUNT_TYPE", "ASSET_CLASS", "OPERATION_TYPE", "FAMILY", "TAG_DIMENSION", "TAG", "EXPENSE_FAMILY")
 
 data class ListValue(
     val listValueId: Long,
@@ -116,7 +116,9 @@ class ListService(private val jdbc: JdbcClient, private val mapper: ObjectMapper
         val current = get(ws.workspaceId, id)
         // The code of a system value drives calculations and cannot change.
         val code = if (current.system) current.code else req.code
-        val attrs = if (current.system) current.attributes + req.attributes.filterKeys { it == "unit_linked" } else req.attributes
+        // System values keep their attributes, except the user settings: unit-linked (asset classes) and
+        // whether operations are categorised (account types).
+        val attrs = if (current.system) current.attributes + req.attributes.filterKeys { it == "unit_linked" || it == "categories" } else req.attributes
         jdbc.sql(
             """update list_value set code = ?, sort_order = ?, active = ?, attributes = ?::jsonb, updated_at = now(), updated_by = ?
                where list_value_id = ? and workspace_id = ?""",
