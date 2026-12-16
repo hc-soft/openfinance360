@@ -22,7 +22,12 @@ export default function Categories() {
   const [editing, setEditing] = useState<Draft | null>(null)
   const [deleting, setDeleting] = useState<OperationCategory | null>(null)
   const [replaceWith, setReplaceWith] = useState<string>('')
-  const [imported, setImported] = useState<{ created: number; existing: number } | null>(null)
+  const [imported, setImported] = useState<{ created: number; existing: number; hidden?: number } | null>(null)
+  const [includeHidden, setIncludeHidden] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const [cleared, setCleared] = useState<{ categories: number; operations: number } | null>(null)
+  const admin = app.permissions?.role === 'ADMIN'
+  const clearAll = useWrite(() => api<{ categories: number; operations: number }>('DELETE', '/categories?confirm=true'), (r) => { setClearing(false); setImported(null); setCleared(r) })
   const save = useWrite(() => {
     const d = editing!
     const body = { name: d.name, kind: d.kind, parentId: d.parentId, familyId: d.familyId, sortOrder: d.sortOrder, active: d.active, comment: d.comment || null }
@@ -37,8 +42,8 @@ export default function Categories() {
   const importQif = useWrite((file: File) => {
     const fd = new FormData()
     fd.append('file', file)
-    return api<{ created: number; existing: number }>('POST', '/categories/import', fd)
-  }, setImported)
+    return api<{ created: number; existing: number; hidden?: number }>('POST', `/categories/import?includeHidden=${includeHidden}`, fd)
+  }, (r) => { setCleared(null); setImported(r) })
   const blank = (kind: CategoryKind, parent?: OperationCategory): Draft => ({
     name: '', kind, parentId: parent?.categoryId ?? null, familyId: null, active: true, comment: '',
     sortOrder: (list.filter((c) => c.kind === kind && c.parentId === (parent?.categoryId ?? null)).length + 1) * 10,
@@ -70,16 +75,25 @@ export default function Categories() {
     <>
       <header className="page-head">
         <h1>{t('cat.title')}</h1>
-        {write && (
-          <label className="btn">
-            {t('cat.importQif')}
-            <input type="file" accept=".qif,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importQif.mutate(f); e.target.value = '' }} />
-          </label>
-        )}
+        <div className="row" style={{ flex: '0 1 auto', alignItems: 'center', gap: 8 }}>
+          {admin && list.length > 0 && <button className="btn danger" onClick={() => setClearing(true)}>{t('cat.deleteAll')}</button>}
+          {write && (
+            <label className="btn" title={t('cat.importHint')}>
+              {t('cat.importQif')}
+              <input type="file" accept=".qif,.csv,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importQif.mutate(f); e.target.value = '' }} />
+            </label>
+          )}
+        </div>
       </header>
       <p className="muted" style={{ marginTop: 0 }}>{t('cat.intro')}</p>
-      <ErrorBox error={importQif.error ?? del.error} />
-      {imported && <p className="alert">{t('cat.imported', { created: imported.created, existing: imported.existing })}</p>}
+      {write && (
+        <label className="check small muted" style={{ marginBottom: 8 }}>
+          <input type="checkbox" checked={includeHidden} onChange={(e) => setIncludeHidden(e.target.checked)} />{t('cat.includeHidden')}
+        </label>
+      )}
+      <ErrorBox error={importQif.error ?? del.error ?? clearAll.error} />
+      {imported && <p className="alert">{t('cat.imported', { created: imported.created, existing: imported.existing })}{imported.hidden ? ` ${t('cat.hiddenSkipped', { count: imported.hidden })}` : ''}</p>}
+      {cleared && <p className="alert">{t('cat.deletedAll', { categories: cleared.categories, operations: cleared.operations })}</p>}
       {(['EXPENSE', 'INCOME'] as const).map((kind) => {
         const tops = list.filter((c) => c.kind === kind && c.parentId == null)
         return (
@@ -133,6 +147,16 @@ export default function Categories() {
             <div className="form-actions"><button type="button" className="btn" onClick={() => setEditing(null)}>{t('app.cancel')}</button><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>
           </form>
         )}
+      </Modal>
+      <Modal title={t('cat.deleteAll')} open={clearing} onClose={() => setClearing(false)}>
+        <div className="form">
+          <ErrorBox error={clearAll.error} />
+          <p style={{ margin: 0 }}>{t('cat.deleteAllText', { count: list.length, lines: list.reduce((a, c) => a + c.usage, 0) })}</p>
+          <div className="form-actions">
+            <button type="button" className="btn" onClick={() => setClearing(false)}>{t('app.cancel')}</button>
+            <button className="btn primary danger" disabled={clearAll.isPending} onClick={() => clearAll.mutate(undefined)}>{t('cat.deleteAllConfirm', { count: list.length })}</button>
+          </div>
+        </div>
       </Modal>
       <Modal title={t('app.delete')} open={deleting != null} onClose={() => setDeleting(null)}>
         {deleting && (

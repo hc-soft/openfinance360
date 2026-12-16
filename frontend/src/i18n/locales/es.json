@@ -821,7 +821,7 @@
     "inherited": "De la categoría",
     "usage": "Líneas",
     "empty": "Ninguna categoría.",
-    "importQif": "Importar una lista QIF",
+    "importQif": "Importar (QIF o CAT.csv de Money)",
     "imported": "{{created}} categorías creadas, {{existing}} ya existentes.",
     "confirmDelete_one": "¿Eliminar {{name}} y su subcategoría?",
     "confirmDelete": "¿Eliminar {{name}} y sus {{count}} subcategorías?",
@@ -829,6 +829,14 @@
     "replaceWith": "{{count}} líneas de operación la usan: moverlas a",
     "accountTypeOption": "Operaciones categorizables (presupuesto)",
     "fillExisting_one": "Completar las categorías de la operación ya registrada (si no tiene)",
-    "fillExisting": "Completar las categorías de las {{count}} operaciones ya registradas (las que no tienen)"
+    "fillExisting": "Completar las categorías de las {{count}} operaciones ya registradas (las que no tienen)",
+    "importHint": "Lista QIF (!Type:Cat) o tabla CAT.csv escrita por mny2qif --categories",
+    "includeHidden": "CAT.csv: incluir las categorías ocultas en Money (importadas inactivas)",
+    "hiddenSkipped_one": "{{count}} categoría oculta en Money omitida.",
+    "hiddenSkipped": "{{count}} categorías ocultas en Money omitidas.",
+    "deleteAll": "Eliminar todas las categorías",
+    "deleteAllText": "Las {{count}} categorías y subcategorías se eliminarán definitivamente. Las operaciones no se eliminan: solo pierden su categoría y quedan sin categoría ({{lines}} líneas de categoría retiradas). Las familias de gasto se conservan.",
+    "deleteAllConfirm": "Eliminar las {{count}} categorías",
+    "deletedAll": "{{categories}} categorías eliminadas; {{operations}} operaciones vuelven a estar sin categoría."
   }
 }

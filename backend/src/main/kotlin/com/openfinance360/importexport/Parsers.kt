@@ -43,6 +43,10 @@ data class CsvMapping(
 )
 
 object Parsers {
+    /** Lower case without accents, to compare names. */
+    fun normalise(v: String): String =
+        java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+
     fun number(raw: String?, decimalSeparator: String): BigDecimal? {
         var s = raw?.trim()?.replace(" ", "")?.replace(" ", "")?.replace("€", "")?.replace("$", "")?.replace("£", "") ?: return null
         if (s.isEmpty()) return null
