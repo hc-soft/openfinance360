@@ -199,6 +199,7 @@ table.data th:last-child, table.data td:last-child { padding-right: 20px; }
 table.data .left { text-align: left; }
 table.data tr.clickable { cursor: pointer; }
 table.data tr.clickable:hover td { background: var(--bg); }
+table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
@@ -288,3 +289,7 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .projection-controls .field { flex: 0 1 260px; }
 .compound-controls .field { flex: 0 1 190px; }
+
+/* Read-only details (bank account identity in the account form). */
+fieldset.readonly { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
+fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, inherit); }

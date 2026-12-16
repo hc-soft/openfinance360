@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { makeFmt, num, OP_DIGITS, tone, UNIT_PRICE_DIGITS } from './format'
+import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, tone, UNIT_PRICE_DIGITS } from './format'
 
 describe('makeFmt', () => {
   const en = makeFmt('en', 'EUR', false)
@@ -45,5 +45,35 @@ describe('helpers', () => {
   it('gives a tone from the sign', () => {
     expect(tone(1)).toBe('gain')
     expect(tone(-1)).toBe('loss')
+  })
+})
+
+describe('current accounts', () => {
+  it('knows a balance position without interest', () => {
+    expect(isPlainBalance({ valuationMode: 'BALANCE', interestMethod: 'NONE' })).toBe(true)
+    expect(isPlainBalance({ valuationMode: 'BALANCE', interestMethod: 'FORTNIGHT' })).toBe(false)
+    expect(isPlainBalance({ valuationMode: 'MARKET_PRICE', interestMethod: 'NONE' })).toBe(false)
+  })
+  it('adds the operations planned after today', () => {
+    const ops = [
+      { operationDate: '2026-12-20', operationTypeCode: 'WITHDRAWAL', amount: '-300' },
+      { operationDate: '2026-12-16', operationTypeCode: 'DEPOSIT', amount: '50' },
+      { operationDate: '2026-12-31', operationTypeCode: 'DEPOSIT', amount: '1000.5' },
+    ]
+    expect(forecastBalance('812.50', ops, '2026-12-16')).toEqual({ value: 1513, count: 2 })
+    expect(forecastBalance('812.50', [], '2026-12-16')).toEqual({ value: 812.5, count: 0 })
+    // A future statement resets the balance.
+    expect(forecastBalance('10', [...ops, { operationDate: '2026-12-25', operationTypeCode: 'VALUATION', amount: '200' }], '2026-12-16').value).toBe(1200.5)
+  })
+})
+
+describe('history to import from the bank', () => {
+  const now = new Date(2026, 11, 16)
+  it('counts months back, or takes everything, or a date', () => {
+    expect(historyFrom('3', '', now)).toBe('2026-09-16')
+    expect(historyFrom('12', '', now)).toBe('2025-12-16')
+    expect(historyFrom('ALL', '', now)).toBe('1900-01-01')
+    expect(historyFrom('DATE', '2024-01-01', now)).toBe('2024-01-01')
+    expect(historyFrom('DATE', '', now)).toBeNull()
   })
 })

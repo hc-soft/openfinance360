@@ -29,6 +29,14 @@ data class WoobAccount(
     val id: String, val label: String, val type: String?, val currency: String?, val balance: BigDecimal?,
     /** Only for the accounts asked for. */
     val transactions: List<BankTransaction>?,
+    val iban: String? = null,
+    /** The number the bank shows, often masked (e.g. XXXXX7489). */
+    val number: String? = null,
+    /** Holders' names, as the bank gives them. */
+    val owner: String? = null,
+    /** owner, co-owner or attorney: the login's relationship to the account. */
+    val ownership: String? = null,
+    val openingDate: LocalDate? = null,
 )
 
 /** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
@@ -118,6 +126,8 @@ class HttpWoobBridge(props: AppProperties, private val mapper: ObjectMapper) : W
                         val date = t["date"].text()?.let(LocalDate::parse) ?: return@mapNotNull null
                         BankTransaction(t["id"].text(), amount, a["currency"].text(), date, t["valueDate"].text()?.let(LocalDate::parse), t["label"].text())
                     },
+                    a["iban"].text(), a["number"].text(), a["owner"].text(), a["ownership"].text(),
+                    a["openingDate"].text()?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                 )
             }.orEmpty(),
             r["state"]?.takeIf { !it.isNull && !it.isMissingNode }?.let { mapper.writeValueAsString(it) },

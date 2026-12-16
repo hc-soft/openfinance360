@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Current accounts** (balance without interest): the account and line pages show the **Balance** and a **Forecast balance** (after the operations dated in the future) instead of net deposits, gains, returns and interest; the chart draws the balance alone.
+- **Running balance** in the operations list of current and savings accounts; operations dated after today are marked as planned.
+- **Which bank account is it**: bank connections show the masked IBAN, the number, the holders, the relationship (joint holder, power of attorney) and the opening date the bank gives (Woob bridge + migration V14); the app account shows them read-only (header and edit form).
+- **History to import** when creating an account from a bank account: 1 month to 5 years, everything the bank gives, or from a date (default: 3 months).
 - **Opening balance from the bank**: an account created from a bank account gets, after its first sync, an operation dated before the first one that brings it to the bank's balance (the bank only sends the last months); for other linked accounts, the page shows the gap and **Add the opening balance** (migration V13).
 - **Privacy policy and terms of use** (`PRIVACY.md`, `TERMS.md`).
 - **Predefined asset types** in every workspace: Livret A, LDDS, LEP, Livret Jeune, CEL, PEL, fonds euros, ETF MSCI World / S&P 500 / Europe / emerging markets, SCPI, gold, bitcoin and more, with assumptions per scenario and the official dated rates of regulated savings (checked 2026-12-14). Existing types with the same name or an alias (e.g. `LIVRET-A`, `LDD`) are kept as they are (migration V8). [#30](https://github.com/hc-soft/openfinance360/pull/30)

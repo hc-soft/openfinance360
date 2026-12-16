@@ -237,7 +237,13 @@
     "level": "Acceso",
     "ownerUsers": "Usuarios",
     "ownerHolders": "Titulares",
-    "deleteConfirm": "¿Eliminar la cuenta «{{name}}» con sus posiciones y operaciones?"
+    "deleteConfirm": "¿Eliminar la cuenta «{{name}}» con sus posiciones y operaciones?",
+    "balance": "Saldo",
+    "forecastBalance": "Saldo previsto",
+    "plannedOps_one": "tras {{count}} operación prevista",
+    "plannedOps_other": "tras {{count}} operaciones previstas",
+    "noPlannedOps": "Ninguna operación prevista",
+    "balanceEvolution": "Evolución del saldo"
   },
   "positions": {
     "support": "Activo",
@@ -359,7 +365,9 @@
     "YEARLY": "Anual",
     "addTemplate": "Nueva operación periódica",
     "commentRequired": "Un ajuste manual requiere un comentario.",
-    "SEMIANNUAL": "Semestral"
+    "SEMIANNUAL": "Semestral",
+    "planned": "Prevista",
+    "runningBalance": "Saldo"
   },
   "assets": {
     "title": "Activos y cotizaciones",
@@ -767,6 +775,18 @@
     "kindREAL_ESTATE": "Inmobiliario",
     "appBalance": "En la aplicación:",
     "reconcile": "Añadir el saldo inicial",
-    "reconcileHint": "Añade una operación fechada antes de la primera para que la aplicación muestre el saldo del banco (el banco solo envía los últimos meses)."
+    "reconcileHint": "Añade una operación fechada antes de la primera para que la aplicación muestre el saldo del banco (el banco solo envía los últimos meses).",
+    "iban": "IBAN",
+    "number": "N.º",
+    "ownership_co-owner": "Cotitular",
+    "ownership_attorney": "Poder notarial",
+    "syncedWith": "Sincronizado con {{name}}",
+    "identityTitle": "Cuenta bancaria (datos del banco, solo lectura)",
+    "history": "Historial a importar",
+    "historyHint": "Se lee en la primera sincronización. Según el banco, hay de unos meses a unos años; el saldo inicial completa el resto.",
+    "historyMonths_one": "El último mes",
+    "historyMonths_other": "Los últimos {{count}} meses",
+    "historyAll": "Todo lo que da el banco",
+    "historyFrom": "Desde una fecha…"
   }
 }

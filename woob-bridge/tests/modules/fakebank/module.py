@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from woob.browser.browsers import LoginBrowser, StatesMixin
 from woob.capabilities.bank import Account, AccountType, CapBank, Transaction
+from woob.capabilities.bank.base import AccountParty, PartyIdentity, PartyRole
 from woob.exceptions import BrowserIncorrectPassword, BrowserQuestion, NeedInteractiveFor2FA
 from woob.tools.backend import BackendConfig, Module
 from woob.tools.value import Value, ValueBackendPassword, ValueTransient
@@ -34,6 +35,13 @@ class FakeBrowser(LoginBrowser, StatesMixin):
         self.do_login()
         a = Account()
         a.id, a.label, a.type, a.currency, a.balance = "LA1", "Livret A", AccountType.LIVRET_A, "EUR", Decimal("1162.34")
+        a.number, a.iban, a.opening_date = "12345678901", "FR7630004000031234567890143", date(2015, 3, 2)
+        a.party = AccountParty()
+        a.party.party_identities = []
+        for name, role in (("M. JEAN DUPONT", PartyRole.CO_HOLDER), ("MME MARIE DUPONT", PartyRole.HOLDER)):
+            p = PartyIdentity()
+            p.full_name, p.role = name, role
+            a.party.party_identities.append(p)
         return [a]
 
     def history(self, account):

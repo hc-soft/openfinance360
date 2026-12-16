@@ -237,7 +237,13 @@
     "level": "Zugriff",
     "ownerUsers": "Benutzer",
     "ownerHolders": "Inhaber",
-    "deleteConfirm": "Konto „{{name}}“ mit seinen Positionen und Buchungen löschen?"
+    "deleteConfirm": "Konto „{{name}}“ mit seinen Positionen und Buchungen löschen?",
+    "balance": "Saldo",
+    "forecastBalance": "Voraussichtlicher Saldo",
+    "plannedOps_one": "nach {{count}} geplanter Buchung",
+    "plannedOps_other": "nach {{count}} geplanten Buchungen",
+    "noPlannedOps": "Keine geplante Buchung",
+    "balanceEvolution": "Saldoverlauf"
   },
   "positions": {
     "support": "Anlage",
@@ -359,7 +365,9 @@
     "YEARLY": "Jährlich",
     "addTemplate": "Neue wiederkehrende Buchung",
     "commentRequired": "Eine manuelle Korrektur erfordert einen Kommentar.",
-    "SEMIANNUAL": "Halbjährlich"
+    "SEMIANNUAL": "Halbjährlich",
+    "planned": "Geplant",
+    "runningBalance": "Saldo"
   },
   "assets": {
     "title": "Anlagen und Kurse",
@@ -767,6 +775,18 @@
     "kindREAL_ESTATE": "Immobilien",
     "appBalance": "In der App:",
     "reconcile": "Anfangssaldo hinzufügen",
-    "reconcileHint": "Fügt eine Buchung vor der ersten hinzu, damit die App den Saldo der Bank zeigt (die Bank liefert nur die letzten Monate)."
+    "reconcileHint": "Fügt eine Buchung vor der ersten hinzu, damit die App den Saldo der Bank zeigt (die Bank liefert nur die letzten Monate).",
+    "iban": "IBAN",
+    "number": "Nr.",
+    "ownership_co-owner": "Mitinhaber",
+    "ownership_attorney": "Vollmacht",
+    "syncedWith": "Synchronisiert mit {{name}}",
+    "identityTitle": "Bankkonto (Angaben der Bank, schreibgeschützt)",
+    "history": "Zu importierender Verlauf",
+    "historyHint": "Wird bei der ersten Synchronisierung gelesen. Je nach Bank sind einige Monate bis einige Jahre verfügbar; der Anfangssaldo ergänzt den Rest.",
+    "historyMonths_one": "Letzter Monat",
+    "historyMonths_other": "Letzte {{count}} Monate",
+    "historyAll": "Alles, was die Bank liefert",
+    "historyFrom": "Ab einem Datum…"
   }
 }
