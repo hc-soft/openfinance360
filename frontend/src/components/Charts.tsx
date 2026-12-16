@@ -103,21 +103,21 @@ export function ExpandChart({ title, children, zeroToggle = false }: { title: st
 }
 
 /** Legend of the value chart: value (line) and net deposits (dashed). */
-export function ValueLegend() {
+export function ValueLegend({ balanceOnly = false }: { balanceOnly?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className="legend">
-      <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('dash.value')}</span>
-      <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>
+      <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{balanceOnly ? t('accounts.balance') : t('dash.value')}</span>
+      {!balanceOnly && <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>}
     </div>
   )
 }
 
-/** Value (line + light fill) and net deposits (dashed) over the period. */
 /** Default height of the dashboard charts (in a card; the enlarged dialog passes its own). */
 export const CHART_HEIGHT = 325
 
-export function ValueChart({ points, height = CHART_HEIGHT }: { points: SeriesPoint[]; height?: number }) {
+/** Value (line + light fill) and net deposits (dashed) over the period; [balanceOnly] (current accounts) draws the balance alone. */
+export function ValueChart({ points, height = CHART_HEIGHT, balanceOnly = false }: { points: SeriesPoint[]; height?: number; balanceOnly?: boolean }) {
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
@@ -133,12 +133,12 @@ export function ValueChart({ points, height = CHART_HEIGHT }: { points: SeriesPo
           <Tooltip content={({ active, payload }) => active && payload?.length ? (
             <div className="chart-tip num">
               <p>{fmt.date(String(payload[0].payload.d))}</p>
-              <p>{t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
-              <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>
-              <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>
+              <p>{balanceOnly ? t('accounts.balance') : t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
+              {!balanceOnly && <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>}
+              {!balanceOnly && <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>}
             </div>) : null} />
           <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
-          <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+          {!balanceOnly && <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
         </AreaChart>
       </ResponsiveContainer>
     </div>

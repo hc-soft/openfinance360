@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, AssetType, Currency, Dec, Holder, Member, Operation, Position } from '../api/types'
+import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { ErrorBox, Field, InOut } from './Ui'
@@ -127,8 +127,63 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         <label className="check" style={{ alignSelf: 'end', minHeight: 40 }}><input type="checkbox" checked={f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} />{t('accounts.closed')}</label>
       </div>
       <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
+      {account && <BankIdentityFields accountId={account.accountId} />}
       <Actions onCancel={onDone} busy={save.isPending} />
     </form>
+  )
+}
+
+/** The parts that tell a bank account apart, as the bank gives them: IBAN (masked), number, holders, opening date. */
+export function useBankIdentity() {
+  const app = useApp()
+  const { t } = useTranslation()
+  return (i: BankAccountIdentity): string[] => [
+    i.iban && `${t('bank.iban')} ${i.iban}`,
+    i.number && i.number !== i.iban && `${t('bank.number')} ${i.number}`,
+    i.owner && t('accounts.holderLabel', { name: i.owner }),
+    i.ownership && i.ownership !== 'owner' && t(`bank.ownership_${i.ownership}`, { defaultValue: i.ownership }),
+    i.openingDate && t('accounts.openedOn', { date: app.fmt.date(i.openingDate, 'short') }),
+  ].filter((x): x is string => !!x)
+}
+
+/** One line under the account's name: which bank account it follows. */
+export function BankIdentityLine({ account: b }: { account: LinkedBankAccount }) {
+  const { t } = useTranslation()
+  const identity = useBankIdentity()
+  return <>{[t('bank.syncedWith', { name: b.connectionName }), b.label, ...identity(b.identity)].filter(Boolean).join(' · ')}</>
+}
+
+/** Read-only: the bank accounts this account follows, to check which one it is. */
+function BankIdentityFields({ accountId }: { accountId: number }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const linked = useGet<LinkedBankAccount[]>(`/bank-sync/linked?accountId=${accountId}`)
+  if (!linked.data?.length) return null
+  const ro = (label: string, v: string | null | undefined) => v ? <Field label={label}><input readOnly value={v} /></Field> : null
+  return (
+    <fieldset className="form readonly">
+      <legend className="small muted">{t('bank.identityTitle')}</legend>
+      {linked.data.map((b) => (
+        <div key={b.externalAccountId} className="form">
+          <div className="row">
+            {ro(t('bank.bank'), b.connectionName)}
+            {ro(t('bank.account'), b.label)}
+          </div>
+          <div className="row">
+            {ro(t('bank.iban'), b.identity.iban)}
+            {ro(t('bank.number'), b.identity.number)}
+          </div>
+          <div className="row">
+            {ro(t('accounts.holder'), b.identity.owner)}
+            {ro(t('accounts.openingDate'), b.identity.openingDate && app.fmt.date(b.identity.openingDate, 'short'))}
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>
+            {b.lastBalance != null && `${t('bank.bankBalance')} ${app.fmt.money(b.lastBalance)}${b.lastBalanceDate ? ` (${app.fmt.date(b.lastBalanceDate, 'short')})` : ''}`}
+            {b.syncedUntil && ` · ${t('bank.lastSync', { date: app.fmt.date(b.syncedUntil, 'short') })}`}
+          </p>
+        </div>
+      ))}
+    </fieldset>
   )
 }
 

@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, BankConnection, BankSyncStatus, ExternalAccount, Holder, Position, SyncResult, SyncRun, WoobField, WoobModule } from '../api/types'
+import { useBankIdentity } from '../components/Forms'
 import { Confirm, ErrorBox, Field, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { historyFrom } from '../lib/format'
 
 const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR: 'loss', PENDING: 'muted', DISABLED: 'muted' }
 
@@ -33,6 +35,7 @@ export default function BankConnections() {
   }
   const openPositions = (positions.data ?? []).filter((p) => !p.closed)
   const configured = status.data?.woobConfigured
+  const identity = useBankIdentity()
 
   if (status.isLoading) return <Loading />
   return (
@@ -79,7 +82,7 @@ export default function BankConnections() {
               <tbody>
                 {c.accounts.map((a) => (
                   <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
-                    <td className="name">{a.label}</td>
+                    <td className="name">{a.label}{identity(a.identity).length > 0 && <span className="sub">{identity(a.identity).join(' · ')}</span>}</td>
                     <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
                     <td className="num">
                       {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
@@ -223,13 +226,18 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
     assetId: 0, assetClassId: byCode('ASSET_CLASS', account.suggestedAssetClass),
   })
   const holderId = form.holderId || holders.data?.[0]?.holderId || 0
+  const [history, setHistory] = useState<string>('3')
+  const [historyDate, setHistoryDate] = useState('')
+  const identity = useBankIdentity()(account.identity)
   const create = useWrite(() => api('POST', `/bank-sync/accounts/${account.externalAccountId}/create`, {
     name: form.name, holderId, accountTypeId: form.accountTypeId, institution: connection.name,
     assetId: form.assetId || null, assetClassId: form.assetId ? null : form.assetClassId,
+    historyFrom: historyFrom(history, historyDate),
   }), onDone)
   return (
     <form className="form" onSubmit={(e) => { e.preventDefault(); create.mutate(undefined) }}>
       <ErrorBox error={create.error} />
+      <p className="small muted" style={{ margin: 0 }}>{[account.label, ...identity].filter(Boolean).join(' · ')}</p>
       <Field label={t('accounts.name')}><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field>
       <div className="row">
         <Field label={t('bank.holder')}>
@@ -257,6 +265,16 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
             </select>
           </Field>
         )}
+      </div>
+      <div className="row">
+        <Field label={t('bank.history')} hint={t('bank.historyHint')}>
+          <select value={history} onChange={(e) => setHistory(e.target.value)}>
+            {['1', '3', '6', '12', '24', '60'].map((m) => <option key={m} value={m}>{t('bank.historyMonths', { count: Number(m) })}</option>)}
+            <option value="ALL">{t('bank.historyAll')}</option>
+            <option value="DATE">{t('bank.historyFrom')}</option>
+          </select>
+        </Field>
+        {history === 'DATE' && <Field label={t('app.date')}><input type="date" required value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} /></Field>}
       </div>
       <div className="form-actions"><button className="btn primary" disabled={!holderId || create.isPending}>{t('bank.createAccount')}</button></div>
     </form>

@@ -44,6 +44,8 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual("OK", r["status"], r)
         a = r["accounts"][0]
         self.assertEqual(("LA1", "Livret A", "LIVRET_A", "EUR", "1162.34"), (a["id"], a["label"], a["type"], a["currency"], a["balance"]))
+        self.assertEqual(("12345678901", "FR7630004000031234567890143", "2015-03-02"), (a["number"], a["iban"], a["openingDate"]))
+        self.assertEqual("MME MARIE DUPONT / M. JEAN DUPONT", a["owner"])
         self.assertEqual(["2026-12-10", "2026-11-02"], [t["date"] for t in a["transactions"]])
         self.assertEqual("150", a["transactions"][0]["amount"])
 

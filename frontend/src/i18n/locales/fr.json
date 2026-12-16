@@ -238,7 +238,13 @@
     "level": "Accès",
     "ownerUsers": "Utilisateurs",
     "ownerHolders": "Titulaires",
-    "deleteConfirm": "Supprimer le compte « {{name}} » avec ses lignes et opérations ?"
+    "deleteConfirm": "Supprimer le compte « {{name}} » avec ses lignes et opérations ?",
+    "balance": "Solde",
+    "forecastBalance": "Solde prévisionnel",
+    "plannedOps_one": "après {{count}} opération prévue",
+    "plannedOps_other": "après {{count}} opérations prévues",
+    "noPlannedOps": "Aucune opération prévue",
+    "balanceEvolution": "Évolution du solde"
   },
   "positions": {
     "support": "Support",
@@ -360,7 +366,9 @@
     "YEARLY": "Annuelle",
     "addTemplate": "Nouvelle opération récurrente",
     "commentRequired": "Un commentaire est obligatoire pour un ajustement manuel.",
-    "SEMIANNUAL": "Semestrielle"
+    "SEMIANNUAL": "Semestrielle",
+    "planned": "Prévue",
+    "runningBalance": "Solde"
   },
   "assets": {
     "title": "Supports et cours",
@@ -769,7 +777,19 @@
     "kindREAL_ESTATE": "Immobilier",
     "appBalance": "Dans l'appli :",
     "reconcile": "Ajouter le solde initial",
-    "reconcileHint": "Ajoute une opération datée de la veille de la première, pour que l'appli affiche le solde de la banque (la banque n'envoie que les derniers mois)."
+    "reconcileHint": "Ajoute une opération datée de la veille de la première, pour que l'appli affiche le solde de la banque (la banque n'envoie que les derniers mois).",
+    "iban": "IBAN",
+    "number": "N°",
+    "ownership_co-owner": "Co-titulaire",
+    "ownership_attorney": "Procuration",
+    "syncedWith": "Synchronisé avec {{name}}",
+    "identityTitle": "Compte bancaire (données de la banque, lecture seule)",
+    "history": "Historique à importer",
+    "historyHint": "Lu à la première synchro. Selon la banque, l'historique disponible va de quelques mois à quelques années ; le solde initial complète le reste.",
+    "historyMonths_one": "Le dernier mois",
+    "historyMonths_other": "Les {{count}} derniers mois",
+    "historyAll": "Tout ce que la banque fournit",
+    "historyFrom": "Depuis une date…"
   },
   "cat": {
     "title": "Catégories",
