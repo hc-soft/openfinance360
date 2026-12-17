@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **DCA amounts are per payment**: in *DCA per year* and *DCA simulation*, the amount is now what is paid in at each payment, following the frequency (*Amount a month*, *a quarter*, *a half-year*, *a year*), with the yearly total shown below; it used to be a yearly total split over the payments, which read oddly next to a monthly frequency. Saved DCA years are converted (migration V18) and simulations kept in the browser too, so projections do not change. API: `amount` replaces `yearlyAmount` in `POST /projection-plan/dca` (the answer gives both) and in the `dca=` parameter of `/projection`.
+- **Projections shows the chart first**: *Horizon and options*, *DCA per year*, *One-off income and expenses* and *DCA simulation* are folded by default, each with a one-line summary (horizon and options, number of supports or events, simulated amount a year); whether each one is open is remembered in the browser.
 - **Projections: 4 scenarios read as percentiles** (pessimistic P10, prudent P25, central P50 median, optimistic P75) and the average annualised return of each scenario on the Projections page; existing values keep their place (migration V7 adds the pessimistic values). [#29](https://github.com/hc-soft/openfinance360/pull/29)
 
 ## [0.2.0] - 2026-12-14

@@ -27,7 +27,7 @@ class ProjectionController(private val projections: ProjectionService) {
         @RequestParam(defaultValue = "true") recurring: Boolean,
         @RequestParam(required = false) monthlyAmount: BigDecimal?,
         @RequestParam(required = false) monthlyPositionId: Long?,
-        /** DCA simulations, each "CLASS|ASSET:id:yearlyAmount:MONTHLY|QUARTERLY|SEMIANNUAL|YEARLY". */
+        /** DCA simulations, each "CLASS|ASSET:id:amount per payment:MONTHLY|QUARTERLY|SEMIANNUAL|YEARLY". */
         @RequestParam(required = false) dca: List<String>?,
         /** Include the properties and loans. */
         @RequestParam(defaultValue = "true") realEstate: Boolean,
