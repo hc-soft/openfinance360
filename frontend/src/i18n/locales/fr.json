@@ -578,7 +578,9 @@
       "MONTHLY": "Versement mensuel supplémentaire",
       "SIMULATION": "Simulation DCA",
       "RENT": "Loyer net",
-      "LOAN": "Échéance de prêt"
+      "LOAN": "Échéance de prêt",
+      "DCA_YEAR": "DCA par an",
+      "EVENT": "Événement ponctuel"
     },
     "method": "Méthode : pas mensuel. Les soldes (livrets, fonds euros) rapportent le taux daté qui a commencé en dernier, sinon le taux à long terme, net des prélèvements du support, capitalisé au 31 décembre. Les supports cotés évoluent au taux annuel du scénario ; les distributions (SCPI) sont versées nettes de prélèvements sur la position de destination des revenus, sinon réinvesties. Montants nominaux, non corrigés de l’inflation.",
     "settings": "Hypothèses de projection",
@@ -634,7 +636,8 @@
     "editRealEstate": "Modifier",
     "netRent": "{{amount}} de loyers nets par an",
     "perMonth": "{{amount}} par mois",
-    "methodRealEstate": "Immobilier : dernière valeur connue, augmentée de la variation annuelle du scénario ; les loyers nets (après vacance, gestion et charges, avant impôt) sont versés chaque mois sur la ligne choisie, sinon gardés en trésorerie ; les échéances et l’assurance des prêts sont prélevées sur la ligne choisie, sinon payées par les revenus, hors projection. Le patrimoine net déduit le capital restant dû."
+    "methodRealEstate": "Immobilier : dernière valeur connue, augmentée de la variation annuelle du scénario ; les loyers nets (après vacance, gestion et charges, avant impôt) sont versés chaque mois sur la ligne choisie, sinon gardés en trésorerie ; les échéances et l’assurance des prêts sont prélevées sur la ligne choisie, sinon payées par les revenus, hors projection. Le patrimoine net déduit le capital restant dû.",
+    "withPlan": "Inclure le DCA par an et les événements ponctuels"
   },
   "assetTypes": {
     "type": "Type d’actif",
@@ -1002,5 +1005,23 @@
     "shareBorne": "Quote-part supportée",
     "confirmDelete": "Supprimer le prêt « {{name}} » et ses remboursements anticipés ?",
     "yourShare": "votre part {{amount}}"
+  },
+  "plan": {
+    "dcaTitle": "DCA par an",
+    "dcaIntro": "Le montant que vous prévoyez de verser sur un support, année par année. Pour ces années il remplace les plans DCA du support (versements et achats récurrents) ; 0 arrête le DCA cette année-là. Réparti sur les lignes du support au prorata de leur valeur. Enregistré dans l’espace.",
+    "fromYear": "De",
+    "toYear": "À (inclus)",
+    "zeroHint": "0 : pas de DCA ces années-là.",
+    "setYears": "Définir ces années",
+    "stopped": "arrêté",
+    "notInSelection": "hors sélection",
+    "eventsTitle": "Revenus et dépenses ponctuels",
+    "eventsIntro": "Une voiture en 2030, des travaux, un héritage, une prime : sur ou depuis une ligne, ou réparti sur votre patrimoine au prorata de chaque ligne si aucune n’est choisie. Enregistré dans l’espace.",
+    "label": "Libellé",
+    "labelPlaceholder": "ex. Voiture, Héritage",
+    "where": "Ligne",
+    "prorata": "Réparti sur le patrimoine (au prorata)",
+    "addEvent": "Ajouter",
+    "except": "sauf {{years}}"
   }
 }

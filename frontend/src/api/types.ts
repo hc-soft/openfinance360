@@ -181,8 +181,15 @@ export interface PositionProjection {
 }
 export interface ProjectedFlowLine {
   positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string
-  source: 'RECURRING' | 'MONTHLY' | 'SIMULATION' | 'RENT' | 'LOAN'; until?: string | null; label?: string | null
+  source: 'RECURRING' | 'MONTHLY' | 'SIMULATION' | 'RENT' | 'LOAN' | 'DCA_YEAR' | 'EVENT'; until?: string | null; label?: string | null
+  /** Years replaced by a DCA per year. */
+  skipYears?: number[]
+  /** EVENT without position: spread over the wealth pro rata (amount signed). */
+  prorata?: boolean
 }
+export interface DcaYear { dcaYearId: number; assetId: number; assetName: string; assetCode: string; year: number; yearlyAmount: Dec; frequency: Frequency; comment: string | null }
+export interface ProjectionEvent { eventId: number; label: string; eventDate: string; amount: Dec; positionId: number | null; comment: string | null }
+export interface ProjectionPlan { dcaYears: DcaYear[]; events: ProjectionEvent[] }
 export interface PropertyProjection {
   propertyId: number; name: string; usage: PropertyUsage; ownershipPct: Dec; value: Dec; atHorizons: Record<Scenario, Dec[]>
   growth: ScenarioRates; yearlyNetIncome: Dec | null

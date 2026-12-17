@@ -249,4 +249,9 @@ call("POST", "/loans", {
     "startDate": "2025-09-10",
 })
 
+# --- Projection plan: DCA per year and one-off events -------------------------------------
+call("POST", "/projection-plan/dca", {"assetId": A["WLD"], "fromYear": TODAY.year + 1, "toYear": TODAY.year + 3, "yearlyAmount": 6000, "frequency": "QUARTERLY"})
+call("POST", "/projection-plan/events", {"label": tr("Voiture", "Car"), "eventDate": f"{TODAY.year + 4}-06-01", "amount": -22000})
+call("POST", "/projection-plan/events", {"label": tr("Prime exceptionnelle", "Bonus"), "eventDate": f"{TODAY.year + 1}-03-31", "amount": 8000, "positionId": livret})
+
 print("Done. Accounts:", [a["account"]["name"] for a in call("GET", "/accounts")])
