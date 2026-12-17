@@ -19,6 +19,7 @@ const PositionDetail = lazy(() => import('./pages/PositionDetail'))
 const Assets = lazy(() => import('./pages/Assets'))
 const AssetDetail = lazy(() => import('./pages/AssetDetail'))
 const AssetTypes = lazy(() => import('./pages/AssetTypes'))
+const RealEstate = lazy(() => import('./pages/RealEstate'))
 const Lists = lazy(() => import('./pages/Lists'))
 const Categories = lazy(() => import('./pages/Categories'))
 const Users = lazy(() => import('./pages/Users'))
@@ -74,6 +75,7 @@ export default function App() {
                 <Route path="custom" element={<Custom />} />
                 <Route path="projections" element={<Projections />} />
                 <Route path="projections/compound" element={<CompoundSimulator />} />
+                <Route path="real-estate" element={<RealEstate />} />
                 <Route path="accounts" element={<Accounts />} />
                 <Route path="accounts/:id" element={<AccountDetail />} />
                 <Route path="positions/:id" element={<PositionDetail />} />

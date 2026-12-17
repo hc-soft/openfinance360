@@ -4,28 +4,41 @@ import { Link } from 'react-router'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useGet } from '../api/hooks'
 import { PERCENTILE, SCENARIOS } from '../api/types'
-import type { DcaSimulation, Frequency, GroupSeries, ProjectionResult, Scenario, ScenarioRates } from '../api/types'
+import type { DcaSimulation, Frequency, GroupSeries, ProjectionPoint, ProjectionResult, Scenario, ScenarioRates } from '../api/types'
 import { ExpandChart, StackedChart, colorAt } from '../components/Charts'
 import { FREQUENCIES } from '../components/OperationTools'
 import { ErrorBox, Field, Loading } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
+import { groupFlows } from '../lib/projection'
 import { CategoryFilter, SelectionFilter } from './Dashboard'
 
 const YEARS = [5, 10, 15, 20, 30]
+const MAX_YEARS = 50
 const scenarioKey = (s: Scenario) => s.toLowerCase() as keyof ScenarioRates
 
 const SCENARIO_COLORS: Record<Scenario, string> = { PESSIMISTIC: 'var(--loss)', PRUDENT: 'var(--faint)', CENTRAL: 'var(--accent)', OPTIMISTIC: colorAt(1) }
+/** Which wealth the figures and the chart show: gross (everything), net of loans, or without real estate. */
+export type WealthView = 'GROSS' | 'NET' | 'EX_REAL_ESTATE'
+const VIEWS: WealthView[] = ['GROSS', 'NET', 'EX_REAL_ESTATE']
+export const valueOf = (p: ProjectionPoint | undefined, v: WealthView) =>
+  p == null ? 0 : num(v === 'NET' ? (p.net ?? p.total) : v === 'EX_REAL_ESTATE' ? (p.exRealEstate ?? p.total) : p.total)
+/** byClass keys that are not asset classes. */
+const groupLabel = (k: string, t: (k: string) => string, label: (id: number) => string) =>
+  k === 'PROPERTIES' ? t('projection.properties') : k === 'RENTAL_CASH' ? t('projection.rentalCash') : label(Number(k))
+const stored = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v) as T } catch { return fallback } }
+
 /** Average annualised return of a scenario, as given by the server. */
 const avgOf = (r: ProjectionResult, s: Scenario) => r.averageReturns?.find((x) => x.scenario === s)?.annualReturn ?? null
 
 /** Total per scenario, year by year: the spread from the pessimistic (P10) to the optimistic (P75) scenario. */
-function ScenarioChart({ r, height = 260 }: { r: ProjectionResult; height?: number }) {
+function ScenarioChart({ r, view = 'GROSS', height = 260 }: { r: ProjectionResult; view?: WealthView; height?: number }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
+  const start = valueOf(r.scenarios[0].points[0], view)
   const data = r.scenarios[0].points.map((p, i) => ({
-    y: i, d: p.date, contributions: num(p.contributions) + num(r.startValue), baseline: r.baseline ? num(r.baseline[i]?.total) : undefined,
-    ...Object.fromEntries(r.scenarios.map((s) => [s.scenario, num(s.points[i].total)])),
+    y: i, d: p.date, contributions: num(p.contributions) + start, baseline: r.baseline ? valueOf(r.baseline[i], view) : undefined,
+    ...Object.fromEntries(r.scenarios.map((s) => [s.scenario, valueOf(s.points[i], view)])),
   }))
   const colors = SCENARIO_COLORS
   return (
@@ -65,7 +78,17 @@ export default function Projections() {
   const [accounts, setAccounts] = useState<number[]>([])
   const [positions, setPositions] = useState<number[]>([])
   const [tags, setTags] = useState<number[]>([])
-  const [years, setYears] = useState(15)
+  const yearsKey = `of360.projYears.${app.workspaceId}`
+  const [years, setYearsState] = useState<number>(() => stored(yearsKey, 15))
+  const [yearsText, setYearsText] = useState(String(years))
+  const setYears = (y: number) => {
+    const v = Math.min(MAX_YEARS, Math.max(1, Math.round(y)))
+    setYearsState(v); setYearsText(String(v)); localStorage.setItem(yearsKey, JSON.stringify(v))
+  }
+  const [withRealEstate, setWithRealEstate] = useState<boolean>(() => stored('of360.projRealEstate', true))
+  useEffect(() => { localStorage.setItem('of360.projRealEstate', JSON.stringify(withRealEstate)) }, [withRealEstate])
+  const [view, setView] = useState<WealthView>(() => stored('of360.projView', 'GROSS'))
+  useEffect(() => { localStorage.setItem('of360.projView', JSON.stringify(view)) }, [view])
   const [scenario, setScenario] = useState<Scenario>('CENTRAL')
   const [recurring, setRecurring] = useState(true)
   const [monthly, setMonthly] = useState({ amount: '', positionId: 0 })
@@ -75,7 +98,7 @@ export default function Projections() {
   const [appliedSims, setAppliedSims] = useState<DcaSimulation[]>(sims)
   useEffect(() => { localStorage.setItem(simKey, JSON.stringify(appliedSims)) }, [simKey, appliedSims])
   const validSims = appliedSims.filter((x) => x.id && Number(x.yearlyAmount) > 0)
-  const qs = new URLSearchParams({ years: String(years), recurring: String(recurring) })
+  const qs = new URLSearchParams({ years: String(years), recurring: String(recurring), realEstate: String(withRealEstate) })
   if (accounts.length) qs.set('accounts', accounts.join(','))
   if (positions.length) qs.set('positions', positions.join(','))
   if (tags.length) qs.set('tags', tags.join(','))
@@ -92,6 +115,9 @@ export default function Projections() {
     return classes.map((k) => ({ key: k, label: null, points: pts.map((p) => ({ first: p.date, second: p.byClass[k] ?? 0 })) }))
   }, [r, scenario])
   const at = (s: Scenario, h: number) => r?.scenarios.find((x) => x.scenario === s)?.points[h]
+  const hasRealEstate = !!r && (r.properties?.length > 0 || r.loans?.length > 0 || r.scenarios.some((s) => s.points.some((p) => num(p.realEstate) !== 0 || num(p.debt) !== 0)))
+  const shownView: WealthView = hasRealEstate ? view : 'GROSS'
+  const labelOf = (k: string) => groupLabel(k, t, app.label)
   const posName = (id?: number | null) => r?.positions.find((p) => p.positionId === id)
   const assumption = (rates: ScenarioRates, s: Scenario) => rates[scenarioKey(s)] ?? rates.central
   return (
@@ -113,11 +139,19 @@ export default function Projections() {
         <form className="projection-controls" onSubmit={(e) => { e.preventDefault(); setApplied(monthly) }}>
           <div>
             <p className="label small muted" style={{ margin: '0 0 6px' }}>{t('projection.horizon')}</p>
-            <div role="group" className="segmented" aria-label={t('projection.horizon')}>
-              {YEARS.map((y) => <button key={y} type="button" aria-pressed={years === y} onClick={() => setYears(y)}>{t('projection.years', { count: y })}</button>)}
+            <div className="horizon-pick">
+              <div role="group" className="segmented" aria-label={t('projection.horizon')}>
+                {YEARS.map((y) => <button key={y} type="button" aria-pressed={years === y} onClick={() => setYears(y)}>{t('projection.years', { count: y })}</button>)}
+              </div>
+              <input type="number" min="1" max={MAX_YEARS} step="1" className="horizon-input" aria-label={t('projection.customHorizon')} title={t('projection.customHorizon')}
+                value={yearsText} onChange={(e) => setYearsText(e.target.value)}
+                onBlur={() => Number(yearsText) > 0 ? setYears(Number(yearsText)) : setYearsText(String(years))}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (Number(yearsText) > 0) setYears(Number(yearsText)) } }} />
+              <span className="small muted">{t('projection.yearsUnit')}</span>
             </div>
           </div>
           <label className="check" style={{ alignSelf: 'center' }}><input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />{t('projection.recurring')}</label>
+          <label className="check" style={{ alignSelf: 'center' }}><input type="checkbox" checked={withRealEstate} onChange={(e) => setWithRealEstate(e.target.checked)} />{t('projection.withRealEstate')}</label>
           <Field label={t('projection.monthlyAmount')}><input type="number" min="0" step="any" value={monthly.amount} onChange={(e) => setMonthly({ ...monthly, amount: e.target.value })} /></Field>
           <Field label={t('projection.monthlyTarget')}>
             <select value={monthly.positionId || ''} onChange={(e) => setMonthly({ ...monthly, positionId: Number(e.target.value) })}>
@@ -132,18 +166,31 @@ export default function Projections() {
       <DcaSimulator result={r} sims={sims} onChange={setSims} applied={appliedSims} onApply={() => setAppliedSims(sims)} />
 
       <ErrorBox error={q.error} />
-      {!r ? (q.isLoading ? <Loading /> : null) : r.positions.length === 0 ? <div className="card empty">{t('dash.empty')}</div> : (
+      {!r ? (q.isLoading ? <Loading /> : null) : r.positions.length === 0 && !hasRealEstate ? <div className="card empty">{t('dash.empty')}</div> : (
         <>
           {r.otherCurrencies.length > 0 && <div className="alert">{t('dash.otherCurrencies', { list: r.otherCurrencies.join(', ') })}</div>}
+          {hasRealEstate && (
+            <div className="view-pick">
+              <div role="group" className="segmented" aria-label={t('projection.view')}>
+                {VIEWS.map((v) => <button key={v} type="button" aria-pressed={shownView === v} onClick={() => setView(v)}>{t(`projection.views.${v}`)}</button>)}
+              </div>
+              <span className="small muted">{t(`projection.viewHint.${shownView}`)}</span>
+            </div>
+          )}
           <section className="figures scenario-figures" aria-label={t('projection.summary')}>
-            <div><p className="k">{t('projection.today')}</p><p className="v big num">{app.fmt.money(r.startValue, cur)}</p></div>
+            <div>
+              <p className="k">{t('projection.today')}{hasRealEstate ? ` · ${t(`projection.views.${shownView}`)}` : ''}</p>
+              <p className="v big num">{app.fmt.money(valueOf(at('CENTRAL', 0), shownView), cur)}</p>
+              {hasRealEstate && <TodaySplit p={at('CENTRAL', 0)} currency={cur} />}
+            </div>
             {r.horizons.map((h) => (
               <div key={h}>
                 <p className="k">{t('projection.inYears', { count: h })} · {app.fmt.date(at('CENTRAL', h)?.date, 'short')}</p>
-                <p className="v num">{app.fmt.money(at('CENTRAL', h)?.total, cur)}</p>
-                <p className="s num" title={t('projection.rangeHint')}>{app.fmt.money(at('PESSIMISTIC', h)?.total, cur)} – {app.fmt.money(at('OPTIMISTIC', h)?.total, cur)}</p>
+                <p className="v num">{app.fmt.money(valueOf(at('CENTRAL', h), shownView), cur)}</p>
+                <p className="s num" title={t('projection.rangeHint')}>{app.fmt.money(valueOf(at('PESSIMISTIC', h), shownView), cur)} – {app.fmt.money(valueOf(at('OPTIMISTIC', h), shownView), cur)}</p>
                 {num(at('CENTRAL', h)?.contributions) !== 0 && <p className="s num">{t('projection.paidInAmount', { amount: app.fmt.signedMoney(at('CENTRAL', h)?.contributions, cur) })}</p>}
-                {r.baseline && <p className="s num gain">{t('dca.effect', { amount: app.fmt.signedMoney(num(at('CENTRAL', h)?.total) - num(r.baseline[h]?.total), cur) })}</p>}
+                {hasRealEstate && num(at('CENTRAL', h)?.debt) > 0 && <p className="s num">{t('projection.debtAmount', { amount: app.fmt.money(at('CENTRAL', h)?.debt, cur) })}</p>}
+                {r.baseline && <p className="s num gain">{t('dca.effect', { amount: app.fmt.signedMoney(valueOf(at('CENTRAL', h), shownView) - valueOf(r.baseline[h], shownView), cur) })}</p>}
               </div>
             ))}
           </section>
@@ -172,9 +219,9 @@ export default function Projections() {
             <section className="card">
               <div className="card-head">
                 <h2>{t('projection.scenarios')}</h2>
-                <div className="card-tools"><ExpandChart title={t('projection.scenarios')}>{(h) => <ScenarioChart r={r} height={h} />}</ExpandChart></div>
+                <div className="card-tools"><ExpandChart title={t('projection.scenarios')}>{(h) => <ScenarioChart r={r} view={shownView} height={h} />}</ExpandChart></div>
               </div>
-              <ScenarioChart r={r} />
+              <ScenarioChart r={r} view={shownView} />
             </section>
             <section className="card">
               <div className="card-head">
@@ -184,13 +231,16 @@ export default function Projections() {
                     {SCENARIOS.map((s) => <button key={s} type="button" aria-pressed={scenario === s} onClick={() => setScenario(s)}>{t(`projection.${scenarioKey(s)}`)}</button>)}
                   </div>
                   <ExpandChart title={`${t('projection.byClass')} · ${t(`projection.${scenarioKey(scenario)}`)}`}>
-                    {(h) => <StackedChart series={stacked} labelOf={(k) => app.label(Number(k))} height={h} />}
+                    {(h) => <StackedChart series={stacked} labelOf={labelOf} height={h} />}
                   </ExpandChart>
                 </div>
               </div>
-              <StackedChart series={stacked} labelOf={(k) => app.label(Number(k))} />
+              <StackedChart series={stacked} labelOf={labelOf} />
             </section>
           </div>
+
+          <YearTable r={r} scenario={scenario} onScenario={setScenario} realEstate={hasRealEstate} />
+          {hasRealEstate && <RealEstateLines r={r} scenario={scenario} />}
 
           <section className="card flush">
             <div className="card-head" style={{ padding: '18px 22px 0' }}>
@@ -229,13 +279,13 @@ export default function Projections() {
 
           <section className="card">
             <h2 style={{ marginBottom: 12 }}>{t('projection.flows')}</h2>
-            {r.flows.length === 0 ? <p className="muted">{t('projection.noFlows')}</p> : r.flows.map((f, i) => {
+            {r.flows.length === 0 ? <p className="muted">{t('projection.noFlows')}</p> : groupFlows(r.flows).map((f, i) => {
               const to = posName(f.positionId), from = posName(f.fromPositionId)
               return (
                 <div key={i} className="alloc-row">
-                  <span className="num" style={{ width: 110, fontWeight: 500 }}>{app.fmt.money(f.amount, cur)}</span>
+                  <span className="num" style={{ width: 110, fontWeight: 500 }}>{app.fmt.money(f.amount, cur)}{f.count > 1 && Math.round(f.lastAmount) !== Math.round(num(f.amount)) && <span className="muted" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>→ {app.fmt.money(f.lastAmount, cur)}</span>}</span>
                   <span className="grow small">
-                    {t(`projection.every.${f.months}`, { defaultValue: t('projection.everyMonths', { count: f.months }) })} · {from ? `${from.accountName} › ${from.assetCode}` : t('projection.outside')} → {to ? `${to.accountName} › ${to.assetCode}` : t('projection.outside')}
+                    {f.label ? `${f.label} · ` : ''}{t(`projection.every.${f.months}`, { defaultValue: t('projection.everyMonths', { count: f.months }) })} · {from ? `${from.accountName} › ${from.assetCode}` : t('projection.outside')} → {to ? `${to.accountName} › ${to.assetCode}` : f.source === 'RENT' ? t('projection.rentalCash') : t('projection.outside')}
                     {' · '}{t('projection.from', { date: app.fmt.date(f.next, 'short') })}
                   </span>
                   <span className="small muted">{t(`projection.flowSource.${f.source}`)}{f.until ? ` · ${t('dca.until', { date: app.fmt.date(f.until, 'short') })}` : ''}</span>
@@ -243,7 +293,7 @@ export default function Projections() {
               )
             })}
           </section>
-          <p className="small muted">{t('projection.method')}</p>
+          <p className="small muted">{t('projection.method')}{hasRealEstate ? ` ${t('projection.methodRealEstate')}` : ''}</p>
         </>
       )}
     </>
@@ -295,6 +345,120 @@ function DcaSimulator({ result, sims, onChange, applied, onApply }: {
           {(dirty || sims.length > 0) && <button className="btn primary" disabled={!dirty}>{t('dca.simulate')}</button>}
         </div>
       </form>
+    </section>
+  )
+}
+
+/** Split of today's wealth: gross, real estate, loans, net. */
+function TodaySplit({ p, currency }: { p?: ProjectionPoint; currency?: string }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  if (!p) return null
+  return (
+    <>
+      <p className="s num">{t('projection.views.GROSS')} {fmt.money(p.total, currency)} · {t('projection.views.EX_REAL_ESTATE')} {fmt.money(p.exRealEstate, currency)}</p>
+      <p className="s num">{t('projection.realEstate')} {fmt.money(p.realEstate, currency)} · {t('projection.debt')} −{fmt.money(p.debt, currency)} · {t('projection.views.NET')} {fmt.money(p.net, currency)}</p>
+    </>
+  )
+}
+
+/** Year by year, for one scenario: wealth without real estate, real estate, loans, gross and net, paid in. */
+function YearTable({ r, scenario, onScenario, realEstate }: { r: ProjectionResult; scenario: Scenario; onScenario: (s: Scenario) => void; realEstate: boolean }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const pts = r.scenarios.find((s) => s.scenario === scenario)?.points ?? []
+  const cur = r.currency
+  return (
+    <section className="card flush" aria-labelledby="year-table">
+      <div className="card-head" style={{ padding: '18px 22px 0' }}>
+        <h2 id="year-table">{t('projection.yearByYear', { scenario: t(`projection.${scenarioKey(scenario)}`) })}</h2>
+        <div role="group" className="segmented" aria-label={t('projection.scenario')}>
+          {SCENARIOS.map((s) => <button key={s} type="button" aria-pressed={scenario === s} onClick={() => onScenario(s)}>{t(`projection.${scenarioKey(s)}`)}</button>)}
+        </div>
+      </div>
+      <div style={{ overflowX: 'auto', maxHeight: 460 }}>
+        <table className="data num">
+          <thead>
+            <tr>
+              <th className="left">{t('compound.year')}</th>
+              {realEstate && <th>{t('projection.views.EX_REAL_ESTATE')}</th>}
+              {realEstate && <th>{t('projection.realEstate')}</th>}
+              <th>{realEstate ? t('projection.views.GROSS') : t('dash.value')}</th>
+              {realEstate && <th>{t('projection.debt')}</th>}
+              {realEstate && <th>{t('projection.views.NET')}</th>}
+              <th>{t('projection.paidIn')}</th>
+              <th>{t('projection.change')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pts.map((p, i) => {
+              const prev = pts[i - 1]
+              const ch = prev ? num(realEstate ? p.net : p.total) - num(realEstate ? prev.net : prev.total) : null
+              return (
+                <tr key={p.date}>
+                  <td className="left">{p.date.slice(0, 4)}<span className="sub">{i === 0 ? t('projection.today') : t('projection.inYears', { count: i })}</span></td>
+                  {realEstate && <td>{fmt.money(p.exRealEstate, cur)}</td>}
+                  {realEstate && <td>{fmt.money(p.realEstate, cur)}</td>}
+                  <td style={{ fontWeight: realEstate ? 400 : 500 }}>{fmt.money(p.total, cur)}</td>
+                  {realEstate && <td className={num(p.debt) > 0 ? 'loss' : 'muted'}>{num(p.debt) > 0 ? `−${fmt.money(p.debt, cur)}` : '—'}</td>}
+                  {realEstate && <td style={{ fontWeight: 500 }}>{fmt.money(p.net, cur)}</td>}
+                  <td className="muted">{fmt.money(p.contributions, cur)}</td>
+                  <td className={ch == null ? 'muted' : ch >= 0 ? 'gain' : 'loss'}>{ch == null ? '—' : fmt.signedMoney(ch, cur, 0, false)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** Properties (share held) and loans (capital due) at each horizon. */
+function RealEstateLines({ r, scenario }: { r: ProjectionResult; scenario: Scenario }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const cur = r.currency
+  return (
+    <section className="card flush" aria-labelledby="re-lines">
+      <div className="card-head" style={{ padding: '18px 22px 0' }}>
+        <h2 id="re-lines">{t('projection.realEstateAndLoans', { scenario: t(`projection.${scenarioKey(scenario)}`) })}</h2>
+        <Link className="btn small" to="/real-estate">{t('projection.editRealEstate')}</Link>
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="data num">
+          <thead>
+            <tr>
+              <th className="left">{t('realEstate.name')}</th><th>{t('projection.today')}</th><th>{t('projection.assumption')}</th>
+              {r.horizons.map((h) => <th key={h}>{t('projection.inYears', { count: h })}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {r.properties.map((p) => {
+              const g = p.growth[scenarioKey(scenario)] ?? p.growth.central
+              return (
+                <tr key={`p${p.propertyId}`}>
+                  <td className="left"><Link to={`/real-estate?property=${p.propertyId}`} style={{ color: 'inherit' }}>{p.name}</Link>
+                    <span className="sub">{t(`realEstate.usages.${p.usage}`)}{num(p.ownershipPct) !== 100 ? ` · ${t('realEstate.share', { pct: num(p.ownershipPct) })}` : ''}</span></td>
+                  <td>{fmt.money(p.value, cur)}</td>
+                  <td className="muted">{g == null ? '—' : fmt.pct(g, true)}
+                    {p.yearlyNetIncome != null && <span className="sub">{t('projection.netRent', { amount: fmt.money(p.yearlyNetIncome, cur) })}</span>}</td>
+                  {p.atHorizons[scenario].map((v, i) => <td key={i} style={{ fontWeight: 500 }}>{fmt.money(v, cur)}</td>)}
+                </tr>
+              )
+            })}
+            {r.loans.map((l) => (
+              <tr key={`l${l.loanId}`}>
+                <td className="left"><Link to={`/real-estate?loan=${l.loanId}`} style={{ color: 'inherit' }}>{l.name}</Link>
+                  <span className="sub">{t(`loans.kinds.${l.kind}`)}{l.endDate ? ` · ${t('loans.endsOn', { date: fmt.date(l.endDate, 'short') })}` : ''}</span></td>
+                <td className="loss">−{fmt.money(l.balance, cur)}</td>
+                <td className="muted">{num(l.monthlyPayment) > 0 ? t('projection.perMonth', { amount: fmt.money(l.monthlyPayment, cur) }) : '—'}</td>
+                {l.atHorizons.map((v, i) => <td key={i} className={num(v) > 0 ? 'loss' : 'muted'}>{num(v) > 0 ? `−${fmt.money(v, cur)}` : '—'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

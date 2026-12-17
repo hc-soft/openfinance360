@@ -288,6 +288,9 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .scenario-figures .scenario-name { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .projection-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .projection-controls .field { flex: 0 1 260px; }
+.horizon-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.horizon-input { width: 64px; min-height: 34px; }
+.view-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .compound-controls .field { flex: 0 1 190px; }
 
 /* Read-only details (bank account identity in the account form). */
