@@ -67,8 +67,14 @@ data class ProjectedPosition(
     val incomeDestinationId: Long? = null,
 )
 
-/** A future flow repeated every [months] months from [next] up to [until] included: +amount into [positionId], and -amount out of [fromPositionId]. */
-data class ProjectedFlow(val positionId: Long?, val fromPositionId: Long?, val amount: Double, val months: Int, val next: LocalDate, val until: LocalDate? = null)
+/**
+ * A future flow repeated every [months] months from [next] up to [until] included: +amount into [positionId], and -amount out of [fromPositionId].
+ * [paidIn] false: not counted in the amounts paid in (loan instalments, rents).
+ */
+data class ProjectedFlow(
+    val positionId: Long?, val fromPositionId: Long?, val amount: Double, val months: Int, val next: LocalDate, val until: LocalDate? = null,
+    val paidIn: Boolean = true,
+)
 
 data class YearPoint(val date: LocalDate, val total: Double, val contributions: Double, val byGroup: Map<String, Double>, val byPosition: Map<Long, Double>)
 
@@ -105,8 +111,8 @@ object ProjectionEngine {
                         val amount = if (f.amount > 0) minOf(f.amount, available) else f.amount
                         add(f.fromPositionId, -amount)
                         add(f.positionId, amount)
-                        if (f.fromPositionId == null || f.fromPositionId !in value) contributions += amount
-                        if (f.positionId == null || f.positionId !in value) contributions -= amount
+                        if (f.paidIn && (f.fromPositionId == null || f.fromPositionId !in value)) contributions += amount
+                        if (f.paidIn && (f.positionId == null || f.positionId !in value)) contributions -= amount
                     }
                     nextFlow[i] = nextFlow[i].plusMonths(f.months.toLong())
                 }
