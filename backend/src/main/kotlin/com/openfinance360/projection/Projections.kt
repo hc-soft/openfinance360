@@ -98,7 +98,17 @@ data class AssetTypeRequest(
 /** Annualised price change over the available history (up to 30 years). */
 data class HistoricalReturn(val from: LocalDate, val to: LocalDate, val years: BigDecimal, val annualReturn: BigDecimal, val source: String)
 
-data class ProjectionPoint(val date: LocalDate, val total: BigDecimal, val contributions: BigDecimal, val byClass: Map<String, BigDecimal>)
+/**
+ * Wealth on a date. [total] is the gross wealth: financial positions plus real estate (properties, share held, and positions
+ * of the real estate class); [realEstate] its real estate part; [debt] the capital still due on loans (share borne);
+ * [net] = total - debt; [exRealEstate] = total - realEstate. [byClass] is keyed by asset class id, plus
+ * [ProjectionService.PROPERTIES] for the properties and [ProjectionService.RENTAL_CASH] for rents kept as cash.
+ */
+data class ProjectionPoint(
+    val date: LocalDate, val total: BigDecimal, val contributions: BigDecimal, val byClass: Map<String, BigDecimal>,
+    val realEstate: BigDecimal = BigDecimal.ZERO, val debt: BigDecimal = BigDecimal.ZERO,
+    val net: BigDecimal = total, val exRealEstate: BigDecimal = total,
+)
 data class ScenarioResult(val scenario: Scenario, val points: List<ProjectionPoint>)
 
 data class PositionProjection(
@@ -113,10 +123,27 @@ data class PositionProjection(
     val assetTypeName: String? = null,
 )
 
-/** A future flow: [source] RECURRING (recurring operation, DCA plan), MONTHLY (extra monthly amount) or SIMULATION (DCA simulation). */
+/**
+ * A future flow: [source] RECURRING (recurring operation, DCA plan), MONTHLY (extra monthly amount), SIMULATION (DCA simulation),
+ * RENT (net rental income of a property, [label] its name) or LOAN (instalments and insurance of a loan, [label] its name).
+ */
 data class ProjectedFlowLine(
     val positionId: Long?, val fromPositionId: Long?, val amount: BigDecimal, val months: Int, val next: LocalDate, val source: String,
-    val until: LocalDate? = null,
+    val until: LocalDate? = null, val label: String? = null,
+) {
+    val paidIn get() = source != "RENT" && source != "LOAN"
+}
+
+/** A property in the projection: value of the share held today and at each horizon, per scenario. */
+data class PropertyProjection(
+    val propertyId: Long, val name: String, val usage: PropertyUsage, val ownershipPct: BigDecimal, val value: BigDecimal,
+    val atHorizons: Map<Scenario, List<BigDecimal>>, val growth: ScenarioRates, val yearlyNetIncome: BigDecimal?,
+)
+
+/** A loan in the projection: capital due (share borne) today and at each horizon. */
+data class LoanProjection(
+    val loanId: Long, val name: String, val kind: LoanKind, val balance: BigDecimal, val atHorizons: List<BigDecimal>,
+    val monthlyPayment: BigDecimal, val endDate: LocalDate?,
 )
 
 /**
@@ -159,6 +186,8 @@ data class ProjectionResult(
      * net of social charges, so it is weighted by the composition of the wealth and follows its dated rates.
      */
     val averageReturns: List<ScenarioReturn> = emptyList(),
+    val properties: List<PropertyProjection> = emptyList(),
+    val loans: List<LoanProjection> = emptyList(),
 )
 
 data class ScenarioReturn(val scenario: Scenario, val percentile: Int, val annualReturn: BigDecimal?)
@@ -169,6 +198,8 @@ data class ProjectionParams(
     val monthlyAmount: BigDecimal? = null,
     val monthlyPositionId: Long? = null,
     val simulations: List<DcaSimulation> = emptyList(),
+    /** Include the properties and loans (Real estate and loans page). */
+    val realEstate: Boolean = true,
 )
 
 @Service
@@ -183,6 +214,7 @@ class ProjectionService(
     private val priceJob: PriceJob,
     private val lists: ListService,
     private val queue: RecomputeQueue,
+    private val realEstate: RealEstateService,
 ) {
     // ---------------------------------------------------------------- assumptions
     private fun kindOf(mode: ValuationMode) = if (mode == ValuationMode.BALANCE) ProjectionKind.RATE else ProjectionKind.MARKET
@@ -437,12 +469,15 @@ class ProjectionService(
 
     // ---------------------------------------------------------------- projection
     fun project(ws: Ws, scope: Scope, p: ProjectionParams): ProjectionResult {
-        val years = p.years.coerceIn(1, 40)
+        val years = p.years.coerceIn(1, MAX_YEARS)
         val today = history.today(ws.workspaceId)
         val currency = dashboards.currency(ws, scope)
         val lines = dashboards.positionLines(ws, scope)
         val byId = positions.visible(ws).associateBy { it.positionId }
-        val selected = lines.mapNotNull { l -> byId[l.positionId]?.let { it to l } }
+        val held = if (p.realEstate) realEstate.holdings(ws.workspaceId) else RealEstateService.Holdings(emptyList(), emptyList())
+        // A position recording a property is replaced by the property.
+        val replaced = held.properties.mapNotNull { it.positionId }.toSet()
+        val selected = lines.filter { it.positionId !in replaced }.mapNotNull { l -> byId[l.positionId]?.let { it to l } }
         val ids = selected.map { it.first.positionId }.toSet()
         val own = stored(ws.workspaceId)
         val assetRates = rates(ws.workspaceId)
@@ -471,11 +506,35 @@ class ProjectionService(
                 incomeDestinationId = pos.incomeDestinationPositionId?.takeIf { it in ids },
             )
         }
-        val (flows, unmatched) = flows(ws, p, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today)
-        fun engineFlows(f: List<ProjectedFlowLine>) = f.map { ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next, it.until) }
-        val runs = Scenario.entries.associateWith { ProjectionEngine.run(today, years, it, inputs, engineFlows(flows)) }
+        val (baseFlows, unmatched) = flows(ws, p, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today)
+        val flows = baseFlows + realEstateFlows(held, ids, today, years)
+        // Rents with no position to receive them are kept as cash, without interest.
+        val withCash = if (flows.any { it.source == "RENT" && it.positionId == RENTAL_CASH_ID }) {
+            inputs + ProjectedPosition(RENTAL_CASH_ID, RENTAL_CASH, ProjectionKind.RATE, 0.0)
+        } else inputs
+        fun engineFlows(f: List<ProjectedFlowLine>) =
+            f.map { ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next, it.until, it.paidIn) }
+        val runs = Scenario.entries.associateWith { ProjectionEngine.run(today, years, it, withCash, engineFlows(flows)) }
+        val lineValues = lines.associate { it.positionId to it.value }
+        val valuations = held.properties.associate { it.id to realEstate.valuations(it, today, lineValues) }
+        val realEstateClasses = selected.filter { it.first.assetClassCode == "REAL_ESTATE" }.map { it.first.assetClassId.toString() }.toSet()
+        fun propertyValue(pr: RealEstateService.PropertyRow, d: LocalDate, sc: Scenario) =
+            PropertyModel.valueOn(d, today, pr.acquisitionDate, valuations.getValue(pr.id), pr.effectiveGrowth.of(sc) ?: 0.0) * pr.share
+        fun debtOn(d: LocalDate) = held.loans.sumOf { it.balanceOn(d).toDouble() * it.share }
+        fun point(y: YearPoint, sc: Scenario): ProjectionPoint {
+            val props = held.properties.sumOf { propertyValue(it, y.date, sc) }
+            val byClass = y.byGroup.toMutableMap()
+            if (held.properties.isNotEmpty()) byClass[PROPERTIES] = props
+            val gross = y.total + props
+            val re = props + realEstateClasses.sumOf { y.byGroup[it] ?: 0.0 }
+            val debt = debtOn(y.date)
+            return ProjectionPoint(
+                y.date, money(gross), money(y.contributions), byClass.mapValues { (_, v) -> money(v) },
+                money(re), money(debt), money(gross - debt), money(gross - re),
+            )
+        }
         val baseline = if (flows.any { it.source == "SIMULATION" }) {
-            ProjectionEngine.run(today, years, Scenario.CENTRAL, inputs, engineFlows(flows.filter { it.source != "SIMULATION" })).map(::point)
+            ProjectionEngine.run(today, years, Scenario.CENTRAL, withCash, engineFlows(flows.filter { it.source != "SIMULATION" })).map { point(it, Scenario.CENTRAL) }
         } else null
         val start0 = inputs.sumOf { it.value + it.accrued }
         val averageReturns = Scenario.entries.map { sc ->
@@ -483,16 +542,16 @@ class ProjectionService(
             val rate = if (start0 > 0 && end > 0) (end / start0).pow(1.0 / years) - 1 else null
             ScenarioReturn(sc, sc.percentile, rate?.let { BigDecimal(it).setScale(6, RoundingMode.HALF_EVEN) })
         }
-        val horizons = listOf(5, 10, 15, 20, 25, 30, 40).filter { it <= years }.ifEmpty { listOf(years) }
-
-        val start = inputs.sumOf { it.value + it.accrued }
+        val horizons = (listOf(5, 10, 15, 20, 25, 30, 40, 50).filter { it < years } + years).distinct()
+        val points = runs.mapValues { (sc, pts) -> pts.map { point(it, sc) } }
+        val horizonDates = horizons.map { today.plusYears(it.toLong()) }
         return ProjectionResult(
             asOf = today,
             currency = currency,
             years = years,
             horizons = horizons,
-            startValue = money(start),
-            scenarios = runs.map { (s, pts) -> ScenarioResult(s, pts.map(::point)) },
+            startValue = points.getValue(Scenario.CENTRAL).first().total,
+            scenarios = points.map { (s, pts) -> ScenarioResult(s, pts) },
             positions = selected.zip(inputs).map { (pl, input) ->
                 val (pos, line) = pl
                 val nowRate = if (input.kind == ProjectionKind.RATE) ProjectionEngine.rateOn(today, input.steps) else null
@@ -510,10 +569,61 @@ class ProjectionService(
             baseline = baseline,
             unmatchedSimulations = unmatched,
             averageReturns = averageReturns,
+            properties = held.properties.map { pr ->
+                PropertyProjection(
+                    pr.id, pr.name, pr.usage, pr.ownershipPct, money(propertyValue(pr, today, Scenario.CENTRAL)),
+                    Scenario.entries.associateWith { sc -> horizonDates.map { money(propertyValue(pr, it, sc)) } },
+                    ScenarioRates.of(pr.effectiveGrowth.resolved()), pr.rental()?.let { money(it.net * pr.share) },
+                )
+            },
+            loans = held.loans.map { l ->
+                val next = l.schedule.firstOrNull { it.date.isAfter(today) }
+                LoanProjection(
+                    l.id, l.name, l.kind, money(l.balanceOn(today).toDouble() * l.share), horizonDates.map { money(l.balanceOn(it).toDouble() * l.share) },
+                    BigDecimal((next?.let { it.instalment + it.insurance } ?: BigDecimal.ZERO).toDouble() * l.share).setScale(2, RoundingMode.HALF_EVEN),
+                    l.schedule.lastOrNull()?.date,
+                )
+            },
         )
     }
 
-    private fun point(it: YearPoint) = ProjectionPoint(it.date, money(it.total), money(it.contributions), it.byGroup.mapValues { (_, v) -> money(v) })
+    /**
+     * Net rents of the rental properties, paid monthly into their income position (else kept as cash), indexed each year;
+     * instalments, insurance and early repayments of the loans paid from a selected position (else from income, outside).
+     */
+    private fun realEstateFlows(held: RealEstateService.Holdings, ids: Set<Long>, today: LocalDate, years: Int): List<ProjectedFlowLine> {
+        val out = mutableListOf<ProjectedFlowLine>()
+        val end = today.plusYears(years.toLong())
+        for (pr in held.properties) {
+            if (pr.rental() == null) continue
+            val dest = pr.incomePositionId?.takeIf { it in ids } ?: RENTAL_CASH_ID
+            for (y in 0 until years) {
+                val from = today.plusMonths(12L * y + 1)
+                val until = today.plusMonths(12L * y + 12)
+                var next = from
+                while (pr.acquisitionDate != null && next.isBefore(pr.acquisitionDate) && !next.isAfter(until)) next = next.plusMonths(1)
+                if (next.isAfter(until)) continue
+                val monthly = pr.rental(y.toDouble())!!.net / 12 * pr.share
+                if (monthly == 0.0) continue
+                out += ProjectedFlowLine(dest, null, BigDecimal(monthly).setScale(2, RoundingMode.HALF_EVEN), 1, next, "RENT", until, pr.name)
+            }
+        }
+        for (l in held.loans) {
+            val from = l.paymentPositionId?.takeIf { it in ids } ?: continue
+            // Consecutive months paying the same amount make one flow.
+            val rows = l.schedule.filter { it.date.isAfter(today) && !it.date.isAfter(end) }
+            var i = 0
+            while (i < rows.size) {
+                val cash = rows[i].cash
+                var j = i
+                while (j + 1 < rows.size && rows[j + 1].cash == cash && rows[j + 1].date == rows[j].date.plusMonths(1)) j++
+                val amount = BigDecimal(cash.toDouble() * l.share).setScale(2, RoundingMode.HALF_EVEN)
+                if (amount.signum() > 0) out += ProjectedFlowLine(null, from, amount, 1, rows[i].date, "LOAN", rows[j].date, l.name)
+                i = j + 1
+            }
+        }
+        return out
+    }
 
     /**
      * Future flows: the active recurring templates of the selected positions (DCA plans, transfers), an optional
@@ -571,6 +681,13 @@ class ProjectionService(
     }
 
     companion object {
+        const val MAX_YEARS = 50
+        /** byClass key of the properties. */
+        const val PROPERTIES = "PROPERTIES"
+        /** byClass key of the rents kept as cash. */
+        const val RENTAL_CASH = "RENTAL_CASH"
+        private const val RENTAL_CASH_ID = -1L
+
         fun money(d: Double): BigDecimal = BigDecimal(d).setScale(0, RoundingMode.HALF_EVEN)
 
         fun annualised(series: List<Pair<LocalDate, BigDecimal>>, source: String): HistoricalReturn? {

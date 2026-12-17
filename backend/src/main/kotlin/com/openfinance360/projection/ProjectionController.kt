@@ -18,7 +18,7 @@ import java.math.BigDecimal
 
 @RestController
 class ProjectionController(private val projections: ProjectionService) {
-    /** Projected wealth of the visible positions (dashboard filters apply), year by year, for the three scenarios. */
+    /** Projected wealth of the visible positions (dashboard filters apply), year by year, for the four scenarios, with the properties and loans. */
     @GetMapping("/api/v1/projection")
     fun project(
         ws: Ws,
@@ -29,9 +29,11 @@ class ProjectionController(private val projections: ProjectionService) {
         @RequestParam(required = false) monthlyPositionId: Long?,
         /** DCA simulations, each "CLASS|ASSET:id:yearlyAmount:MONTHLY|QUARTERLY|SEMIANNUAL|YEARLY". */
         @RequestParam(required = false) dca: List<String>?,
+        /** Include the properties and loans. */
+        @RequestParam(defaultValue = "true") realEstate: Boolean,
     ) = projections.project(
         ws, scope.scope(),
-        ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId, dca.orEmpty().filter { it.isNotBlank() }.map(DcaSimulation::parse)),
+        ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId, dca.orEmpty().filter { it.isNotBlank() }.map(DcaSimulation::parse), realEstate),
     )
 
     @GetMapping("/api/v1/assets/{id}/projection")

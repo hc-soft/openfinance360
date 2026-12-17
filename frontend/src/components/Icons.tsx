@@ -15,6 +15,7 @@ export const Icon = {
   lists: () => <S><path {...P} d="M6.5 4.5h9M6.5 9h9M6.5 13.5h9" /><circle cx="3" cy="4.5" r="1" fill="currentColor" /><circle cx="3" cy="9" r="1" fill="currentColor" /><circle cx="3" cy="13.5" r="1" fill="currentColor" /></S>,
   users: () => <S><circle {...P} cx="7" cy="6" r="2.8" /><path {...P} d="M2 15.5c.6-2.8 2.6-4.3 5-4.3s4.4 1.5 5 4.3M12 3.5a2.6 2.6 0 0 1 0 5M14 11.5c1.1.5 1.8 1.8 2 4" /></S>,
   settings: () => <S><circle {...P} cx="9" cy="9" r="2.3" /><path {...P} d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M3.9 14.1l1.4-1.4M12.7 5.3l1.4-1.4" /></S>,
+  home: () => <S><path {...P} d="M2.5 8.5 9 3l6.5 5.5M4 7.5v8h10v-8M7.5 15.5v-4.5h3v4.5" /></S>,
   bank: () => <S><path {...P} d="M2.5 7 9 3l6.5 4M3.5 7.5v6M7 7.5v6M11 7.5v6M14.5 7.5v6M2.5 15.5h13" /></S>,
   server: () => <S><rect {...P} x="2.5" y="3" width="13" height="5" rx="1" /><rect {...P} x="2.5" y="10" width="13" height="5" rx="1" /><path {...P} d="M5 5.5h.01M5 12.5h.01" /></S>,
   eye: () => <S><path {...P} d="M1.5 9s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" /><circle {...P} cx="9" cy="9" r="2.2" /></S>,

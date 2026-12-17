@@ -222,4 +222,31 @@ op(livret, "DEPOSIT", date(2025, 2, 3), 5000, comment=tr("Ouverture", "Opening")
 op(livret, "DEPOSIT", date(2025, 9, 1), 3000)
 op(livret, "INTEREST", date(2025, 12, 31), 96.46, comment=tr("Intérêts 2025", "2025 interest"))
 
+# --- Real estate and loans ----------------------------------------------------------------
+home = call("POST", "/properties", {
+    "name": tr("Maison", "House"), "usage": "MAIN_RESIDENCE", "ownershipPct": 50, "acquisitionDate": "2019-06-14",
+    "acquisitionPrice": 320000, "acquisitionFees": 24000, "growth": {"prudent": 0.0, "central": 0.015, "optimistic": 0.03},
+})["propertyId"]
+for year, value in ((2023, 355000), (2024, 348000), (2025, 352000), (2026, 360000)):
+    call("POST", f"/properties/{home}/values", {"valueDate": f"{year}-06-30", "value": value, "comment": tr("Estimation", "Estimate")})
+call("POST", "/loans", {
+    "name": tr("Prêt maison", "House mortgage"), "kind": "MORTGAGE", "propertyId": home, "principal": 280000, "annualRate": 0.0135,
+    "durationMonths": 300, "startDate": "2019-06-14", "insuranceMonthly": 42, "ownershipPct": 50,
+})
+flat = call("POST", "/properties", {
+    "name": tr("Studio Lyon", "Studio flat"), "usage": "RENTAL", "acquisitionDate": "2023-03-01", "acquisitionPrice": 145000,
+    "acquisitionFees": 12000, "monthlyRent": 650, "rentGrowth": 0.015, "vacancyPct": 4, "managementPct": 7, "propertyTax": 780,
+    "condoFees": 540, "insurance": 120, "otherCharges": 150, "incomePositionId": livret,
+})["propertyId"]
+call("POST", f"/properties/{flat}/values", {"valueDate": "2026-01-15", "value": 150000})
+flat_loan = call("POST", "/loans", {
+    "name": tr("Prêt studio", "Studio loan"), "kind": "MORTGAGE", "propertyId": flat, "principal": 130000, "annualRate": 0.032,
+    "durationMonths": 240, "startDate": "2023-03-01", "insuranceMonthly": 18,
+})["loanId"]
+call("POST", f"/loans/{flat_loan}/prepayments", {"prepaymentDate": "2028-03-15", "amount": 20000, "mode": "REDUCE_DURATION", "fees": 600})
+call("POST", "/loans", {
+    "name": tr("Crédit auto", "Car loan"), "kind": "CAR", "principal": 18000, "annualRate": 0.049, "durationMonths": 48,
+    "startDate": "2025-09-10",
+})
+
 print("Done. Accounts:", [a["account"]["name"] for a in call("GET", "/accounts")])

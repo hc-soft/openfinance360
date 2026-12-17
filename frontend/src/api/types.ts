@@ -166,13 +166,28 @@ export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'YEARLY'
 /** A DCA simulation of the Projections page: a yearly amount on an asset class or an asset. */
 export interface DcaSimulation { target: 'CLASS' | 'ASSET'; id: number; yearlyAmount: string; frequency: Frequency }
 export interface HistoricalReturn { from: string; to: string; years: Dec; annualReturn: Dec; source: string }
-export interface ProjectionPoint { date: string; total: Dec; contributions: Dec; byClass: Record<string, Dec> }
+/**
+ * Wealth on a date: total = gross (financial + real estate); net = total − debt; exRealEstate = total − realEstate.
+ * byClass is keyed by asset class id, plus PROPERTIES (the properties) and RENTAL_CASH (rents kept as cash).
+ */
+export interface ProjectionPoint {
+  date: string; total: Dec; contributions: Dec; byClass: Record<string, Dec>
+  realEstate: Dec; debt: Dec; net: Dec; exRealEstate: Dec
+}
 export interface PositionProjection {
   positionId: number; accountName: string; assetId: number; assetName: string; assetCode: string; assetClassId: number
   kind: ProjectionKind; value: Dec; atHorizons: Record<Scenario, Dec[]>; growth: ScenarioRates; yield: ScenarioRates; customised: boolean
   assetTypeName?: string | null
 }
-export interface ProjectedFlowLine { positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string; source: 'RECURRING' | 'MONTHLY' | 'SIMULATION'; until?: string | null }
+export interface ProjectedFlowLine {
+  positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string
+  source: 'RECURRING' | 'MONTHLY' | 'SIMULATION' | 'RENT' | 'LOAN'; until?: string | null; label?: string | null
+}
+export interface PropertyProjection {
+  propertyId: number; name: string; usage: PropertyUsage; ownershipPct: Dec; value: Dec; atHorizons: Record<Scenario, Dec[]>
+  growth: ScenarioRates; yearlyNetIncome: Dec | null
+}
+export interface LoanProjection { loanId: number; name: string; kind: LoanKind; balance: Dec; atHorizons: Dec[]; monthlyPayment: Dec; endDate: string | null }
 export interface ProjectionResult {
   asOf: string; currency: string; years: number; horizons: number[]; startValue: Dec
   scenarios: { scenario: Scenario; points: ProjectionPoint[] }[]
@@ -182,6 +197,36 @@ export interface ProjectionResult {
   unmatchedSimulations: number[]
   /** Average annualised return of each scenario over the horizon: current holdings alone, net of charges (null without value). */
   averageReturns: { scenario: Scenario; percentile: number; annualReturn: Dec | null }[]
+  properties: PropertyProjection[]; loans: LoanProjection[]
+}
+
+// ---------------------------------------------------------------- real estate and loans
+export type PropertyUsage = 'MAIN_RESIDENCE' | 'SECONDARY_RESIDENCE' | 'RENTAL'
+export const PROPERTY_USAGES: PropertyUsage[] = ['MAIN_RESIDENCE', 'SECONDARY_RESIDENCE', 'RENTAL']
+export type LoanKind = 'MORTGAGE' | 'CAR' | 'CONSUMER' | 'OTHER'
+export const LOAN_KINDS: LoanKind[] = ['MORTGAGE', 'CAR', 'CONSUMER', 'OTHER']
+export type PrepaymentMode = 'REDUCE_DURATION' | 'REDUCE_INSTALMENT'
+export interface PropertyValue { propertyValueId: number; valueDate: string; value: Dec; comment: string | null }
+export interface RentalFigures {
+  grossRent: Dec; vacancy: Dec; management: Dec; charges: Dec; netIncome: Dec
+  grossYield: Dec | null; netYield: Dec | null; netYieldOnCost: Dec | null; cashFlow: Dec | null
+}
+export interface Property {
+  propertyId: number; name: string; usage: PropertyUsage; ownershipPct: Dec; positionId: number | null
+  acquisitionDate: string | null; acquisitionPrice: Dec | null; acquisitionFees: Dec | null
+  growth: ScenarioRates; defaultGrowth: ScenarioRates
+  monthlyRent: Dec | null; rentGrowth: Dec | null; vacancyPct: Dec | null; managementPct: Dec | null
+  propertyTax: Dec | null; condoFees: Dec | null; insurance: Dec | null; otherCharges: Dec | null; incomePositionId: number | null
+  comment: string | null; values: PropertyValue[]
+  currentValue: Dec | null; currentValueDate: string | null; heldValue: Dec | null; loanBalance: Dec; rental: RentalFigures | null
+}
+export interface LoanPrepayment { loanPrepaymentId: number; prepaymentDate: string; amount: Dec; mode: PrepaymentMode; fees: Dec; comment: string | null }
+export interface ScheduleRow { number: number; date: string; instalment: Dec; interest: Dec; principal: Dec; insurance: Dec; prepayment: Dec; fees: Dec; balance: Dec }
+export interface Loan {
+  loanId: number; name: string; kind: LoanKind; propertyId: number | null; principal: Dec; annualRate: Dec; durationMonths: number; startDate: string
+  insuranceMonthly: Dec; ownershipPct: Dec; paymentPositionId: number | null; comment: string | null; prepayments: LoanPrepayment[]
+  instalment: Dec; currentInstalment: Dec; endDate: string; balance: Dec; totalInterest: Dec; totalInsurance: Dec; totalCost: Dec
+  schedule?: ScheduleRow[] | null
 }
 
 // ---------------------------------------------------------------- bank synchronisation
