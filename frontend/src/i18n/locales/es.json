@@ -578,7 +578,9 @@
       "MONTHLY": "Aportación mensual adicional",
       "SIMULATION": "Simulación DCA",
       "RENT": "Alquiler neto",
-      "LOAN": "Cuota de préstamo"
+      "LOAN": "Cuota de préstamo",
+      "DCA_YEAR": "DCA por año",
+      "EVENT": "Evento puntual"
     },
     "method": "Método: paso mensual. Los saldos (cuentas de ahorro, fondos en euros) rinden el tipo fechado que empezó último, si no el tipo a largo plazo, neto de las cargas del activo, abonado el 31 de diciembre. Los activos cotizados varían al tipo anual del escenario; las distribuciones (SCPI) se pagan netas de cargas a la posición destino de los ingresos, si no se reinvierten. Importes nominales, sin ajustar por inflación.",
     "settings": "Hipótesis de proyección",
@@ -634,7 +636,8 @@
     "editRealEstate": "Editar",
     "netRent": "{{amount}} de alquiler neto al año",
     "perMonth": "{{amount}} al mes",
-    "methodRealEstate": "Inmuebles: último valor conocido, aumentado con la variación anual del escenario; los alquileres netos (tras vacancia, gestión y gastos, antes de impuestos) se ingresan cada mes en la línea elegida, si no se guardan en tesorería; las cuotas y el seguro de los préstamos se cargan en la línea elegida, si no se pagan con los ingresos, fuera de la proyección. El patrimonio neto descuenta el capital pendiente."
+    "methodRealEstate": "Inmuebles: último valor conocido, aumentado con la variación anual del escenario; los alquileres netos (tras vacancia, gestión y gastos, antes de impuestos) se ingresan cada mes en la línea elegida, si no se guardan en tesorería; las cuotas y el seguro de los préstamos se cargan en la línea elegida, si no se pagan con los ingresos, fuera de la proyección. El patrimonio neto descuenta el capital pendiente.",
+    "withPlan": "Incluir el DCA por año y los eventos puntuales"
   },
   "assetTypes": {
     "type": "Tipo de activo",
@@ -1002,5 +1005,23 @@
     "shareBorne": "Cuota asumida",
     "confirmDelete": "¿Eliminar el préstamo «{{name}}» y sus amortizaciones anticipadas?",
     "yourShare": "su parte {{amount}}"
+  },
+  "plan": {
+    "dcaTitle": "DCA por año",
+    "dcaIntro": "El importe que prevé aportar a un activo, año por año. Para esos años sustituye los planes DCA del activo (aportaciones y compras periódicas); 0 detiene el DCA ese año. Repartido entre las líneas del activo según su valor. Guardado en el espacio.",
+    "fromYear": "Desde",
+    "toYear": "Hasta (incluido)",
+    "zeroHint": "0: sin DCA esos años.",
+    "setYears": "Definir esos años",
+    "stopped": "detenido",
+    "notInSelection": "fuera de la selección",
+    "eventsTitle": "Ingresos y gastos puntuales",
+    "eventsIntro": "Un coche en 2030, obras, una herencia, una prima: a o desde una línea, o repartido sobre su patrimonio en proporción a cada línea si no se elige ninguna. Guardado en el espacio.",
+    "label": "Concepto",
+    "labelPlaceholder": "p. ej. Coche, Herencia",
+    "where": "Línea",
+    "prorata": "Repartido sobre el patrimonio (a prorrata)",
+    "addEvent": "Añadir",
+    "except": "salvo {{years}}"
   }
 }

@@ -31,9 +31,11 @@ class ProjectionController(private val projections: ProjectionService) {
         @RequestParam(required = false) dca: List<String>?,
         /** Include the properties and loans. */
         @RequestParam(defaultValue = "true") realEstate: Boolean,
+        /** Include the DCA per year and the one-off events. */
+        @RequestParam(defaultValue = "true") plan: Boolean,
     ) = projections.project(
         ws, scope.scope(),
-        ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId, dca.orEmpty().filter { it.isNotBlank() }.map(DcaSimulation::parse), realEstate),
+        ProjectionParams(years, recurring, monthlyAmount, monthlyPositionId, dca.orEmpty().filter { it.isNotBlank() }.map(DcaSimulation::parse), realEstate, plan),
     )
 
     @GetMapping("/api/v1/assets/{id}/projection")

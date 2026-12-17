@@ -69,11 +69,13 @@ data class ProjectedPosition(
 
 /**
  * A future flow repeated every [months] months from [next] up to [until] included: +amount into [positionId], and -amount out of [fromPositionId].
- * [paidIn] false: not counted in the amounts paid in (loan instalments, rents).
+ * [paidIn] false: not counted in the amounts paid in (loan instalments, rents). No occurrence falls in [skipYears]
+ * (years whose DCA per year replaces the plan). [prorata]: no position given, the amount (positive or negative) is
+ * spread over all the positions in proportion to their value on the date.
  */
 data class ProjectedFlow(
     val positionId: Long?, val fromPositionId: Long?, val amount: Double, val months: Int, val next: LocalDate, val until: LocalDate? = null,
-    val paidIn: Boolean = true,
+    val paidIn: Boolean = true, val skipYears: Set<Int> = emptySet(), val prorata: Boolean = false,
 )
 
 data class YearPoint(val date: LocalDate, val total: Double, val contributions: Double, val byGroup: Map<String, Double>, val byPosition: Map<Long, Double>)
@@ -105,7 +107,17 @@ object ProjectionEngine {
             // Recurring flows due in (prev, date].
             flows.forEachIndexed { i, f ->
                 while (!nextFlow[i].isAfter(date)) {
-                    if (nextFlow[i].isAfter(prev) && (f.until == null || !nextFlow[i].isAfter(f.until))) {
+                    val due = nextFlow[i].isAfter(prev) && (f.until == null || !nextFlow[i].isAfter(f.until)) && nextFlow[i].year !in f.skipYears
+                    if (due && f.prorata) {
+                        val total = value.values.sum()
+                        val amount = if (f.amount < 0) max(f.amount, -total) else f.amount
+                        val ids = value.keys.toList()
+                        for (id in ids) {
+                            val share = if (total > 0) value.getValue(id) / total else 1.0 / ids.size
+                            value[id] = max(0.0, value.getValue(id) + amount * share)
+                        }
+                        if (f.paidIn) contributions += if (ids.isEmpty()) 0.0 else amount
+                    } else if (due) {
                         // An outflow cannot take more than the source holds.
                         val available = f.fromPositionId?.let { value[it] } ?: Double.MAX_VALUE
                         val amount = if (f.amount > 0) minOf(f.amount, available) else f.amount

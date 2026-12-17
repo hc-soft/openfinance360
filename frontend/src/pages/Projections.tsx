@@ -7,6 +7,7 @@ import { PERCENTILE, SCENARIOS } from '../api/types'
 import type { DcaSimulation, Frequency, GroupSeries, ProjectionPoint, ProjectionResult, Scenario, ScenarioRates } from '../api/types'
 import { ExpandChart, StackedChart, colorAt } from '../components/Charts'
 import { FREQUENCIES } from '../components/OperationTools'
+import { DcaPerYear, OneOffEvents } from '../components/ProjectionPlan'
 import { ErrorBox, Field, Loading } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
@@ -87,6 +88,8 @@ export default function Projections() {
   }
   const [withRealEstate, setWithRealEstate] = useState<boolean>(() => stored('of360.projRealEstate', true))
   useEffect(() => { localStorage.setItem('of360.projRealEstate', JSON.stringify(withRealEstate)) }, [withRealEstate])
+  const [withPlan, setWithPlan] = useState<boolean>(() => stored('of360.projPlan', true))
+  useEffect(() => { localStorage.setItem('of360.projPlan', JSON.stringify(withPlan)) }, [withPlan])
   const [view, setView] = useState<WealthView>(() => stored('of360.projView', 'GROSS'))
   useEffect(() => { localStorage.setItem('of360.projView', JSON.stringify(view)) }, [view])
   const [scenario, setScenario] = useState<Scenario>('CENTRAL')
@@ -98,7 +101,7 @@ export default function Projections() {
   const [appliedSims, setAppliedSims] = useState<DcaSimulation[]>(sims)
   useEffect(() => { localStorage.setItem(simKey, JSON.stringify(appliedSims)) }, [simKey, appliedSims])
   const validSims = appliedSims.filter((x) => x.id && Number(x.yearlyAmount) > 0)
-  const qs = new URLSearchParams({ years: String(years), recurring: String(recurring), realEstate: String(withRealEstate) })
+  const qs = new URLSearchParams({ years: String(years), recurring: String(recurring), realEstate: String(withRealEstate), plan: String(withPlan) })
   if (accounts.length) qs.set('accounts', accounts.join(','))
   if (positions.length) qs.set('positions', positions.join(','))
   if (tags.length) qs.set('tags', tags.join(','))
@@ -152,6 +155,7 @@ export default function Projections() {
           </div>
           <label className="check" style={{ alignSelf: 'center' }}><input type="checkbox" checked={recurring} onChange={(e) => setRecurring(e.target.checked)} />{t('projection.recurring')}</label>
           <label className="check" style={{ alignSelf: 'center' }}><input type="checkbox" checked={withRealEstate} onChange={(e) => setWithRealEstate(e.target.checked)} />{t('projection.withRealEstate')}</label>
+          <label className="check" style={{ alignSelf: 'center' }}><input type="checkbox" checked={withPlan} onChange={(e) => setWithPlan(e.target.checked)} />{t('projection.withPlan')}</label>
           <Field label={t('projection.monthlyAmount')}><input type="number" min="0" step="any" value={monthly.amount} onChange={(e) => setMonthly({ ...monthly, amount: e.target.value })} /></Field>
           <Field label={t('projection.monthlyTarget')}>
             <select value={monthly.positionId || ''} onChange={(e) => setMonthly({ ...monthly, positionId: Number(e.target.value) })}>
@@ -163,6 +167,8 @@ export default function Projections() {
         </form>
       </section>
 
+      {r && <DcaPerYear positions={r.positions} currency={r.currency} />}
+      {r && <OneOffEvents positions={r.positions} currency={r.currency} />}
       <DcaSimulator result={r} sims={sims} onChange={setSims} applied={appliedSims} onApply={() => setAppliedSims(sims)} />
 
       <ErrorBox error={q.error} />
@@ -285,10 +291,11 @@ export default function Projections() {
                 <div key={i} className="alloc-row">
                   <span className="num" style={{ width: 110, fontWeight: 500 }}>{app.fmt.money(f.amount, cur)}{f.count > 1 && Math.round(f.lastAmount) !== Math.round(num(f.amount)) && <span className="muted" style={{ display: "block", fontSize: 12, fontWeight: 400 }}>→ {app.fmt.money(f.lastAmount, cur)}</span>}</span>
                   <span className="grow small">
-                    {f.label ? `${f.label} · ` : ''}{t(`projection.every.${f.months}`, { defaultValue: t('projection.everyMonths', { count: f.months }) })} · {from ? `${from.accountName} › ${from.assetCode}` : t('projection.outside')} → {to ? `${to.accountName} › ${to.assetCode}` : f.source === 'RENT' ? t('projection.rentalCash') : t('projection.outside')}
-                    {' · '}{t('projection.from', { date: app.fmt.date(f.next, 'short') })}
+                    {f.label ? `${f.label} · ` : ''}{f.source === 'EVENT' ? '' : `${t(`projection.every.${f.months}`, { defaultValue: t('projection.everyMonths', { count: f.months }) })} · `}{f.prorata ? t('plan.prorata') : <>{from ? `${from.accountName} › ${from.assetCode}` : t('projection.outside')} → {to ? `${to.accountName} › ${to.assetCode}` : f.source === 'RENT' ? t('projection.rentalCash') : t('projection.outside')}</>}
+                    {' · '}{f.source === 'EVENT' ? app.fmt.date(f.next, 'short') : t('projection.from', { date: app.fmt.date(f.next, 'short') })}
+                    {f.skipYears && f.skipYears.length > 0 && <span className="muted">{' · '}{t('plan.except', { years: f.skipYears.join(', ') })}</span>}
                   </span>
-                  <span className="small muted">{t(`projection.flowSource.${f.source}`)}{f.until ? ` · ${t('dca.until', { date: app.fmt.date(f.until, 'short') })}` : ''}</span>
+                  <span className="small muted">{t(`projection.flowSource.${f.source}`)}{f.until && f.source !== 'EVENT' ? ` · ${t('dca.until', { date: app.fmt.date(f.until, 'short') })}` : ''}</span>
                 </div>
               )
             })}

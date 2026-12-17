@@ -309,3 +309,10 @@ fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, i
   .split-line { grid-template-columns: minmax(0, 1fr) 96px auto; }
   .split-line input:not(.num) { grid-column: 1 / -1; grid-row: 2; }
 }
+.plan-list { display: flex; flex-direction: column; gap: 8px; }
+.plan-row { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.plan-name { flex: 0 0 220px; font-weight: 500; }
+.plan-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.plan-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--chip); font-size: 13px; }
+.plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 6px; }
+.plan-chips .chip-x:hover { color: var(--loss); }

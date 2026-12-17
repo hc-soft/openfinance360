@@ -578,7 +578,9 @@
       "MONTHLY": "Zusätzlicher Monatsbetrag",
       "SIMULATION": "DCA-Simulation",
       "RENT": "Nettomiete",
-      "LOAN": "Kreditrate"
+      "LOAN": "Kreditrate",
+      "DCA_YEAR": "Sparplan pro Jahr",
+      "EVENT": "Einmaliges Ereignis"
     },
     "method": "Methode: monatliche Schritte. Guthaben (Sparkonten, Euro-Fonds) erhalten den zuletzt begonnenen datierten Zins, sonst den langfristigen Zins, abzüglich der Abgaben des Assets, gutgeschrieben am 31. Dezember. Börsennotierte Assets ändern sich mit dem Jahressatz des Szenarios; Ausschüttungen (SCPI) werden nach Abgaben an die Ertragszielposition gezahlt, sonst reinvestiert. Nominale Beträge, nicht inflationsbereinigt.",
     "settings": "Prognoseannahmen",
@@ -634,7 +636,8 @@
     "editRealEstate": "Bearbeiten",
     "netRent": "{{amount}} Nettomiete pro Jahr",
     "perMonth": "{{amount}} pro Monat",
-    "methodRealEstate": "Immobilien: letzter bekannter Wert, fortgeschrieben mit der jährlichen Veränderung des Szenarios; Nettomieten (nach Leerstand, Verwaltung und Kosten, vor Steuern) fließen monatlich auf die gewählte Position, sonst in die Liquidität; Raten und Versicherung der Kredite werden von der gewählten Position abgebucht, sonst aus dem Einkommen außerhalb der Projektion bezahlt. Das Nettovermögen zieht die Restschuld ab."
+    "methodRealEstate": "Immobilien: letzter bekannter Wert, fortgeschrieben mit der jährlichen Veränderung des Szenarios; Nettomieten (nach Leerstand, Verwaltung und Kosten, vor Steuern) fließen monatlich auf die gewählte Position, sonst in die Liquidität; Raten und Versicherung der Kredite werden von der gewählten Position abgebucht, sonst aus dem Einkommen außerhalb der Projektion bezahlt. Das Nettovermögen zieht die Restschuld ab.",
+    "withPlan": "Sparplan pro Jahr und einmalige Ereignisse einbeziehen"
   },
   "assetTypes": {
     "type": "Anlageart",
@@ -1002,5 +1005,23 @@
     "shareBorne": "Getragener Anteil",
     "confirmDelete": "Kredit „{{name}}“ und seine Sondertilgungen löschen?",
     "yourShare": "Ihr Anteil {{amount}}"
+  },
+  "plan": {
+    "dcaTitle": "Sparplan pro Jahr",
+    "dcaIntro": "Der Betrag, den Sie Jahr für Jahr in eine Anlage einzahlen wollen. In diesen Jahren ersetzt er die Sparpläne der Anlage (wiederkehrende Einzahlungen und Käufe); 0 stoppt den Sparplan in dem Jahr. Nach Wert auf die Positionen der Anlage verteilt. Im Arbeitsbereich gespeichert.",
+    "fromYear": "Von",
+    "toYear": "Bis (einschließlich)",
+    "zeroHint": "0: kein Sparplan in diesen Jahren.",
+    "setYears": "Diese Jahre festlegen",
+    "stopped": "gestoppt",
+    "notInSelection": "nicht in der Auswahl",
+    "eventsTitle": "Einmalige Einnahmen und Ausgaben",
+    "eventsIntro": "Ein Auto 2030, Renovierung, eine Erbschaft, ein Bonus: auf oder von einer Position, oder anteilig auf Ihr Vermögen verteilt, wenn keine gewählt ist. Im Arbeitsbereich gespeichert.",
+    "label": "Bezeichnung",
+    "labelPlaceholder": "z. B. Auto, Erbschaft",
+    "where": "Position",
+    "prorata": "Auf das Vermögen verteilt (anteilig)",
+    "addEvent": "Hinzufügen",
+    "except": "außer {{years}}"
   }
 }

@@ -125,11 +125,16 @@ data class PositionProjection(
 
 /**
  * A future flow: [source] RECURRING (recurring operation, DCA plan), MONTHLY (extra monthly amount), SIMULATION (DCA simulation),
+ * DCA_YEAR (DCA per year on a support, [label] its name), EVENT (one-off income or expense, [label] its label),
  * RENT (net rental income of a property, [label] its name) or LOAN (instalments and insurance of a loan, [label] its name).
  */
 data class ProjectedFlowLine(
     val positionId: Long?, val fromPositionId: Long?, val amount: BigDecimal, val months: Int, val next: LocalDate, val source: String,
     val until: LocalDate? = null, val label: String? = null,
+    /** Years left out: a DCA per year replaces this plan then. */
+    val skipYears: List<Int> = emptyList(),
+    /** EVENT with no position: spread over the wealth in proportion to the value of each position ([amount] is signed). */
+    val prorata: Boolean = false,
 ) {
     val paidIn get() = source != "RENT" && source != "LOAN"
 }
@@ -200,6 +205,8 @@ data class ProjectionParams(
     val simulations: List<DcaSimulation> = emptyList(),
     /** Include the properties and loans (Real estate and loans page). */
     val realEstate: Boolean = true,
+    /** Include the DCA per year and the one-off events. */
+    val plan: Boolean = true,
 )
 
 @Service
@@ -215,6 +222,7 @@ class ProjectionService(
     private val lists: ListService,
     private val queue: RecomputeQueue,
     private val realEstate: RealEstateService,
+    private val planService: ProjectionPlanService,
 ) {
     // ---------------------------------------------------------------- assumptions
     private fun kindOf(mode: ValuationMode) = if (mode == ValuationMode.BALANCE) ProjectionKind.RATE else ProjectionKind.MARKET
@@ -507,13 +515,16 @@ class ProjectionService(
             )
         }
         val (baseFlows, unmatched) = flows(ws, p, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today)
-        val flows = baseFlows + realEstateFlows(held, ids, today, years)
+        val flows = planFlows(ws, p, baseFlows, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today, years) +
+            realEstateFlows(held, ids, today, years)
         // Rents with no position to receive them are kept as cash, without interest.
         val withCash = if (flows.any { it.source == "RENT" && it.positionId == RENTAL_CASH_ID }) {
             inputs + ProjectedPosition(RENTAL_CASH_ID, RENTAL_CASH, ProjectionKind.RATE, 0.0)
         } else inputs
         fun engineFlows(f: List<ProjectedFlowLine>) =
-            f.map { ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next, it.until, it.paidIn) }
+            f.map {
+                ProjectedFlow(it.positionId, it.fromPositionId, it.amount.toDouble(), it.months, it.next, it.until, it.paidIn, it.skipYears.toSet(), it.prorata)
+            }
         val runs = Scenario.entries.associateWith { ProjectionEngine.run(today, years, it, withCash, engineFlows(flows)) }
         val lineValues = lines.associate { it.positionId to it.value }
         val valuations = held.properties.associate { it.id to realEstate.valuations(it, today, lineValues) }
@@ -585,6 +596,55 @@ class ProjectionService(
                 )
             },
         )
+    }
+
+    /**
+     * The DCA per year (split over the selected positions of the support by value, evenly when nothing is held) replaces the
+     * recurring deposits and buys of those positions during its years; one-off events go into or out of their position, else
+     * are spread pro rata over the wealth.
+     */
+    private fun planFlows(
+        ws: Ws, p: ProjectionParams, base: List<ProjectedFlowLine>, selected: List<Position>, values: Map<Long, BigDecimal>, today: LocalDate, years: Int,
+    ): List<ProjectedFlowLine> {
+        if (!p.plan) return base
+        val plan = planService.plan(ws.workspaceId)
+        val end = today.plusYears(years.toLong())
+        val assetOf = selected.associate { it.positionId to it.assetId }
+        val dcaYears = plan.dcaYears.groupBy { it.assetId }.mapValues { (_, l) -> l.map { it.year }.toSet() }
+        val out = base.map { f ->
+            val skip = if (f.source == "RECURRING" && f.positionId != null && f.fromPositionId == null) dcaYears[assetOf[f.positionId]] else null
+            if (skip.isNullOrEmpty()) f else f.copy(skipYears = skip.sorted())
+        }.toMutableList()
+        for (d in plan.dcaYears) {
+            if (d.year < today.year || d.year > end.year || d.yearlyAmount.signum() == 0) continue
+            val targets = selected.filter { !it.closed && it.assetId == d.assetId }
+            if (targets.isEmpty()) continue
+            val months = monthsOf(d.frequency)
+            var first = LocalDate.of(d.year, 1, minOf(today.dayOfMonth, 28))
+            while (!first.isAfter(today)) first = first.plusMonths(months.toLong())
+            val until = LocalDate.of(d.year, 12, 31)
+            if (first.isAfter(until)) continue
+            val perOccurrence = d.yearlyAmount.toDouble() * months / 12
+            val weights = targets.map { (values[it.positionId]?.toDouble() ?: 0.0).coerceAtLeast(0.0) }
+            val total = weights.sum()
+            targets.forEachIndexed { k, t ->
+                val share = if (total > 0) weights[k] / total else 1.0 / targets.size
+                if (share > 0) {
+                    out += ProjectedFlowLine(t.positionId, null, BigDecimal(perOccurrence * share).setScale(2, RoundingMode.HALF_EVEN), months, first, "DCA_YEAR", until, d.assetName)
+                }
+            }
+        }
+        val ids = selected.map { it.positionId }.toSet()
+        for (e in plan.events) {
+            if (!e.eventDate.isAfter(today) || e.eventDate.isAfter(end)) continue
+            val pos = e.positionId?.takeIf { it in ids }
+            out += when {
+                pos == null -> ProjectedFlowLine(null, null, e.amount, 12, e.eventDate, "EVENT", e.eventDate, e.label, prorata = true)
+                e.amount.signum() > 0 -> ProjectedFlowLine(pos, null, e.amount, 12, e.eventDate, "EVENT", e.eventDate, e.label)
+                else -> ProjectedFlowLine(null, pos, e.amount.negate(), 12, e.eventDate, "EVENT", e.eventDate, e.label)
+            }
+        }
+        return out
     }
 
     /**
