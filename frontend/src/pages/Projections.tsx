@@ -8,10 +8,10 @@ import type { DcaSimulation, Frequency, GroupSeries, ProjectionPoint, Projection
 import { ExpandChart, StackedChart, colorAt } from '../components/Charts'
 import { FREQUENCIES } from '../components/OperationTools'
 import { DcaPerYear, OneOffEvents } from '../components/ProjectionPlan'
-import { ErrorBox, Field, Loading } from '../components/Ui'
+import { Collapsible, ErrorBox, Field, Loading } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
-import { groupFlows } from '../lib/projection'
+import { groupFlows, paymentsPerYear, readSims } from '../lib/projection'
 import { CategoryFilter, SelectionFilter } from './Dashboard'
 
 const YEARS = [5, 10, 15, 20, 30]
@@ -97,16 +97,16 @@ export default function Projections() {
   const [monthly, setMonthly] = useState({ amount: '', positionId: 0 })
   const [applied, setApplied] = useState({ amount: '', positionId: 0 })
   const simKey = `of360.dcaSims.${app.workspaceId}`
-  const [sims, setSims] = useState<DcaSimulation[]>(() => { try { return JSON.parse(localStorage.getItem(simKey) ?? '[]') } catch { return [] } })
+  const [sims, setSims] = useState<DcaSimulation[]>(() => readSims(localStorage.getItem(simKey)))
   const [appliedSims, setAppliedSims] = useState<DcaSimulation[]>(sims)
   useEffect(() => { localStorage.setItem(simKey, JSON.stringify(appliedSims)) }, [simKey, appliedSims])
-  const validSims = appliedSims.filter((x) => x.id && Number(x.yearlyAmount) > 0)
+  const validSims = appliedSims.filter((x) => x.id && Number(x.amount) > 0)
   const qs = new URLSearchParams({ years: String(years), recurring: String(recurring), realEstate: String(withRealEstate), plan: String(withPlan) })
   if (accounts.length) qs.set('accounts', accounts.join(','))
   if (positions.length) qs.set('positions', positions.join(','))
   if (tags.length) qs.set('tags', tags.join(','))
   if (Number(applied.amount) > 0 && applied.positionId) { qs.set('monthlyAmount', applied.amount); qs.set('monthlyPositionId', String(applied.positionId)) }
-  validSims.forEach((x) => qs.append('dca', `${x.target}:${x.id}:${Number(x.yearlyAmount)}:${x.frequency}`))
+  validSims.forEach((x) => qs.append('dca', `${x.target}:${x.id}:${Number(x.amount)}:${x.frequency}`))
   const q = useGet<ProjectionResult>(`/projection?${qs}`)
   const r = q.data
   const cur = r?.currency
@@ -123,6 +123,13 @@ export default function Projections() {
   const labelOf = (k: string) => groupLabel(k, t, app.label)
   const posName = (id?: number | null) => r?.positions.find((p) => p.positionId === id)
   const assumption = (rates: ScenarioRates, s: Scenario) => rates[scenarioKey(s)] ?? rates.central
+  const settingsSummary = [
+    t('projection.years', { count: years }),
+    recurring && t('projection.short.recurring'),
+    withRealEstate && t('projection.short.realEstate'),
+    withPlan && t('projection.short.plan'),
+    Number(applied.amount) > 0 && applied.positionId ? t('projection.short.monthly', { amount: app.fmt.money(applied.amount, cur) }) : null,
+  ].filter(Boolean).join(' · ')
   return (
     <>
       <header className="page-head">
@@ -138,7 +145,7 @@ export default function Projections() {
       </header>
       <div className="alert" role="note">{t('projection.disclaimer')}</div>
 
-      <section className="card">
+      <Collapsible id="proj-settings" storageKey="of360.projOpen.settings" title={t('projection.options')} summary={settingsSummary}>
         <form className="projection-controls" onSubmit={(e) => { e.preventDefault(); setApplied(monthly) }}>
           <div>
             <p className="label small muted" style={{ margin: '0 0 6px' }}>{t('projection.horizon')}</p>
@@ -165,7 +172,7 @@ export default function Projections() {
           </Field>
           <button className="btn" disabled={!!monthly.amount && !monthly.positionId}>{t('app.apply')}</button>
         </form>
-      </section>
+      </Collapsible>
 
       {r && <DcaPerYear positions={r.positions} currency={r.currency} />}
       {r && <OneOffEvents positions={r.positions} currency={r.currency} />}
@@ -308,7 +315,7 @@ export default function Projections() {
 }
 
 /**
- * DCA simulations: a yearly amount paid in on an asset class (split over its selected positions by value)
+ * DCA simulations: an amount per payment (a month, a quarter… following the frequency) on an asset class (split over its selected positions by value)
  * or on one asset (ETF, SCPI…), without creating anything; kept in this browser.
  */
 function DcaSimulator({ result, sims, onChange, applied, onApply }: {
@@ -321,14 +328,11 @@ function DcaSimulator({ result, sims, onChange, applied, onApply }: {
   const assets = [...new Map(positions.filter((p) => p.kind === 'MARKET').map((p) => [p.assetId, p])).values()]
   const set = (i: number, patch: Partial<DcaSimulation>) => onChange(sims.map((x, k) => (k === i ? { ...x, ...patch } : x)))
   const dirty = JSON.stringify(sims) !== JSON.stringify(applied)
-  const unmatched = new Set((result?.unmatchedSimulations ?? []).map((i) => applied.filter((x) => x.id && Number(x.yearlyAmount) > 0)[i]))
-  const total = sims.reduce((s, x) => s + (Number(x.yearlyAmount) || 0), 0)
+  const unmatched = new Set((result?.unmatchedSimulations ?? []).map((i) => applied.filter((x) => x.id && Number(x.amount) > 0)[i]))
+  const total = sims.reduce((s, x) => s + (Number(x.amount) || 0) * paymentsPerYear(x.frequency), 0)
   return (
-    <section className="card" aria-labelledby="dca-sim">
-      <div className="card-head">
-        <h2 id="dca-sim">{t('dca.simulation')}</h2>
-        {total > 0 && <span className="small muted num">{t('dca.perYear', { amount: app.fmt.money(total, result?.currency) })}</span>}
-      </div>
+    <Collapsible id="dca-sim" storageKey="of360.projOpen.simulation" title={t('dca.simulation')}
+      summary={total > 0 ? t('dca.perYear', { amount: app.fmt.money(total, result?.currency) }) : t('plan.none')}>
       <p className="small muted" style={{ marginTop: 0 }}>{t('dca.simulationIntro')}</p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); onApply() }}>
         {sims.map((x, i) => (
@@ -340,19 +344,21 @@ function DcaSimulator({ result, sims, onChange, applied, onApply }: {
                 {assets.length > 0 && <optgroup label={t('dca.byAsset')}>{assets.map((p) => <option key={p.assetId} value={`ASSET:${p.assetId}`}>{p.assetName} ({p.assetCode})</option>)}</optgroup>}
               </select>
             </Field>
-            <Field label={t('dca.yearlyAmount')}><input type="number" min="0" step="any" required value={x.yearlyAmount} onChange={(e) => set(i, { yearlyAmount: e.target.value })} /></Field>
             <Field label={t('ops.frequency')}>
               <select value={x.frequency} onChange={(e) => set(i, { frequency: e.target.value as Frequency })}>{FREQUENCIES.map((f) => <option key={f} value={f}>{t(`ops.${f}`)}</option>)}</select>
+            </Field>
+            <Field label={t(`dca.amountPer.${x.frequency}`)} hint={Number(x.amount) > 0 ? t('dca.perYearHint', { amount: app.fmt.money(Number(x.amount) * paymentsPerYear(x.frequency), result?.currency) }) : undefined}>
+              <input type="number" min="0" step="any" required value={x.amount} onChange={(e) => set(i, { amount: e.target.value })} />
             </Field>
             <button type="button" className="btn ghost small danger" style={{ alignSelf: 'end', flex: '0 0 auto' }} onClick={() => onChange(sims.filter((_, k) => k !== i))}>{t('app.delete')}</button>
           </div>
         ))}
         <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
-          <button type="button" className="btn" onClick={() => onChange([...sims, { target: 'CLASS', id: 0, yearlyAmount: '', frequency: 'MONTHLY' }])}>{t('dca.addSimulation')}</button>
+          <button type="button" className="btn" onClick={() => onChange([...sims, { target: 'CLASS', id: 0, amount: '', frequency: 'MONTHLY' }])}>{t('dca.addSimulation')}</button>
           {(dirty || sims.length > 0) && <button className="btn primary" disabled={!dirty}>{t('dca.simulate')}</button>}
         </div>
       </form>
-    </section>
+    </Collapsible>
   )
 }
 

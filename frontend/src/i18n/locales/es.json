@@ -547,6 +547,8 @@
     "scenarios": "Total por escenario",
     "byClass": "Por clase de activo",
     "byPosition": "Por posición · {{scenario}}",
+    "options": "Horizonte y opciones",
+    "short": {"recurring": "DCA prorrogados", "realEstate": "inmuebles", "plan": "DCA por año y eventos", "monthly": "+ {{amount}}/mes"},
     "horizon": "Horizonte",
     "years_one": "{{count}} año",
     "years": "{{count}} años",
@@ -683,12 +685,14 @@
     "withoutSimulation": "Sin simulación",
     "effect": "Simulación DCA: {{amount}}",
     "simulation": "Simulación DCA",
-    "simulationIntro": "Pruebe importes anuales en una clase de activo (repartidos entre sus líneas según su valor) o en un activo (ETF, SCPI…). No se guarda nada en sus cuentas; la simulación se conserva en este navegador.",
+    "simulationIntro": "Pruebe aportaciones periódicas (importe por vencimiento, según la frecuencia) en una clase de activo (repartidos entre sus líneas según su valor) o en un activo (ETF, SCPI…). No se guarda nada en sus cuentas; la simulación se conserva en este navegador.",
     "target": "En",
     "unmatched": "Ninguna línea de la selección corresponde.",
     "byClass": "Clase de activo",
     "byAsset": "Activo",
-    "yearlyAmount": "Importe al año",
+    "amountPer": {"MONTHLY": "Importe al mes", "QUARTERLY": "Importe al trimestre", "SEMIANNUAL": "Importe al semestre", "YEARLY": "Importe al año"},
+    "perPayment": {"MONTHLY": "{{amount}}/mes", "QUARTERLY": "{{amount}}/trim.", "SEMIANNUAL": "{{amount}}/sem.", "YEARLY": "{{amount}}/año"},
+    "perYearHint": "Es decir {{amount}} al año",
     "addSimulation": "Añadir una simulación",
     "simulate": "Simular"
   },
@@ -1008,7 +1012,7 @@
   },
   "plan": {
     "dcaTitle": "DCA por año",
-    "dcaIntro": "El importe que prevé aportar a un activo, año por año. Para esos años sustituye los planes DCA del activo (aportaciones y compras periódicas); 0 detiene el DCA ese año. Repartido entre las líneas del activo según su valor. Guardado en el espacio.",
+    "dcaIntro": "El importe aportado a un activo en cada vencimiento (al mes, trimestre, semestre o año, según la frecuencia), año por año; se indica el total anual. Para esos años sustituye los planes DCA del activo (aportaciones y compras periódicas); 0 detiene el DCA ese año. Repartido entre las líneas del activo según su valor. Guardado en el espacio.",
     "fromYear": "Desde",
     "toYear": "Hasta (incluido)",
     "zeroHint": "0: sin DCA esos años.",
@@ -1022,6 +1026,11 @@
     "where": "Línea",
     "prorata": "Repartido sobre el patrimonio (a prorrata)",
     "addEvent": "Añadir",
-    "except": "salvo {{years}}"
+    "except": "salvo {{years}}",
+    "dcaSummary_one": "{{count}} activo",
+    "dcaSummary_other": "{{count}} activos",
+    "eventsSummary_one": "{{count}} evento",
+    "eventsSummary_other": "{{count}} eventos",
+    "none": "Ninguno"
   }
 }

@@ -1,4 +1,20 @@
-import type { ProjectedFlowLine } from '../api/types'
+import type { DcaSimulation, Frequency, ProjectedFlowLine } from '../api/types'
+
+const MONTHS: Record<string, number> = { MONTHLY: 1, QUARTERLY: 3, SEMIANNUAL: 6, YEARLY: 12 }
+/** Payments a year at this frequency: 12 monthly, 4 quarterly, 2 half-yearly, 1 yearly. */
+export const paymentsPerYear = (f: Frequency | string) => 12 / (MONTHS[f] ?? 1)
+
+/**
+ * DCA simulations kept in this browser. Before the amount was per payment, it was a total a year (yearlyAmount):
+ * such entries are converted, so the simulation does not change.
+ */
+export const readSims = (raw: string | null): DcaSimulation[] => {
+  try {
+    const list = JSON.parse(raw ?? '[]') as (DcaSimulation & { yearlyAmount?: string })[]
+    return list.map(({ yearlyAmount, ...x }) => x.amount != null || yearlyAmount == null ? x as DcaSimulation
+      : { ...x, amount: String(Math.round(Number(yearlyAmount) / paymentsPerYear(x.frequency) * 100) / 100) })
+  } catch { return [] }
+}
 
 /** A flow as listed: rents indexed each year and loan instalments that change are shown as one line, from the first amount to the last. */
 export interface FlowGroup extends ProjectedFlowLine { lastAmount: number; count: number }
