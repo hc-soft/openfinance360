@@ -26,6 +26,16 @@ class ProjectionEngineTest {
     }
 
     @Test
+    fun `yearly fees are taken from the value`() {
+        // 7 % a year, 0.75 % contract fee + 0.25 % ongoing charges: (1.07 × 0.99)^10.
+        val uc = ProjectedPosition(1, "ETF", ProjectionKind.MARKET, 10_000.0, growth = ScenarioValues.same(0.07), feeRate = 0.01)
+        near(10_000 * Math.pow(1.07 * 0.99, 10.0), ProjectionEngine.run(start, 10, Scenario.CENTRAL, listOf(uc), emptyList()).last().total)
+        // A balance with fees: the interest is credited on the value left after the fees.
+        val fund = ProjectedPosition(2, "BOND", ProjectionKind.RATE, 10_000.0, growth = ScenarioValues.same(0.0), feeRate = 0.01)
+        near(9_900.0, ProjectionEngine.run(start, 1, Scenario.CENTRAL, listOf(fund), emptyList()).last().total)
+    }
+
+    @Test
     fun `scenarios are ordered percentiles`() {
         assertEquals(listOf(10, 25, 50, 75), Scenario.entries.map { it.percentile })
     }

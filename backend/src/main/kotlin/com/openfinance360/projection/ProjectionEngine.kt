@@ -65,6 +65,8 @@ data class ProjectedPosition(
     /** Social charges (and flat tax) withheld on interest and distributions. */
     val chargesRate: Double = 0.0,
     val incomeDestinationId: Long? = null,
+    /** Yearly fees taken from the value (contract management fee, fund ongoing charges), 0.0075 = 0.75 %. */
+    val feeRate: Double = 0.0,
 )
 
 /**
@@ -83,7 +85,8 @@ data class YearPoint(val date: LocalDate, val total: Double, val contributions: 
 /**
  * Month-by-month projection of a set of positions. Deliberately simple and explainable: monthly
  * compounding of the yearly price change, interest accrued monthly and credited on 31 December,
- * distributions net of charges paid monthly, recurring flows applied on their dates.
+ * distributions net of charges paid monthly, recurring flows applied on their dates, yearly fees taken from the
+ * value each month ((1 - fee)^(1/12)).
  */
 object ProjectionEngine {
     fun rateOn(date: LocalDate, steps: List<RateStep>): Double? =
@@ -132,14 +135,16 @@ object ProjectionEngine {
             val mid = prev.plusDays(15)
             for (p in positions) {
                 val v = value.getValue(p.positionId)
+                val fees = (1 - p.feeRate).pow(1.0 / 12)
                 when (p.kind) {
                     ProjectionKind.RATE -> {
                         val rate = rateOn(mid, p.steps) ?: p.growth.of(scenario) ?: 0.0
                         accrued[p.positionId] = accrued.getValue(p.positionId) + v * rate / 12 * (1 - p.chargesRate)
+                        if (p.feeRate > 0) value[p.positionId] = v * fees
                     }
                     ProjectionKind.MARKET -> {
                         val g = p.growth.of(scenario) ?: 0.0
-                        value[p.positionId] = v * (1 + g).pow(1.0 / 12)
+                        value[p.positionId] = v * (1 + g).pow(1.0 / 12) * fees
                         val income = v * (p.yield.of(scenario) ?: 0.0) / 12 * (1 - p.chargesRate)
                         if (income > 0) {
                             val dest = p.incomeDestinationId?.takeIf { it in value } ?: p.positionId

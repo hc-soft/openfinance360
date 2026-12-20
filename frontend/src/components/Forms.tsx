@@ -83,11 +83,14 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     accountTypeId: account?.accountTypeId ?? app.lists.ACCOUNT_TYPE?.[0]?.listValueId ?? 0,
     currency: account?.currency ?? app.workspace?.defaultCurrency ?? 'EUR', openingDate: account?.openingDate ?? '',
     closed: account?.closed ?? false, comment: account?.comment ?? '',
+    managementFee: account?.managementFeeRate == null ? '' : String(+(num(account.managementFeeRate) * 100).toFixed(4)),
   })
   const [owner, setOwner] = useState<string>(account ? `h${account.holderId}` : `u${app.me.userId}`)
   const save = useWrite(() => {
+    const { managementFee, ...rest } = f
     const body = {
-      ...f, openingDate: f.openingDate || null,
+      ...rest, openingDate: f.openingDate || null,
+      managementFeeRate: managementFee === '' ? null : Number(managementFee) / 100,
       holderId: owner.startsWith('h') ? Number(owner.slice(1)) : null,
       ownerUserId: owner.startsWith('u') ? Number(owner.slice(1)) : null,
     }
@@ -126,6 +129,10 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         <Field label={t('accounts.openingDate')}><input type="date" value={f.openingDate} onChange={(e) => setF({ ...f, openingDate: e.target.value })} /></Field>
         <label className="check" style={{ alignSelf: 'end', minHeight: 40 }}><input type="checkbox" checked={f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} />{t('accounts.closed')}</label>
       </div>
+      <Field label={t('accounts.managementFee')} hint={t('accounts.managementFeeHint')}>
+        <input type="number" step="any" min={0} max={20} value={f.managementFee} placeholder="0"
+          onChange={(e) => setF({ ...f, managementFee: e.target.value })} />
+      </Field>
       <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       {account && <BankIdentityFields accountId={account.accountId} />}
       <Actions onCancel={onDone} busy={save.isPending} />
@@ -245,6 +252,15 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
           </Field>
         </div>
       )}
+      {mode === 'MARKET_PRICE' && (
+        <div className="row">
+          <Field label={t('assets.ongoingCharges')} hint={t('assets.ongoingChargesHint')}>
+            <input type="number" step="any" min={0} max={20} placeholder="0"
+              value={value.ongoingChargesRate == null ? '' : +(num(value.ongoingChargesRate) * 100).toFixed(4)}
+              onChange={(e) => set({ ongoingChargesRate: e.target.value === '' ? null : Number(e.target.value) / 100 })} />
+          </Field>
+        </div>
+      )}
       {mode !== 'MARKET_PRICE' && value.interestMethod !== 'NONE' && (
         <div className="row">
           <Field label={t('assets.socialCharges')} hint={t('assets.socialChargesHint')}>
@@ -282,6 +298,7 @@ export interface AssetDraft {
   priceSource: string; currency?: string; familyId?: number | null; tags: string[]; url?: string | null
   interestMethod: string; capitalisation: string; categoryTagIds?: number[]
   socialChargesRate?: Dec | null
+  ongoingChargesRate?: Dec | null
   assetTypeId?: number | null
 }
 

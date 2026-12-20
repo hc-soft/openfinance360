@@ -280,6 +280,7 @@ export default function Projections() {
                         <td className="muted">
                           {g == null ? '—' : `${app.fmt.pct(g, p.kind === 'MARKET')}${p.kind === 'RATE' ? ` ${t('projection.today').toLowerCase()}` : ''}`}
                           {y != null && num(y) > 0 && <span className="sub">{t('projection.yieldShort', { rate: app.fmt.pct(y, false) })}</span>}
+                          {p.feeRate != null && num(p.feeRate) > 0 && <span className="sub">{t('projection.feesShort', { rate: app.fmt.pct(p.feeRate, false) })}</span>}
                         </td>
                         {p.atHorizons[scenario].map((v, i) => <td key={i} style={{ fontWeight: 500 }}>{app.fmt.money(v, cur)}</td>)}
                       </tr>

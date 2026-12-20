@@ -121,6 +121,8 @@ data class PositionProjection(
     val yield: ScenarioRates,
     val customised: Boolean,
     val assetTypeName: String? = null,
+    /** Yearly fees deducted (account management fee on units of account + ongoing charges), 0.0075 = 0.75 %. */
+    val feeRate: BigDecimal = BigDecimal.ZERO,
 )
 
 /**
@@ -188,7 +190,7 @@ data class ProjectionResult(
     val unmatchedSimulations: List<Int> = emptyList(),
     /**
      * Average annualised return of each scenario over [years]: that of the current holdings alone (no payment in or out),
-     * net of social charges, so it is weighted by the composition of the wealth and follows its dated rates.
+     * net of social charges and fees, so it is weighted by the composition of the wealth and follows its dated rates.
      */
     val averageReturns: List<ScenarioReturn> = emptyList(),
     val properties: List<PropertyProjection> = emptyList(),
@@ -512,6 +514,7 @@ class ProjectionService(
                 yield = (s?.yield() ?: ScenarioValues.NONE).orElse(type?.values?.yield() ?: ScenarioValues.NONE).orElse(d.yield),
                 chargesRate = pos.socialChargesRate.toDouble(),
                 incomeDestinationId = pos.incomeDestinationPositionId?.takeIf { it in ids },
+                feeRate = pos.feeRate.toDouble(),
             )
         }
         val (baseFlows, unmatched) = flows(ws, p, selected.map { it.first }, selected.associate { it.first.positionId to it.second.value }, today)
@@ -573,6 +576,7 @@ class ProjectionService(
                     ScenarioRates.of(input.yield.resolved()),
                     own.containsKey(pos.assetId) || assetRates.containsKey(pos.assetId) || typeOf[pos.assetId] != null,
                     typeOf[pos.assetId]?.name,
+                    pos.feeRate,
                 )
             }.sortedByDescending { it.value },
             flows = flows,

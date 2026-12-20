@@ -16,6 +16,40 @@ class ProjectionIT : IntegrationTest() {
     private fun dec(n: tools.jackson.databind.JsonNode) = BigDecimal(n.asString()).stripTrailingZeros()
 
     @Test
+    fun `contract management fee on units of account and ongoing charges lower the projection`() {
+        val admin = newWorkspace()
+        val av = account(admin, "Assurance vie")
+        val etf = position(admin, av, "WLD", "ETF_EQUITY")
+        val fe = position(admin, av, "FE", "EURO_FUND", "DAILY", socialChargesRate = "0")
+        val etfAsset = get(admin, "/api/v1/positions/$etf")["position"]["assetId"].asLong()
+        val d = LocalDate.now().minusDays(20)
+        op(admin, etf, d.toString(), "DEPOSIT", "10000", "100")
+        post(admin, "/api/v1/prices", mapOf("assetId" to etfAsset, "priceDate" to d.toString(), "price" to "100"), 201)
+        op(admin, fe, d.toString(), "DEPOSIT", "10000")
+        history.processQueue()
+        put(admin, "/api/v1/assets/$etfAsset/projection", mapOf("growth" to mapOf("central" to "0.07")))
+        val before = get(admin, "/api/v1/projection?years=10")["scenarios"].first { it["scenario"].asString() == "CENTRAL" }["points"].last()["total"]
+
+        val accountBody = get(admin, "/api/v1/accounts/$av")["account"]
+        put(admin, "/api/v1/accounts/$av", mapOf("name" to "Assurance vie", "accountTypeId" to accountBody["accountTypeId"].asLong(), "managementFeeRate" to "0.0075"))
+        put(admin, "/api/v1/accounts/$av", mapOf("name" to "Assurance vie", "accountTypeId" to accountBody["accountTypeId"].asLong(), "managementFeeRate" to "0.5"), 400)
+        assertEquals(BigDecimal("0.0075"), dec(get(admin, "/api/v1/accounts/$av")["account"]["managementFeeRate"]))
+        val asset = get(admin, "/api/v1/assets/$etfAsset")
+        put(admin, "/api/v1/assets/$etfAsset", mapOf("name" to asset["name"].asString(), "code" to asset["code"].asString(),
+            "assetClassId" to asset["assetClassId"].asLong(), "ongoingChargesRate" to "0.0025"))
+
+        val r = get(admin, "/api/v1/projection?years=10")
+        val fees = r["positions"].associate { it["positionId"].asLong() to dec(it["feeRate"]) }
+        // The contract fee applies to the unit of account only; the euro fund's rate is already net.
+        assertEquals(BigDecimal("0.01"), fees.getValue(etf))
+        assertEquals(BigDecimal.ZERO, fees.getValue(fe).stripTrailingZeros())
+        val after = r["scenarios"].first { it["scenario"].asString() == "CENTRAL" }["points"].last()["total"]
+        val drop = dec(before).toDouble() - dec(after).toDouble()
+        val expected = 10_000 * Math.pow(1.07, 10.0) * (1 - Math.pow(0.99, 10.0))
+        assertTrue(kotlin.math.abs(drop - expected) < 0.01 * expected, "drop $drop, expected about $expected")
+    }
+
+    @Test
     fun `assumptions per asset, dated rates and the projection by scenario`() {
         val admin = newWorkspace()
         val acc = account(admin, "Courtier", "CTO")
