@@ -154,18 +154,18 @@ data class LoanProjection(
 )
 
 /**
- * A DCA simulation: [yearlyAmount] a year paid in every [frequency] into the selected positions of an asset class
+ * A DCA simulation: [amount] paid in at each payment, every [frequency], into the selected positions of an asset class
  * ([target] CLASS, [id] its list value) or of an asset (ASSET), split by current value.
  */
-data class DcaSimulation(val target: String, val id: Long, val yearlyAmount: BigDecimal, val frequency: String = "MONTHLY") {
+data class DcaSimulation(val target: String, val id: Long, val amount: BigDecimal, val frequency: String = "MONTHLY") {
     companion object {
-        /** Parses "CLASS:12:1200:MONTHLY". */
+        /** Parses "CLASS:12:100:MONTHLY" (100 a month). */
         fun parse(text: String): DcaSimulation {
             val parts = text.split(':')
             val sim = runCatching {
                 DcaSimulation(parts[0].uppercase(), parts[1].toLong(), BigDecimal(parts[2]), parts.getOrNull(3)?.uppercase() ?: "MONTHLY")
             }.getOrNull()
-            if (sim == null || sim.target !in setOf("CLASS", "ASSET") || sim.frequency !in FREQUENCIES || sim.yearlyAmount.signum() <= 0) {
+            if (sim == null || sim.target !in setOf("CLASS", "ASSET") || sim.frequency !in FREQUENCIES || sim.amount.signum() <= 0) {
                 throw BadRequestException("invalid_simulation", "Invalid DCA simulation: $text")
             }
             return sim
@@ -620,7 +620,7 @@ class ProjectionService(
             if (skip.isNullOrEmpty()) f else f.copy(skipYears = skip.sorted())
         }.toMutableList()
         for (d in plan.dcaYears) {
-            if (d.year < today.year || d.year > end.year || d.yearlyAmount.signum() == 0) continue
+            if (d.year < today.year || d.year > end.year || d.amount.signum() == 0) continue
             val targets = selected.filter { !it.closed && it.assetId == d.assetId }
             if (targets.isEmpty()) continue
             val months = monthsOf(d.frequency)
@@ -628,7 +628,7 @@ class ProjectionService(
             while (!first.isAfter(today)) first = first.plusMonths(months.toLong())
             val until = LocalDate.of(d.year, 12, 31)
             if (first.isAfter(until)) continue
-            val perOccurrence = d.yearlyAmount.toDouble() * months / 12
+            val perOccurrence = d.amount.toDouble()
             val weights = targets.map { (values[it.positionId]?.toDouble() ?: 0.0).coerceAtLeast(0.0) }
             val total = weights.sum()
             targets.forEachIndexed { k, t ->
@@ -725,7 +725,7 @@ class ProjectionService(
             val targets = selected.filter { !it.closed && if (sim.target == "CLASS") it.assetClassId == sim.id else it.assetId == sim.id }
             if (targets.isEmpty()) { unmatched += i; return@forEachIndexed }
             val months = monthsOf(sim.frequency)
-            val perOccurrence = sim.yearlyAmount.toDouble() * months / 12
+            val perOccurrence = sim.amount.toDouble()
             // Split by current value, evenly when nothing is held yet.
             val weights = targets.map { (values[it.positionId]?.toDouble() ?: 0.0).coerceAtLeast(0.0) }
             val total = weights.sum()

@@ -551,6 +551,8 @@
     "scenarios": "Gesamt je Szenario",
     "byClass": "Nach Anlageklasse",
     "byPosition": "Nach Position · {{scenario}}",
+    "options": "Horizont und Optionen",
+    "short": {"recurring": "Sparpläne fortgeführt", "realEstate": "Immobilien", "plan": "Sparplan pro Jahr und Ereignisse", "monthly": "+ {{amount}}/Monat"},
     "horizon": "Horizont",
     "years_one": "{{count}} Jahr",
     "years": "{{count}} Jahre",
@@ -688,12 +690,14 @@
     "withoutSimulation": "Ohne Simulation",
     "effect": "DCA-Simulation: {{amount}}",
     "simulation": "DCA-Simulation",
-    "simulationIntro": "Testen Sie Jahresbeträge für eine Anlageklasse (nach Wert auf ihre Positionen verteilt) oder ein Asset (ETF, SCPI…). In Ihren Konten wird nichts gespeichert; die Simulation bleibt in diesem Browser.",
+    "simulationIntro": "Testen Sie regelmäßige Einzahlungen (Betrag pro Fälligkeit, je nach Häufigkeit) für eine Anlageklasse (nach Wert auf ihre Positionen verteilt) oder ein Asset (ETF, SCPI…). In Ihren Konten wird nichts gespeichert; die Simulation bleibt in diesem Browser.",
     "target": "Auf",
     "unmatched": "Keine Position der Auswahl passt.",
     "byClass": "Anlageklasse",
     "byAsset": "Assets",
-    "yearlyAmount": "Betrag pro Jahr",
+    "amountPer": {"MONTHLY": "Betrag pro Monat", "QUARTERLY": "Betrag pro Quartal", "SEMIANNUAL": "Betrag pro Halbjahr", "YEARLY": "Betrag pro Jahr"},
+    "perPayment": {"MONTHLY": "{{amount}}/Monat", "QUARTERLY": "{{amount}}/Quartal", "SEMIANNUAL": "{{amount}}/Halbjahr", "YEARLY": "{{amount}}/Jahr"},
+    "perYearHint": "Also {{amount}} pro Jahr",
     "addSimulation": "Simulation hinzufügen",
     "simulate": "Simulieren"
   },
@@ -1013,7 +1017,7 @@
   },
   "plan": {
     "dcaTitle": "Sparplan pro Jahr",
-    "dcaIntro": "Der Betrag, den Sie Jahr für Jahr in eine Anlage einzahlen wollen. In diesen Jahren ersetzt er die Sparpläne der Anlage (wiederkehrende Einzahlungen und Käufe); 0 stoppt den Sparplan in dem Jahr. Nach Wert auf die Positionen der Anlage verteilt. Im Arbeitsbereich gespeichert.",
+    "dcaIntro": "Der Betrag, der bei jeder Fälligkeit (pro Monat, Quartal, Halbjahr oder Jahr, je nach Häufigkeit) in eine Anlage fließt, Jahr für Jahr; der Jahresbetrag wird angezeigt. In diesen Jahren ersetzt er die Sparpläne der Anlage (wiederkehrende Einzahlungen und Käufe); 0 stoppt den Sparplan in dem Jahr. Nach Wert auf die Positionen der Anlage verteilt. Im Arbeitsbereich gespeichert.",
     "fromYear": "Von",
     "toYear": "Bis (einschließlich)",
     "zeroHint": "0: kein Sparplan in diesen Jahren.",
@@ -1027,6 +1031,11 @@
     "where": "Position",
     "prorata": "Auf das Vermögen verteilt (anteilig)",
     "addEvent": "Hinzufügen",
-    "except": "außer {{years}}"
+    "except": "außer {{years}}",
+    "dcaSummary_one": "{{count}} Anlage",
+    "dcaSummary_other": "{{count}} Anlagen",
+    "eventsSummary_one": "{{count}} Ereignis",
+    "eventsSummary_other": "{{count}} Ereignisse",
+    "none": "Keine"
   }
 }

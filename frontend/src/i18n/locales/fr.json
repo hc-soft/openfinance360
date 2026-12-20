@@ -551,6 +551,8 @@
     "scenarios": "Total par scénario",
     "byClass": "Par classe d’actif",
     "byPosition": "Par position · {{scenario}}",
+    "options": "Horizon et options",
+    "short": {"recurring": "DCA reconduits", "realEstate": "immobilier", "plan": "DCA par an et événements", "monthly": "+ {{amount}}/mois"},
     "horizon": "Horizon",
     "years_one": "{{count}} an",
     "years": "{{count}} ans",
@@ -688,12 +690,14 @@
     "withoutSimulation": "Sans simulation",
     "effect": "Simulation DCA : {{amount}}",
     "simulation": "Simulation DCA",
-    "simulationIntro": "Testez des montants annuels sur une classe d’actif (répartis entre ses lignes au prorata de leur valeur) ou sur un support (ETF, SCPI…). Rien n’est enregistré dans vos comptes ; la simulation est gardée dans ce navigateur.",
+    "simulationIntro": "Testez des versements réguliers (montant par échéance selon la fréquence) sur une classe d’actif (répartis entre ses lignes au prorata de leur valeur) ou sur un support (ETF, SCPI…). Rien n’est enregistré dans vos comptes ; la simulation est gardée dans ce navigateur.",
     "target": "Sur",
     "unmatched": "Aucune ligne de la sélection ne correspond.",
     "byClass": "Classe d’actif",
     "byAsset": "Support",
-    "yearlyAmount": "Montant par an",
+    "amountPer": {"MONTHLY": "Montant par mois", "QUARTERLY": "Montant par trimestre", "SEMIANNUAL": "Montant par semestre", "YEARLY": "Montant par an"},
+    "perPayment": {"MONTHLY": "{{amount}}/mois", "QUARTERLY": "{{amount}}/trim.", "SEMIANNUAL": "{{amount}}/sem.", "YEARLY": "{{amount}}/an"},
+    "perYearHint": "Soit {{amount}} par an",
     "addSimulation": "Ajouter une simulation",
     "simulate": "Simuler"
   },
@@ -1013,7 +1017,7 @@
   },
   "plan": {
     "dcaTitle": "DCA par an",
-    "dcaIntro": "Le montant que vous prévoyez de verser sur un support, année par année. Pour ces années il remplace les plans DCA du support (versements et achats récurrents) ; 0 arrête le DCA cette année-là. Réparti sur les lignes du support au prorata de leur valeur. Enregistré dans l’espace.",
+    "dcaIntro": "Le montant versé sur un support à chaque échéance (par mois, trimestre, semestre ou an selon la fréquence), année par année ; l’équivalent annuel est indiqué. Pour ces années il remplace les plans DCA du support (versements et achats récurrents) ; 0 arrête le DCA cette année-là. Réparti sur les lignes du support au prorata de leur valeur. Enregistré dans l’espace.",
     "fromYear": "De",
     "toYear": "À (inclus)",
     "zeroHint": "0 : pas de DCA ces années-là.",
@@ -1027,6 +1031,11 @@
     "where": "Ligne",
     "prorata": "Réparti sur le patrimoine (au prorata)",
     "addEvent": "Ajouter",
-    "except": "sauf {{years}}"
+    "except": "sauf {{years}}",
+    "dcaSummary_one": "{{count}} support",
+    "dcaSummary_other": "{{count}} supports",
+    "eventsSummary_one": "{{count}} événement",
+    "eventsSummary_other": "{{count}} événements",
+    "none": "Aucun"
   }
 }

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../i18n'
 import { useState } from 'react'
-import { ColumnPicker, InOut, MultiSelect, useHiddenColumns } from './Ui'
+import { Collapsible, ColumnPicker, InOut, MultiSelect, useHiddenColumns } from './Ui'
 
 describe('InOut', () => {
   it('shows the direction with a pressed state and reports changes', async () => {
@@ -75,5 +75,22 @@ describe('MultiSelect', () => {
     expect(screen.getByTestId('value')).toHaveTextContent('-1,-2')
     await userEvent.click(header)
     expect(screen.getByTestId('value')).toHaveTextContent(/^$/)
+  })
+})
+
+describe('Collapsible', () => {
+  it('is closed by default, shows its summary and remembers when it is opened', async () => {
+    localStorage.removeItem('test.fold')
+    const { unmount } = render(<Collapsible id="fold" storageKey="test.fold" title="Settings" summary="15 years"><p>Body</p></Collapsible>)
+    const toggle = screen.getByRole('button', { name: 'Settings' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText('Body')).not.toBeVisible()
+    expect(screen.getByText('15 years')).toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('Body')).toBeVisible()
+    unmount()
+    render(<Collapsible id="fold" storageKey="test.fold" title="Settings"><p>Body</p></Collapsible>)
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupFlows } from './projection'
+import { groupFlows, paymentsPerYear, readSims } from './projection'
 import { valueOf } from '../pages/Projections'
 import type { ProjectedFlowLine, ProjectionPoint } from '../api/types'
 
@@ -25,5 +25,37 @@ describe('valueOf', () => {
     expect(valueOf(p, 'GROSS')).toBe(500)
     expect(valueOf(p, 'NET')).toBe(380)
     expect(valueOf(p, 'EX_REAL_ESTATE')).toBe(200)
+  })
+})
+
+describe('paymentsPerYear', () => {
+  it('counts the payments of a year', () => {
+    expect(paymentsPerYear('MONTHLY')).toBe(12)
+    expect(paymentsPerYear('QUARTERLY')).toBe(4)
+    expect(paymentsPerYear('SEMIANNUAL')).toBe(2)
+    expect(paymentsPerYear('YEARLY')).toBe(1)
+  })
+})
+
+describe('readSims', () => {
+  it('keeps simulations with an amount per payment', () => {
+    const sims = [{ target: 'CLASS', id: 3, amount: '200', frequency: 'MONTHLY' }]
+    expect(readSims(JSON.stringify(sims))).toEqual(sims)
+  })
+  it('converts the former yearly totals to an amount per payment', () => {
+    const raw = JSON.stringify([
+      { target: 'CLASS', id: 3, yearlyAmount: '1200', frequency: 'MONTHLY' },
+      { target: 'ASSET', id: 4, yearlyAmount: '1000', frequency: 'QUARTERLY' },
+      { target: 'ASSET', id: 5, yearlyAmount: '100', frequency: 'MONTHLY' },
+    ])
+    expect(readSims(raw)).toEqual([
+      { target: 'CLASS', id: 3, amount: '100', frequency: 'MONTHLY' },
+      { target: 'ASSET', id: 4, amount: '250', frequency: 'QUARTERLY' },
+      { target: 'ASSET', id: 5, amount: '8.33', frequency: 'MONTHLY' },
+    ])
+  })
+  it('ignores what cannot be read', () => {
+    expect(readSims(null)).toEqual([])
+    expect(readSims('{oops')).toEqual([])
   })
 })

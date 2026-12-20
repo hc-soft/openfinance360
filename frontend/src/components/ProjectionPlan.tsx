@@ -5,16 +5,17 @@ import { useGet, useWrite } from '../api/hooks'
 import type { DcaYear, Frequency, PositionProjection, ProjectionPlan } from '../api/types'
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
+import { paymentsPerYear } from '../lib/projection'
 import { FREQUENCIES } from './OperationTools'
-import { ErrorBox, Field, InOut } from './Ui'
+import { Collapsible, ErrorBox, Field, InOut } from './Ui'
 
 /** Supports held in the projected positions, once each. */
 const supportsOf = (positions: PositionProjection[]) =>
   [...new Map(positions.map((p) => [p.assetId, { assetId: p.assetId, name: p.assetName, code: p.assetCode }])).values()].sort((a, b) => a.name.localeCompare(b.name))
 
 /**
- * DCA per year on a support: replaces its DCA plans (recurring deposits and buys) for the years set; 0 stops it that year.
- * Saved in the workspace, unlike the DCA simulations.
+ * DCA per year on a support: an amount per payment (a month, a quarter… following the frequency) that replaces its DCA plans
+ * (recurring deposits and buys) for the years set; 0 stops it that year. Saved in the workspace, unlike the DCA simulations.
  */
 export function DcaPerYear({ positions, currency }: { positions: PositionProjection[]; currency?: string }) {
   const app = useApp()
@@ -23,17 +24,18 @@ export function DcaPerYear({ positions, currency }: { positions: PositionProject
   const q = useGet<ProjectionPlan>('/projection-plan')
   const supports = supportsOf(positions)
   const next = new Date().getFullYear() + 1
-  const [f, setF] = useState({ assetId: 0, fromYear: String(next), toYear: String(next + 4), yearlyAmount: '', frequency: 'MONTHLY' as Frequency })
+  const [f, setF] = useState({ assetId: 0, fromYear: String(next), toYear: String(next + 4), amount: '', frequency: 'MONTHLY' as Frequency })
   const save = useWrite(() => api('POST', '/projection-plan/dca', {
-    assetId: f.assetId, fromYear: Number(f.fromYear), toYear: f.toYear ? Number(f.toYear) : null, yearlyAmount: f.yearlyAmount || '0', frequency: f.frequency,
-  }), () => setF({ ...f, yearlyAmount: '' }))
+    assetId: f.assetId, fromYear: Number(f.fromYear), toYear: f.toYear ? Number(f.toYear) : null, amount: f.amount || '0', frequency: f.frequency,
+  }), () => setF({ ...f, amount: '' }))
   const del = useWrite((id: number) => api('DELETE', `/projection-plan/dca/${id}`))
   const byAsset = new Map<number, DcaYear[]>()
   for (const d of q.data?.dcaYears ?? []) byAsset.set(d.assetId, [...(byAsset.get(d.assetId) ?? []), d])
   const held = new Set(positions.map((p) => p.assetId))
+  const yearly = num(f.amount) * paymentsPerYear(f.frequency)
   return (
-    <section className="card" aria-labelledby="dca-year">
-      <div className="card-head"><h2 id="dca-year">{t('plan.dcaTitle')}</h2></div>
+    <Collapsible id="dca-year" storageKey="of360.projOpen.dcaYear" title={t('plan.dcaTitle')}
+      summary={byAsset.size ? t('plan.dcaSummary', { count: byAsset.size }) : t('plan.none')}>
       <p className="small muted" style={{ marginTop: 0 }}>{t('plan.dcaIntro')}</p>
       <ErrorBox error={q.error ?? save.error ?? del.error} />
       {byAsset.size > 0 && (
@@ -43,8 +45,8 @@ export function DcaPerYear({ positions, currency }: { positions: PositionProject
               <span className="plan-name">{rows[0].assetName} <span className="muted small">{rows[0].assetCode}{held.has(assetId) ? '' : ` · ${t('plan.notInSelection')}`}</span></span>
               <span className="plan-chips">
                 {rows.map((d) => (
-                  <span key={d.dcaYearId} className="chip num" title={t(`ops.${d.frequency}`)}>
-                    <b>{d.year}</b> {num(d.yearlyAmount) === 0 ? t('plan.stopped') : app.fmt.money(d.yearlyAmount, currency)}
+                  <span key={d.dcaYearId} className="chip num" title={num(d.amount) === 0 ? undefined : t('dca.perYear', { amount: app.fmt.money(d.yearlyAmount, currency) })}>
+                    <b>{d.year}</b> {num(d.amount) === 0 ? t('plan.stopped') : t(`dca.perPayment.${d.frequency}`, { amount: app.fmt.money(d.amount, currency) })}
                     {canEdit && <button type="button" className="chip-x" aria-label={`${t('app.delete')} ${d.year}`} onClick={() => del.mutate(d.dcaYearId)}>×</button>}
                   </span>
                 ))}
@@ -63,14 +65,16 @@ export function DcaPerYear({ positions, currency }: { positions: PositionProject
           </Field>
           <Field label={t('plan.fromYear')}><input type="number" min="2000" max="2200" required value={f.fromYear} onChange={(e) => setF({ ...f, fromYear: e.target.value })} /></Field>
           <Field label={t('plan.toYear')}><input type="number" min="2000" max="2200" value={f.toYear} onChange={(e) => setF({ ...f, toYear: e.target.value })} /></Field>
-          <Field label={t('dca.yearlyAmount')} hint={t('plan.zeroHint')}><input type="number" min="0" step="any" value={f.yearlyAmount} onChange={(e) => setF({ ...f, yearlyAmount: e.target.value })} /></Field>
           <Field label={t('ops.frequency')}>
             <select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value as Frequency })}>{FREQUENCIES.map((x) => <option key={x} value={x}>{t(`ops.${x}`)}</option>)}</select>
+          </Field>
+          <Field label={t(`dca.amountPer.${f.frequency}`)} hint={yearly > 0 ? t('dca.perYearHint', { amount: app.fmt.money(yearly, currency) }) : t('plan.zeroHint')}>
+            <input type="number" min="0" step="any" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
           </Field>
           <button className="btn primary" style={{ alignSelf: 'end', flex: '0 0 auto', marginBottom: 20 }} disabled={save.isPending || !f.assetId}>{t('plan.setYears')}</button>
         </form>
       )}
-    </section>
+    </Collapsible>
   )
 }
 
@@ -88,8 +92,8 @@ export function OneOffEvents({ positions, currency }: { positions: PositionProje
   const pos = (id: number | null) => positions.find((p) => p.positionId === id)
   const events = q.data?.events ?? []
   return (
-    <section className="card" aria-labelledby="one-off">
-      <div className="card-head"><h2 id="one-off">{t('plan.eventsTitle')}</h2></div>
+    <Collapsible id="one-off" storageKey="of360.projOpen.events" title={t('plan.eventsTitle')}
+      summary={events.length ? t('plan.eventsSummary', { count: events.length }) : t('plan.none')}>
       <p className="small muted" style={{ marginTop: 0 }}>{t('plan.eventsIntro')}</p>
       <ErrorBox error={q.error ?? add.error ?? del.error} />
       {events.length > 0 && (
@@ -126,6 +130,6 @@ export function OneOffEvents({ positions, currency }: { positions: PositionProje
           <button className="btn primary" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('plan.addEvent')}</button>
         </form>
       )}
-    </section>
+    </Collapsible>
   )
 }

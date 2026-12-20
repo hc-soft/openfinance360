@@ -168,7 +168,8 @@ export interface AssetType {
 }
 export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'YEARLY'
 /** A DCA simulation of the Projections page: a yearly amount on an asset class or an asset. */
-export interface DcaSimulation { target: 'CLASS' | 'ASSET'; id: number; yearlyAmount: string; frequency: Frequency }
+/** A DCA simulation: [amount] paid in at each payment, every [frequency]. */
+export interface DcaSimulation { target: 'CLASS' | 'ASSET'; id: number; amount: string; frequency: Frequency }
 export interface HistoricalReturn { from: string; to: string; years: Dec; annualReturn: Dec; source: string }
 /**
  * Wealth on a date: total = gross (financial + real estate); net = total − debt; exRealEstate = total − realEstate.
@@ -193,7 +194,7 @@ export interface ProjectedFlowLine {
   /** EVENT without position: spread over the wealth pro rata (amount signed). */
   prorata?: boolean
 }
-export interface DcaYear { dcaYearId: number; assetId: number; assetName: string; assetCode: string; year: number; yearlyAmount: Dec; frequency: Frequency; comment: string | null }
+export interface DcaYear { dcaYearId: number; assetId: number; assetName: string; assetCode: string; year: number; /** Per payment, following the frequency. */ amount: Dec; /** What a full year pays in. */ yearlyAmount: Dec; frequency: Frequency; comment: string | null }
 export interface ProjectionEvent { eventId: number; label: string; eventDate: string; amount: Dec; positionId: number | null; comment: string | null }
 export interface ProjectionPlan { dcaYears: DcaYear[]; events: ProjectionEvent[] }
 export interface PropertyProjection {
