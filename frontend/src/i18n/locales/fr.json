@@ -179,7 +179,31 @@
     "noCategories": "Aucune catégorie pour l’instant. Les catégories se définissent dans Listes ; renseignez-les sur chaque support dans Supports et cours.",
     "total": "Total",
     "byAsset": "Performance par support",
-    "gainOver": "Gain · {{period}}"
+    "gainOver": "Gain · {{period}}",
+    "view": "Patrimoine affiché",
+    "views": {
+      "NET": "Patrimoine net",
+      "GROSS": "Patrimoine brut",
+      "FINANCIAL": "Patrimoine financier"
+    },
+    "viewHint": {
+      "NET": "Financier + immobilier (quote-part) − capital restant dû des prêts.",
+      "GROSS": "Financier + immobilier (quote-part), sans déduire les prêts.",
+      "FINANCIAL": "Comptes et placements seuls, sans les biens ni les prêts."
+    },
+    "viewFiltered": "Les biens et les prêts ne comptent que sans filtre : patrimoine financier affiché.",
+    "financialWealth": "Patrimoine financier",
+    "financialPart": "dont financier",
+    "financial": "Financier",
+    "realEstate": "Immobilier",
+    "debt": "Prêts",
+    "realEstateShort": "Immobilier {{amount}}",
+    "debtShort": "prêts −{{amount}}",
+    "properties": "Biens immobiliers",
+    "allocationNet": "Prêts restant dus −{{debt}} · patrimoine net {{net}}",
+    "realEstateAndLoans": "Immobilier et prêts",
+    "manage": "Gérer",
+    "realEstateNet": "Immobilier net des prêts"
   },
   "custom": {
     "title": "Mes tableaux",

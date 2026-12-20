@@ -179,7 +179,31 @@
     "noCategories": "Aún no hay categorías. Se definen en Listas; asígnelas a cada activo en Activos y cotizaciones.",
     "total": "Total",
     "byAsset": "Rendimiento por activo",
-    "gainOver": "Ganancia · {{period}}"
+    "gainOver": "Ganancia · {{period}}",
+    "view": "Patrimonio mostrado",
+    "views": {
+      "NET": "Patrimonio neto",
+      "GROSS": "Patrimonio bruto",
+      "FINANCIAL": "Patrimonio financiero"
+    },
+    "viewHint": {
+      "NET": "Financiero + inmuebles (cuota) − capital pendiente de los préstamos.",
+      "GROSS": "Financiero + inmuebles (cuota), sin deducir los préstamos.",
+      "FINANCIAL": "Solo cuentas e inversiones, sin inmuebles ni préstamos."
+    },
+    "viewFiltered": "Los inmuebles y préstamos solo cuentan sin filtros: se muestra el patrimonio financiero.",
+    "financialWealth": "Patrimonio financiero",
+    "financialPart": "del cual financiero",
+    "financial": "Financiero",
+    "realEstate": "Inmuebles",
+    "debt": "Préstamos",
+    "realEstateShort": "Inmuebles {{amount}}",
+    "debtShort": "préstamos −{{amount}}",
+    "properties": "Inmuebles",
+    "allocationNet": "Préstamos pendientes −{{debt}} · patrimonio neto {{net}}",
+    "realEstateAndLoans": "Inmuebles y préstamos",
+    "manage": "Gestionar",
+    "realEstateNet": "Inmuebles netos de préstamos"
   },
   "custom": {
     "title": "Mis paneles",

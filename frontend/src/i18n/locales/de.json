@@ -179,7 +179,31 @@
     "noCategories": "Noch keine Kategorien. Sie werden unter Listen definiert; ordnen Sie sie jeder Anlage unter Anlagen und Kurse zu.",
     "total": "Gesamt",
     "byAsset": "Wertentwicklung je Anlage",
-    "gainOver": "Gewinn · {{period}}"
+    "gainOver": "Gewinn · {{period}}",
+    "view": "Angezeigtes Vermögen",
+    "views": {
+      "NET": "Nettovermögen",
+      "GROSS": "Bruttovermögen",
+      "FINANCIAL": "Finanzvermögen"
+    },
+    "viewHint": {
+      "NET": "Finanzen + Immobilien (Anteil) − Restschuld der Kredite.",
+      "GROSS": "Finanzen + Immobilien (Anteil), ohne Abzug der Kredite.",
+      "FINANCIAL": "Nur Konten und Anlagen, ohne Immobilien und Kredite."
+    },
+    "viewFiltered": "Immobilien und Kredite zählen nur ohne Filter: Finanzvermögen angezeigt.",
+    "financialWealth": "Finanzvermögen",
+    "financialPart": "davon Finanzen",
+    "financial": "Finanzen",
+    "realEstate": "Immobilien",
+    "debt": "Kredite",
+    "realEstateShort": "Immobilien {{amount}}",
+    "debtShort": "Kredite −{{amount}}",
+    "properties": "Immobilien",
+    "allocationNet": "Restschuld −{{debt}} · Nettovermögen {{net}}",
+    "realEstateAndLoans": "Immobilien und Kredite",
+    "manage": "Verwalten",
+    "realEstateNet": "Immobilien abzüglich Kredite"
   },
   "custom": {
     "title": "Meine Übersichten",

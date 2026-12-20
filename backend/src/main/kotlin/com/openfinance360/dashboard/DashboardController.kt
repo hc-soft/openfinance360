@@ -47,6 +47,8 @@ data class GlobalDashboard(
     val allocationByClass: List<Allocation>,
     val allocationByAccount: List<Allocation>,
     val allocationByCategory: List<CategoryAllocation>,
+    /** Financial wealth + real estate − loans (properties and loans count only without filters). */
+    val netWorth: NetWorth,
 )
 
 data class DetailedDashboard(val valueByFamily: List<GroupSeries>, val assets: List<AssetRow>)
@@ -58,6 +60,7 @@ data class CustomDashboardRequest(val name: String, val layout: JsonNode? = null
 @RequestMapping("/api/v1/dashboard")
 class DashboardController(
     private val dashboards: DashboardService,
+    private val netWorth: NetWorthService,
     private val lists: ListService,
     private val jdbc: JdbcClient,
     private val mapper: ObjectMapper,
@@ -79,11 +82,14 @@ class DashboardController(
     fun global(ws: Ws, @ModelAttribute p: ScopeParams): GlobalDashboard {
         val s = p.scope()
         val lines = dashboards.positionLines(ws, s)
+        val summary = dashboards.summary(ws, s)
+        val series = dashboards.series(ws, s)
         return GlobalDashboard(
-            dashboards.summary(ws, s), dashboards.series(ws, s), dashboards.gainBy(ws, s) { it.assetClassCode }, lines,
+            summary, series, dashboards.gainBy(ws, s) { it.assetClassCode }, lines,
             dashboards.allocation(lines) { it.assetClassCode to it.assetClassId },
             dashboards.allocation(lines) { it.accountName to it.accountId },
             dashboards.allocationByCategory(ws, lines),
+            netWorth.netWorth(ws, s, summary, series, lines),
         )
     }
 

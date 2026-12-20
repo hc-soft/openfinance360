@@ -1,20 +1,60 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { PERIODS, type GlobalDashboard } from '../api/types'
+import { PERIODS, type Dec, type GlobalDashboard, type WealthView } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
-import { AllocationDonut, AllocationList, ExpandChart, GainBars, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
+import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
 
-export function KeyFigures({ d }: { d: GlobalDashboard }) {
+export const WEALTH_VIEWS: WealthView[] = ['NET', 'GROSS', 'FINANCIAL']
+
+/** The view the dashboard can show: real estate and loans only count when the workspace has some and no filter applies. */
+export function shownView(d: GlobalDashboard, view: WealthView = 'FINANCIAL'): WealthView {
+  return d.netWorth?.available && d.netWorth.included ? view : 'FINANCIAL'
+}
+
+/** Net worth / gross / financial selector, shown when the workspace has properties or loans. */
+export function WealthViewPicker({ d, view, onChange }: { d: GlobalDashboard; view: WealthView; onChange: (v: WealthView) => void }) {
+  const { t } = useTranslation()
+  if (!d.netWorth?.available) return null
+  const shown = shownView(d, view)
+  return (
+    <div className="view-pick">
+      <div role="group" className="segmented" aria-label={t('dash.view')}>
+        {WEALTH_VIEWS.map((v) => (
+          <button key={v} type="button" aria-pressed={shown === v} disabled={!d.netWorth?.included && v !== 'FINANCIAL'} onClick={() => onChange(v)}>{t(`dash.views.${v}`)}</button>
+        ))}
+      </div>
+      <span className="small muted">{d.netWorth.included ? t(`dash.viewHint.${shown}`) : t('dash.viewFiltered')}</span>
+    </div>
+  )
+}
+
+export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
   const period = usePeriodLabel()
   const s = d.summary
+  const v = shownView(d, view)
+  const nw = d.netWorth
   return (
     <section aria-label={t('dash.totalValue')} className="figures">
-      <div><p className="k">{t('dash.totalValue')}</p><p className="v big num">{fmt.money(s.value, s.currency)}</p></div>
+      {v === 'FINANCIAL' || !nw ? (
+        <div><p className="k">{t('dash.totalValue')}</p><p className="v big num">{fmt.money(s.value, s.currency)}</p></div>
+      ) : (
+        <>
+          <div>
+            <p className="k">{t(`dash.views.${v}`)}</p>
+            <p className="v big num">{fmt.money(v === 'NET' ? nw.net : nw.gross, s.currency)}</p>
+            <p className="s muted num">
+              {t('dash.realEstateShort', { amount: fmt.money(nw.realEstate, s.currency) })}
+              {v === 'NET' && num(nw.debt) > 0 ? ` · ${t('dash.debtShort', { amount: fmt.money(nw.debt, s.currency) })}` : ''}
+            </p>
+          </div>
+          <div><p className="k">{t('dash.financialWealth')}</p><p className="v num">{fmt.money(nw.financial, s.currency)}</p></div>
+        </>
+      )}
       <div><p className="k">{t('dash.netDeposits')}</p><p className="v num">{fmt.money(s.netDeposits, s.currency)}</p></div>
       <div>
         <p className="k">{t('dash.gainPeriod', { period })}</p>
@@ -54,8 +94,26 @@ export function Notices({ d }: { d: GlobalDashboard }) {
   )
 }
 
-export function ValueCard({ d }: { d: GlobalDashboard }) {
+export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }) {
   const { t } = useTranslation()
+  const v = shownView(d, view)
+  if (v !== 'FINANCIAL' && d.netWorth) {
+    const pts = d.netWorth.series
+    return (
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('dash.evolution')}</h2>
+          <div className="card-tools">
+            <NetWorthLegend view={v} />
+            <ExpandChart title={t('dash.evolution')} zeroToggle>
+              {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
+            </ExpandChart>
+          </div>
+        </div>
+        <NetWorthChart points={pts} view={v} />
+      </section>
+    )
+  }
   return (
     <section className="card">
       <div className="card-head">
@@ -112,16 +170,53 @@ export function GainByClassCard({ d }: { d: GlobalDashboard }) {
   )
 }
 
-export function AllocationCard({ d, by }: { d: GlobalDashboard; by: 'class' | 'account' }) {
+export function AllocationCard({ d, by, view }: { d: GlobalDashboard; by: 'class' | 'account'; view?: WealthView }) {
   const { t } = useTranslation()
   const app = useApp()
-  const items = by === 'class' ? d.allocationByClass : d.allocationByAccount
+  const v = shownView(d, view)
+  const withRealEstate = by === 'class' && v !== 'FINANCIAL' && !!d.netWorth
+  const items = by === 'class' ? (withRealEstate ? d.netWorth!.allocationByClass : d.allocationByClass) : d.allocationByAccount
+  const debt = d.netWorth ? num(d.netWorth.debt) : 0
   return (
     <section className="card">
       <h2 style={{ marginBottom: 18 }}>{by === 'class' ? t('dash.byClass') : t('dash.byAccount')}</h2>
       {by === 'class'
-        ? <AllocationDonut items={items} labelOf={(a) => app.label(a.id) || a.key} />
+        ? <AllocationDonut items={items} labelOf={(a) => (a.key === 'PROPERTIES' ? t('dash.properties') : app.label(a.id) || a.key)} />
         : <AllocationList items={items} labelOf={(a) => a.key} />}
+      {withRealEstate && v === 'NET' && debt > 0 && (
+        <p className="small muted num" style={{ margin: '14px 0 0' }}>
+          {t('dash.allocationNet', { debt: app.fmt.money(d.netWorth!.debt), net: app.fmt.money(d.netWorth!.net) })}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/** Properties (share held) and loans (capital still due, share borne) counted in the net worth. */
+export function RealEstateCard({ d }: { d: GlobalDashboard }) {
+  const { t } = useTranslation()
+  const { fmt } = useApp()
+  const nav = useNavigate()
+  const nw = d.netWorth
+  if (!nw?.included || (nw.properties.length === 0 && nw.loans.length === 0)) return null
+  const row = (key: string, label: string, kind: string, value: Dec, negative = false) => (
+    <div key={key} className="alloc-row">
+      <span className="grow">{label} <span className="small muted">· {kind}</span></span>
+      <span className={`num${negative ? ' loss' : ''}`} style={{ fontWeight: 500 }}>{negative ? fmt.money(-num(value)) : fmt.money(value)}</span>
+    </div>
+  )
+  return (
+    <section className="card">
+      <div className="card-head">
+        <h2>{t('dash.realEstateAndLoans')}</h2>
+        <button type="button" className="btn ghost small" onClick={() => nav('/real-estate')}>{t('dash.manage')}</button>
+      </div>
+      {nw.properties.map((p) => row(`p${p.id}`, p.name, t(`realEstate.usages.${p.kind}`, { defaultValue: p.kind }), p.value))}
+      {nw.loans.map((l) => row(`l${l.id}`, l.name, t(`loans.kinds.${l.kind}`, { defaultValue: l.kind }), l.value, true))}
+      <div className="alloc-row" style={{ borderTop: '1px solid var(--line-soft)', marginTop: 6, paddingTop: 8 }}>
+        <span className="grow" style={{ fontWeight: 600 }}>{t('dash.realEstateNet')}</span>
+        <span className="num" style={{ fontWeight: 600 }}>{fmt.money(num(nw.realEstate) - num(nw.debt))}</span>
+      </div>
     </section>
   )
 }
