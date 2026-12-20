@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../i18n'
-import { useState } from 'react'
-import { Collapsible, ColumnPicker, InOut, MultiSelect, useHiddenColumns } from './Ui'
+import { useRef, useState } from 'react'
+import { Collapsible, ColumnPicker, InOut, MultiSelect, StickyTitle, useHiddenColumns } from './Ui'
 
 describe('InOut', () => {
   it('shows the direction with a pressed state and reports changes', async () => {
@@ -92,5 +92,26 @@ describe('Collapsible', () => {
     unmount()
     render(<Collapsible id="fold" storageKey="test.fold" title="Settings"><p>Body</p></Collapsible>)
     expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-expanded', 'true')
+  })
+})
+
+describe('StickyTitle', () => {
+  it('stays hidden while the title is on screen and appears once it has scrolled above', () => {
+    let cb: IntersectionObserverCallback = () => {}
+    const observe = vi.fn()
+    vi.stubGlobal('IntersectionObserver', class { constructor(c: IntersectionObserverCallback) { cb = c } observe = observe; disconnect = vi.fn() })
+    function Harness() {
+      const ref = useRef<HTMLHeadingElement>(null)
+      return <><StickyTitle anchor={ref}><span>Compte courant</span></StickyTitle><h1 ref={ref}>Compte courant</h1></>
+    }
+    const { container } = render(<Harness />)
+    const bar = container.querySelector('.sticky-title') as HTMLElement
+    expect(observe).toHaveBeenCalledWith(screen.getByRole('heading', { level: 1 }))
+    expect(bar).toHaveAttribute('data-shown', 'false')
+    act(() => cb([{ isIntersecting: false, boundingClientRect: { top: -40 } } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    expect(bar).toHaveAttribute('data-shown', 'true')
+    act(() => cb([{ isIntersecting: false, boundingClientRect: { top: 900 } } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
+    expect(bar).toHaveAttribute('data-shown', 'false')
+    vi.unstubAllGlobals()
   })
 })

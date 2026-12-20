@@ -104,7 +104,7 @@ button { cursor: pointer; }
 .app-version { padding: 2px 8px 0 46px; font-size: 11px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .user-menu select { min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); padding: 0 8px; }
 
-main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
+main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--pad-x) 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
 /* Large screens: let the content use more of the width (the per-asset table then shows every period). */
 @media (min-width: 1600px) { main.content { max-width: 1680px; } }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
@@ -113,6 +113,19 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .crumb a { color: var(--muted); }
 .subtitle { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Page title pinned to the top once the header has scrolled away: zero height in the flow (the negative margin
+   cancels main's gap), the bar spans main's padding and fades in. */
+.sticky-title { position: sticky; top: 0; z-index: 15; height: 0; margin-bottom: -24px; }
+.sticky-title-bar {
+  position: absolute; top: 0; left: calc(-1 * var(--pad-x)); right: calc(-1 * var(--pad-x));
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px var(--pad-x);
+  background: var(--bg); border-bottom: 1px solid var(--line); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+  opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.15s, transform 0.15s, visibility 0.15s;
+}
+.sticky-title-bar.shown { opacity: 1; visibility: visible; transform: none; }
+.sticky-title-bar .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Inter Tight Variable', Inter, sans-serif; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.sticky-title-bar .tail { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; font-size: 14px; }
+@media (max-width: 480px) { .sticky-title-bar .tail .num { display: none; } }
 
 @media (max-width: 860px) {
   .shell { flex-direction: column; }
@@ -121,7 +134,7 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
   .brand { padding: 0 8px; }
   .brand-block { padding-bottom: 0; }
   .user-box { border-top: 0; padding-top: 0; }
-  main.content { padding: 20px 16px 40px; }
+  main.content { --pad-x: 16px; padding: 20px var(--pad-x) 40px; }
 }
 
 /* ---------------------------------------------------------------- controls */
