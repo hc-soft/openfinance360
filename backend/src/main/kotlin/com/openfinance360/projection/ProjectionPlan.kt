@@ -7,6 +7,7 @@ import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.date
 import com.openfinance360.common.longOrNull
+import com.openfinance360.operation.monthsOf
 import com.openfinance360.security.Ws
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
@@ -25,15 +26,20 @@ import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
 import java.time.LocalDate
 
-/** Amount paid in on a support during [year]; replaces the support's DCA plans (recurring deposits and buys) that year. */
+/**
+ * [amount] paid in on a support at each payment ([frequency]: every month, quarter, half-year or year) during [year];
+ * replaces the support's DCA plans (recurring deposits and buys) that year. [yearlyAmount] is what a full year pays in.
+ */
 data class DcaYear(
-    val dcaYearId: Long, val assetId: Long, val assetName: String, val assetCode: String, val year: Int, val yearlyAmount: BigDecimal,
+    val dcaYearId: Long, val assetId: Long, val assetName: String, val assetCode: String, val year: Int, val amount: BigDecimal,
     val frequency: String, val comment: String?,
-)
+) {
+    val yearlyAmount: BigDecimal get() = amount.multiply(BigDecimal(12 / monthsOf(frequency)))
+}
 
-/** Sets [yearlyAmount] on every year from [fromYear] to [toYear] (one year when [toYear] is empty), replacing the values already set. */
+/** Sets [amount] per payment on every year from [fromYear] to [toYear] (one year when [toYear] is empty), replacing the values already set. */
 data class DcaYearRequest(
-    val assetId: Long, val fromYear: Int, val toYear: Int? = null, val yearlyAmount: BigDecimal, val frequency: String = "MONTHLY",
+    val assetId: Long, val fromYear: Int, val toYear: Int? = null, val amount: BigDecimal, val frequency: String = "MONTHLY",
     val comment: String? = null,
 )
 
@@ -52,7 +58,7 @@ class ProjectionPlanService(private val jdbc: JdbcClient, private val assets: As
         ).param(workspaceId).query { rs, _ ->
             DcaYear(
                 rs.getLong("projection_dca_year_id"), rs.getLong("asset_id"), rs.getString("asset_name"), rs.getString("asset_code"), rs.getInt("year"),
-                rs.getBigDecimal("yearly_amount"), rs.getString("frequency"), rs.getString("comment"),
+                rs.getBigDecimal("amount"), rs.getString("frequency"), rs.getString("comment"),
             )
         }.list()
         val events = jdbc.sql("select * from projection_event where workspace_id = ? order by event_date, label").param(workspaceId).query { rs, _ ->
@@ -72,15 +78,15 @@ class ProjectionPlanService(private val jdbc: JdbcClient, private val assets: As
         if (req.fromYear !in 2000..2200 || to !in req.fromYear..2200 || to - req.fromYear > 60) {
             throw BadRequestException("invalid_years", "Years must be between 2000 and 2200, at most 60 years")
         }
-        if (req.yearlyAmount.signum() < 0) throw BadRequestException("invalid_amount", "The amount cannot be negative")
+        if (req.amount.signum() < 0) throw BadRequestException("invalid_amount", "The amount cannot be negative")
         if (req.frequency !in DcaSimulation.FREQUENCIES) throw BadRequestException("invalid_frequency", "Unknown frequency")
         for (y in req.fromYear..to) {
             jdbc.sql(
-                """insert into projection_dca_year (workspace_id, asset_id, year, yearly_amount, frequency, comment, created_by, updated_by)
+                """insert into projection_dca_year (workspace_id, asset_id, year, amount, frequency, comment, created_by, updated_by)
                    values (?, ?, ?, ?, ?, ?, ?, ?)
-                   on conflict (asset_id, year) do update set yearly_amount = excluded.yearly_amount, frequency = excluded.frequency,
+                   on conflict (asset_id, year) do update set amount = excluded.amount, frequency = excluded.frequency,
                      comment = excluded.comment, updated_at = now(), updated_by = excluded.updated_by""",
-            ).args(ws.workspaceId, req.assetId, y, req.yearlyAmount, req.frequency, req.comment?.ifBlank { null }, ws.actor, ws.actor).update()
+            ).args(ws.workspaceId, req.assetId, y, req.amount, req.frequency, req.comment?.ifBlank { null }, ws.actor, ws.actor).update()
         }
         return plan(ws.workspaceId)
     }

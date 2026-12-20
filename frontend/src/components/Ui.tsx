@@ -238,3 +238,29 @@ export function Confirm({ text, onConfirm, onClose }: { text: string; onConfirm:
     </Modal>
   )
 }
+
+/**
+ * A card whose body folds away behind its title, closed by default; whether it is open is kept in this browser
+ * under [storageKey]. [summary] says in one line what the closed card holds.
+ */
+export function Collapsible({ id, storageKey, title, summary, defaultOpen = false, children }: {
+  id: string; storageKey: string; title: string; summary?: ReactNode; defaultOpen?: boolean; children: ReactNode
+}) {
+  const [open, setOpenState] = useState<boolean>(() => {
+    try { const v = localStorage.getItem(storageKey); return v == null ? defaultOpen : v === 'true' } catch { return defaultOpen }
+  })
+  const setOpen = (v: boolean) => { setOpenState(v); try { localStorage.setItem(storageKey, String(v)) } catch { /* private mode */ } }
+  return (
+    <section className={`card collapsible${open ? ' open' : ''}`} aria-labelledby={id}>
+      <div className="card-head">
+        <h2 id={id}>
+          <button type="button" className="collapse-toggle" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(!open)}>
+            <Icon.chevron />{title}
+          </button>
+        </h2>
+        {summary != null && summary !== '' && <span className="small muted num collapse-summary">{summary}</span>}
+      </div>
+      <div id={`${id}-body`} hidden={!open}>{children}</div>
+    </section>
+  )
+}

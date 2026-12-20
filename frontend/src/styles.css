@@ -171,6 +171,13 @@ main.content { flex: 1 1 auto; min-width: 0; padding: 28px 40px 48px; display: f
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .card.flush .card-head { padding: 18px 20px 0; }
+.card.collapsible:not(.open) { padding-top: 14px; padding-bottom: 14px; }
+.card.collapsible:not(.open) > .card-head { margin-bottom: 0; }
+.collapse-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: inherit; color: inherit; }
+.collapse-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.collapse-toggle svg { transition: transform .15s; transform: rotate(-90deg); color: var(--muted); }
+.card.collapsible.open .collapse-toggle svg { transform: none; }
+.collapse-summary { text-align: right; }
 .grid-2 { display: flex; flex-wrap: wrap; gap: 24px; }
 .grid-2 > .card { flex: 1 1 380px; }
 .grid-2 > .card.wide { flex: 2 1 480px; }

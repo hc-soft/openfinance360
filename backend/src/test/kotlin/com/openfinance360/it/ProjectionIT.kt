@@ -159,9 +159,9 @@ class ProjectionIT : IntegrationTest() {
         assertEquals(0, BigDecimal("2400").compareTo(paid))
         assertTrue(plan.path("baseline").let { it.isMissingNode || it.isNull })
 
-        // 1 200 a year on the equity ETF class, split 3:1 by value, plus 400 a year on W2 alone, quarterly.
+        // 100 a month on the equity ETF class, split 3:1 by value, plus 100 a quarter on W2 alone.
         val cls = listId(admin, "ASSET_CLASS", "ETF_EQUITY")
-        val sim = get(admin, "/api/v1/projection?years=5&recurring=false&dca=CLASS:$cls:1200:MONTHLY&dca=ASSET:$w2Asset:400:QUARTERLY&dca=ASSET:999999:100:YEARLY")
+        val sim = get(admin, "/api/v1/projection?years=5&recurring=false&dca=CLASS:$cls:100:MONTHLY&dca=ASSET:$w2Asset:100:QUARTERLY&dca=ASSET:999999:100:YEARLY")
         val sims = sim["flows"].filter { it["source"].asString() == "SIMULATION" }
         assertEquals(3, sims.size)
         val byPos = sims.groupBy { it["positionId"].asLong() }

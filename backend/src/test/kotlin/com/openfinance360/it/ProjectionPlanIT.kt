@@ -33,13 +33,15 @@ class ProjectionPlanIT : IntegrationTest() {
         ), 201)
         val y1 = today.year + 1
         val y3 = today.year + 3
-        // 6 000 a year on A for three years, then 0 the year after: the plan stops for those 4 years.
-        val plan = post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y1, "toYear" to y3, "yearlyAmount" to "6000", "frequency" to "QUARTERLY"))
+        // 1 500 a quarter (6 000 a year) on A for three years, then 0 the year after: the plan stops for those 4 years.
+        val plan = post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y1, "toYear" to y3, "amount" to "1500", "frequency" to "QUARTERLY"))
         assertEquals(3, plan["dcaYears"].size())
-        post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y3 + 1, "yearlyAmount" to "0"))
+        assertEquals(0, BigDecimal("1500").compareTo(dec(plan["dcaYears"][0]["amount"])))
+        assertEquals(0, BigDecimal("6000").compareTo(dec(plan["dcaYears"][0]["yearlyAmount"])))
+        post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y3 + 1, "amount" to "0"))
         // Same years again: updated, not duplicated.
-        assertEquals(4, post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y1, "toYear" to y3, "yearlyAmount" to "6000", "frequency" to "QUARTERLY"))["dcaYears"].size())
-        post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y3, "toYear" to y1, "yearlyAmount" to "1"), 400)
+        assertEquals(4, post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y1, "toYear" to y3, "amount" to "1500", "frequency" to "QUARTERLY"))["dcaYears"].size())
+        post(admin, "/api/v1/projection-plan/dca", mapOf("assetId" to assetA, "fromYear" to y3, "toYear" to y1, "amount" to "1"), 400)
 
         // A car of 20 000 spread over the wealth, an inheritance of 15 000 into B.
         post(admin, "/api/v1/projection-plan/events", mapOf("label" to "Voiture", "eventDate" to LocalDate.of(y1, 6, 15).toString(), "amount" to "-20000"), 201)
