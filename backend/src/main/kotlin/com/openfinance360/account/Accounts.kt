@@ -15,8 +15,12 @@ import jakarta.validation.constraints.NotBlank
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.math.BigDecimal
 import java.sql.ResultSet
 import java.time.LocalDate
+
+/** Highest yearly fee rate accepted (management fee of an envelope, ongoing charges of a fund): 20 %. */
+val MAX_FEE_RATE: BigDecimal = BigDecimal("0.2")
 
 data class Account(
     val accountId: Long,
@@ -31,6 +35,8 @@ data class Account(
     val closed: Boolean,
     val comment: String?,
     val access: Access,
+    /** Yearly management fee on units of account (0.0075 = 0.75 %); null = none. */
+    val managementFeeRate: BigDecimal? = null,
 )
 
 data class AccountRequest(
@@ -44,6 +50,8 @@ data class AccountRequest(
     val openingDate: LocalDate? = null,
     val closed: Boolean = false,
     val comment: String? = null,
+    /** Yearly management fee on units of account, 0 to 0.2; null = none. */
+    val managementFeeRate: BigDecimal? = null,
 )
 
 data class AccountPermission(val userId: Long, val email: String, val name: String, val accessLevel: Access)
@@ -64,6 +72,7 @@ class AccountService(
         rs.getLong("account_id"), rs.getString("name"), rs.getLong("holder_id"), rs.getString("holder_name"),
         rs.getString("institution"), rs.getLong("account_type_id"), rs.getString("type_code"), rs.getString("currency"),
         rs.dateOrNull("opening_date"), rs.getBoolean("closed"), rs.getString("comment"), access,
+        rs.getBigDecimal("management_fee_rate"),
     )
 
     /** Accounts the caller can see. */
@@ -92,6 +101,10 @@ class AccountService(
     }
 
     /** Only a workspace ADMIN can create accounts. */
+    private fun feeRate(req: AccountRequest): BigDecimal? = req.managementFeeRate?.also {
+        if (it.signum() < 0 || it > MAX_FEE_RATE) throw BadRequestException("invalid_management_fee_rate", "The management fee must be between 0 and 20 %")
+    }
+
     @Transactional
     fun create(ws: Ws, req: AccountRequest): Account {
         if (!ws.isAdmin) throw ForbiddenException("Only a workspace administrator can create accounts")
@@ -100,9 +113,9 @@ class AccountService(
         lists.requireCurrency(ws.workspaceId, currency)
         val holder = resolveHolder(ws, req)
         val id = jdbc.sql(
-            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
-        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, ws.actor, ws.actor)
+            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, management_fee_rate, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
+        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), ws.actor, ws.actor)
             .query(Long::class.java).single()
         return get(ws, id)
     }
@@ -119,8 +132,8 @@ class AccountService(
         if (holder != current.holderId && !ws.isAdmin) throw ForbiddenException("Only an administrator can change the owner")
         jdbc.sql(
             """update account set name = ?, holder_id = ?, institution = ?, account_type_id = ?, currency = ?, opening_date = ?, closed = ?,
-               comment = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
-        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, ws.actor, id, ws.workspaceId).update()
+               comment = ?, management_fee_rate = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
+        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), ws.actor, id, ws.workspaceId).update()
         return get(ws, id)
     }
 

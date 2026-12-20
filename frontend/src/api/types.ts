@@ -27,6 +27,8 @@ export interface Account {
   accountId: number; name: string; holderId: number; holderName: string; institution: string | null
   accountTypeId: number; accountTypeCode: string; currency: string; openingDate: string | null; closed: boolean
   comment: string | null; access: Access
+  /** Yearly management fee on units of account (0.0075 = 0.75 %), deducted in projections. */
+  managementFeeRate: Dec | null
 }
 export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
 export interface AccountFigures {
@@ -42,6 +44,8 @@ export interface Asset {
   familyId: number | null; tags: string[]; url: string | null; interestMethod: InterestMethod; capitalisation: string
   /** Social charges rate on interest (0.172 = 17.2 %); null = the workspace rate. */
   socialChargesRate: Dec | null
+  /** Yearly ongoing charges of a fund or ETF (0.002 = 0.20 %), deducted in projections. */
+  ongoingChargesRate: Dec | null
   lastPrice: Dec | null; lastPriceDate: string | null; lastFetchFailed: boolean; positionCount: number
   categoryTagIds: number[]
   /** Asset type whose projection assumptions the asset follows. */
@@ -178,6 +182,8 @@ export interface PositionProjection {
   positionId: number; accountName: string; assetId: number; assetName: string; assetCode: string; assetClassId: number
   kind: ProjectionKind; value: Dec; atHorizons: Record<Scenario, Dec[]>; growth: ScenarioRates; yield: ScenarioRates; customised: boolean
   assetTypeName?: string | null
+  /** Yearly fees deducted: account management fee on units of account + ongoing charges. */
+  feeRate?: Dec
 }
 export interface ProjectedFlowLine {
   positionId?: number | null; fromPositionId?: number | null; amount: Dec; months: number; next: string

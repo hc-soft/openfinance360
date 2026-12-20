@@ -1,5 +1,6 @@
 package com.openfinance360.asset
 
+import com.openfinance360.account.MAX_FEE_RATE
 import com.openfinance360.calc.InterestMethod
 import com.openfinance360.calc.ValuationMode
 import com.openfinance360.common.BadRequestException
@@ -38,6 +39,8 @@ data class Asset(
     val capitalisation: String,
     /** Social charges rate on interest (0.172 = 17.2 %); null = the workspace rate. */
     val socialChargesRate: BigDecimal?,
+    /** Yearly ongoing charges of a fund or ETF (0.002 = 0.20 %), deducted in projections; null = none. */
+    val ongoingChargesRate: BigDecimal?,
     val lastPrice: BigDecimal?,
     val lastPriceDate: LocalDate?,
     val lastFetchFailed: Boolean,
@@ -65,6 +68,8 @@ data class AssetRequest(
     val capitalisation: String = "YEAR_END",
     /** Social charges rate on interest, 0 to 1; null = the workspace rate. */
     val socialChargesRate: BigDecimal? = null,
+    /** Yearly ongoing charges (TER), 0 to 0.2; null = none. */
+    val ongoingChargesRate: BigDecimal? = null,
     /** Category values (TAG list), one per dimension at most; null keeps the current ones. */
     val categoryTagIds: List<Long>? = null,
     /** Asset type whose projection assumptions the asset follows; null = none. */
@@ -97,7 +102,7 @@ class AssetService(
         rs.getLong("asset_class_id"), rs.getString("class_code"), ValuationMode.valueOf(rs.getString("valuation_mode")),
         rs.getString("price_source"), rs.getString("currency"), rs.longOrNull("family_id"), rs.stringArray("tags"),
         rs.getString("url"), InterestMethod.valueOf(rs.getString("interest_method")), rs.getString("capitalisation"),
-        rs.getBigDecimal("social_charges_rate"), rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
+        rs.getBigDecimal("social_charges_rate"), rs.getBigDecimal("ongoing_charges_rate"), rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
         rs.longArray("category_tag_ids"), rs.longOrNull("asset_type_id"), rs.getString("asset_type_name"),
     )
 
@@ -127,6 +132,9 @@ class AssetService(
         req.socialChargesRate?.let {
             if (it.signum() < 0 || it > BigDecimal.ONE) throw BadRequestException("invalid_social_charges_rate", "The social charges rate must be between 0 and 100 %")
         }
+        req.ongoingChargesRate?.let {
+            if (it.signum() < 0 || it > MAX_FEE_RATE) throw BadRequestException("invalid_ongoing_charges_rate", "Ongoing charges must be between 0 and 20 %")
+        }
         val currency = req.currency ?: workspaces.get(ws.workspaceId).defaultCurrency
         lists.requireCurrency(ws.workspaceId, currency)
         val classValue = lists.get(ws.workspaceId, req.assetClassId)
@@ -143,12 +151,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         val id = jdbc.sql(
             """insert into asset (workspace_id, name, code, isin, price_key, asset_class_id, valuation_mode, price_source, currency,
-               family_id, tags, url, interest_method, capitalisation, social_charges_rate, asset_type_id, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
+               family_id, tags, url, interest_method, capitalisation, social_charges_rate, ongoing_charges_rate, asset_type_id, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
         ).args(
             ws.workspaceId, req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null },
             req.assetClassId, mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.assetTypeId, ws.actor, ws.actor,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, ws.actor, ws.actor,
         ).query(Long::class.java).single()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         return get(ws.workspaceId, id)
@@ -161,12 +169,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         jdbc.sql(
             """update asset set name = ?, code = ?, isin = ?, price_key = ?, asset_class_id = ?, valuation_mode = ?, price_source = ?,
-               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, social_charges_rate = ?, asset_type_id = ?, updated_at = now(), updated_by = ?
+               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, social_charges_rate = ?, ongoing_charges_rate = ?, asset_type_id = ?, updated_at = now(), updated_by = ?
                where asset_id = ? and workspace_id = ?""",
         ).args(
             req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null }, req.assetClassId,
             mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.assetTypeId, ws.actor, id, ws.workspaceId,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, ws.actor, id, ws.workspaceId,
         ).update()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         // A new asset type brings other dated rates, used by the interest of its positions.
