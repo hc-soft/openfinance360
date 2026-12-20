@@ -113,7 +113,21 @@ export interface CategoryAllocation { dimensionId: number; items: Allocation[] }
 export interface GlobalDashboard {
   summary: Summary; series: SeriesPoint[]; gainByClass: GroupSeries[]; positions: PositionLine[]
   allocationByClass: Allocation[]; allocationByAccount: Allocation[]; allocationByCategory: CategoryAllocation[]
+  netWorth?: NetWorth
 }
+/** Property (share held of its value) or loan (share borne of the capital still due); kind = usage or loan kind. */
+export interface NetWorthItem { id: number; name: string; kind: string; value: Dec }
+export interface NetWorthPoint { date: string; financial: Dec; realEstate: Dec; debt: Dec }
+/**
+ * Financial wealth + real estate − loans. available: the workspace has properties or loans; included: they are counted
+ * (no filter). financial excludes positions replaced by a property; allocationByClass covers the gross wealth (key PROPERTIES).
+ */
+export interface NetWorth {
+  available: boolean; included: boolean; financial: Dec; realEstate: Dec; debt: Dec; gross: Dec; net: Dec
+  properties: NetWorthItem[]; loans: NetWorthItem[]; replacedPositionIds: number[]; allocationByClass: Allocation[]; series: NetWorthPoint[]
+}
+/** What the dashboard totals: net worth, gross wealth (with real estate) or financial wealth alone. */
+export type WealthView = 'NET' | 'GROSS' | 'FINANCIAL'
 export interface AssetRow {
   assetId: number; assetName: string; assetCode: string; familyId: number | null; positionIds: number[]
   value: Dec; weight: Dec | null; netDeposits: Dec; gains: Record<string, PeriodGain>; totalGain: Dec; twr: Dec | null

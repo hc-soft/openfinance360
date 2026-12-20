@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
-import type { Allocation, GroupSeries, PositionLine, SeriesPoint } from '../api/types'
+import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint, WealthView } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { Icon } from './Icons'
@@ -139,6 +139,56 @@ export function ValueChart({ points, height = CHART_HEIGHT, balanceOnly = false 
             </div>) : null} />
           <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
           {!balanceOnly && <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+/** Legend of the net worth chart: the total shown (net or gross) and its financial part. */
+export function NetWorthLegend({ view }: { view: WealthView }) {
+  const { t } = useTranslation()
+  return (
+    <div className="legend">
+      <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t(`dash.views.${view}`)}</span>
+      <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.financialPart')}</span>
+    </div>
+  )
+}
+
+/** Net worth (or gross wealth) over the period, with the financial part dashed; the tooltip breaks it down. */
+export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points: NetWorthPoint[]; view: WealthView; height?: number }) {
+  const { t } = useTranslation()
+  const { fmt, xAxis } = useAxis()
+  const fromZero = useYFromZero()
+  const data = points.map((p) => {
+    const f = num(p.financial), r = num(p.realEstate), debt = num(p.debt)
+    return { d: p.date, f, r, debt, v: f + r - (view === 'NET' ? debt : 0) }
+  })
+  const first = data[0], last = data[data.length - 1]
+  const label = t(`dash.views.${view}`)
+  return (
+    <div role="img" aria-label={first && last ? `${label}: ${fmt.money(first.v)} → ${fmt.money(last.v)}` : label}>
+      <ResponsiveContainer width="100%" height={height}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} />
+          <Tooltip content={({ active, payload }) => {
+            if (!active || !payload?.length) return null
+            const r = payload[0].payload as (typeof data)[number]
+            return (
+              <div className="chart-tip num">
+                <p>{fmt.date(String(r.d))}</p>
+                <p style={{ fontWeight: 600 }}>{label}: {fmt.money(r.v)}</p>
+                <p className="muted">{t('dash.financial')}: {fmt.money(r.f)}</p>
+                <p className="muted">{t('dash.realEstate')}: {fmt.money(r.r)}</p>
+                {view === 'NET' && <p className="muted">{t('dash.debt')}: {fmt.money(-r.debt)}</p>}
+              </div>
+            )
+          }} />
+          <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
+          <Area type="monotone" dataKey="f" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
     </div>

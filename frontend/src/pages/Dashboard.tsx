@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
-import type { GlobalDashboard, Position } from '../api/types'
+import type { GlobalDashboard, Position, WealthView } from '../api/types'
 import { PeriodBar } from '../components/Layout'
 import { DueTemplates } from '../components/OperationTools'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { useCategories } from '../components/Forms'
-import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, ValueCard } from '../components/Widgets'
+import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, RealEstateCard, ValueCard, WEALTH_VIEWS, WealthViewPicker } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
 
 export function SelectionFilter({ accounts, positions, onChange }: { accounts: number[]; positions: number[]; onChange: (a: number[], p: number[]) => void }) {
@@ -41,6 +41,11 @@ export default function Dashboard() {
   const [accounts, setAccounts] = useState<number[]>([])
   const [positions, setPositions] = useState<number[]>([])
   const [tags, setTags] = useState<number[]>([])
+  const [view, setViewState] = useState<WealthView>(() => {
+    const saved = localStorage.getItem('of360.dashView') as WealthView | null
+    return saved && WEALTH_VIEWS.includes(saved) ? saved : 'NET'
+  })
+  const setView = (v: WealthView) => { setViewState(v); localStorage.setItem('of360.dashView', v) }
   const q = useGet<GlobalDashboard>(`/dashboard/global?${scopeQuery(app, { accounts, positions, tags })}`, { refetchInterval: 60_000 })
   const d = q.data
   const now = new Intl.DateTimeFormat(app.lang, { dateStyle: 'full' }).format(new Date())
@@ -63,14 +68,16 @@ export default function Dashboard() {
       ) : (
         <>
           <Notices d={d} />
-          <KeyFigures d={d} />
-          <ValueCard d={d} />
+          <WealthViewPicker d={d} view={view} onChange={setView} />
+          <KeyFigures d={d} view={view} />
+          <ValueCard d={d} view={view} />
           <GainByClassCard d={d} />
           <GainsStrip d={d} />
           <div className="grid-2">
-            <AllocationCard d={d} by="class" />
+            <AllocationCard d={d} by="class" view={view} />
             <PositionsValueCard d={d} />
           </div>
+          {view !== 'FINANCIAL' && <RealEstateCard d={d} />}
           <div className="grid-2">
             <AllocationCard d={d} by="account" />
             <CategoryAllocationCard d={d} />
