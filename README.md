@@ -12,7 +12,9 @@
 ---
 
 > **Status: version 0.2.0.** The first release, 0.0.1, covered the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
-> (investments and savings, on-premise with Docker Compose). What changed since: [CHANGELOG.md](CHANGELOG.md).
+> (investments and savings, on-premise with Docker Compose). Since 0.2.0, the main branch also brings bank synchronisation,
+> current accounts and budget categories, real estate and loans, net worth and detailed projections (see [below](#since-020-not-released-yet)).
+> Every change: [CHANGELOG.md](CHANGELOG.md).
 
 ## Demo
 
@@ -42,6 +44,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [docs/design/](docs/design/) | Approved v1 UI mock-up and design rules |
 | [docs/JOURNEY.md](docs/JOURNEY.md) | Project journal: how the project was framed, step by step (in French) |
 | [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
+| [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md) | Privacy policy and terms of use |
 | [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
 | [docs/demo/](docs/demo/) | Demo videos (5 min, English and French, also on YouTube: [English](https://youtu.be/Xm6M1ugZ3SA), [French](https://youtu.be/jDemi0ABl4g)) and their posters; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
 
@@ -87,17 +90,38 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Weekly summary e-mail** (day and frequency configurable, SMTP per workspace, "send now").
 - Light and dark themes, responsive, WCAG AA, gains and losses shown with sign and arrow, not colour alone.
 
+### Since 0.2.0 (not released yet)
+
+**Bank synchronisation**
+- **Bank connections through [Woob](https://woob.tech)** (new `woob` container): online-banking logins stored encrypted, SMS or app validation asked in the page, each bank account linked to a position or created from it, transactions fetched every morning or on demand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.
+- **Duplicate detection line by line** (institution transaction id and fingerprint), matching with operations typed by hand, an **opening balance** from the bank, and the bank account's identity (masked IBAN, holders) on the account.
+
+**Current accounts and budget**
+- Current accounts show the **balance**, a **forecast balance** and a **running balance** in the operations list.
+- **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
+- On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
+
+**Net worth**
+- **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
+- **Dashboard in net worth, gross wealth or financial wealth**: properties added, capital still due on loans deducted.
+
+**Projections**
+- Wealth projections from today's wealth, **gross, net and excluding real estate**, with **4 scenarios read as percentiles** (P10, P25, P50, P75) and a horizon of 1 to 50 years.
+- **Predefined asset types** (Livret A, LDDS, LEP, fonds euros, ETF, SCPI, gold, bitcoin…) with the official rates of regulated savings.
+- **DCA per year** per support, **one-off income and expenses**, DCA simulation with the amount per payment.
+- **Fees**: management fee on units of account of a contract and ongoing charges (TER) of a fund or ETF, taken from the projected value.
+
 ### Roadmap
 
-| Version | Feature |
-| --- | --- |
-| v2 | Investment plan (DCA): scheduled deposits and target allocation |
-| v2 | Cloud deployment (GCP Cloud Run first, then Scaleway, Azure, AWS) |
-| v2 | Full multi-currency with exchange rates |
-| v2 / v3 | Full net worth: real estate, vehicles, loans, gross vs net worth |
-| v3 | Configurable content of the summary e-mail |
-| v3 / v4 | Budget, taxes, salary, projections |
-| Later | Direct bank connections |
+| Version | Feature | Status |
+| --- | --- | --- |
+| v2 | Investment plan (DCA): scheduled deposits | Done (DCA plans, DCA per year in projections); target allocation still to do |
+| v2 | Cloud deployment (GCP Cloud Run first, then Scaleway, Azure, AWS) | To do |
+| v2 | Full multi-currency with exchange rates | To do |
+| v2 / v3 | Full net worth: real estate, vehicles, loans, gross vs net worth | Done for real estate and loans; vehicles to do |
+| v3 | Configurable content of the summary e-mail | To do |
+| v3 / v4 | Budget, taxes, salary, projections | Projections and budget categories done; budgets, taxes and salary to do |
+| Later | Direct bank connections | Done, through Woob |
 
 ## Architecture
 
@@ -110,12 +134,14 @@ flowchart LR
         front["frontend<br/>React 19 + TypeScript (Vite)<br/>served by nginx"]
         back["backend<br/>Kotlin + Spring Boot 4<br/>REST API /api/v1"]
         db[("database<br/>PostgreSQL 18<br/>Flyway migrations")]
-        jobs["@Scheduled jobs<br/>prices · daily history · e-mail"]
+        jobs["@Scheduled jobs<br/>prices · daily history · e-mail · bank sync"]
+        woob["woob<br/>Python bridge to Woob<br/>(internal only)"]
     end
 
     idp["OAuth / OIDC providers<br/>Google, Microsoft, Facebook,<br/>LinkedIn, generic OIDC"]
     yahoo["Yahoo Finance<br/>(PriceConnector plug-in)"]
     smtp["SMTP server<br/>(per workspace)"]
+    banks["Bank websites"]
 
     user -->|HTTPS| front
     front -->|JSON + JWT| back
@@ -125,6 +151,8 @@ flowchart LR
     back --- jobs
     jobs -->|daily close| yahoo
     jobs -->|weekly summary| smtp
+    back -->|bank sync| woob
+    woob -->|online banking| banks
 ```
 
 ```mermaid
@@ -145,7 +173,7 @@ erDiagram
 
 Key points:
 - Every business table carries a `workspace_id`; isolation is enforced in the backend and covered by tests.
-- No separate batch container: price refresh, daily history and e-mails run inside the backend and are idempotent (safe to re-run, catch up after downtime).
+- No separate batch container: price refresh, daily history, e-mails and the morning bank sync run inside the backend and are idempotent (safe to re-run, catch up after downtime). The `woob` container only signs in to the banks on the backend's request and is not published on the network.
 - No cloud-specific code in the backend, so a managed database can be plugged in later through configuration only.
 
 ## Tech stack
@@ -156,7 +184,7 @@ Key points:
 | Database | PostgreSQL 18, Flyway |
 | Frontend | React 19, TypeScript, Vite, Node 24 LTS |
 | Auth | OAuth 2.0 / OpenID Connect, JWT |
-| Packaging | 3 Docker images: `frontend` (nginx), `backend`, `database` |
+| Packaging | 4 Docker images: `frontend` (nginx), `backend`, `database`, `woob` (bank bridge) |
 | CI | GitHub Actions: build, test, publish images to GitHub Container Registry |
 | Tests | JUnit, Testcontainers, regression dataset, frontend component and end-to-end tests |
 
@@ -164,13 +192,17 @@ Key points:
 
 ```text
 INITIAL-PROMPT.md     v1 specification
+CHANGELOG.md          changes per release
+PRIVACY.md, TERMS.md  privacy policy and terms of use
 docs/brand/           logo and palette
 docs/design/          approved UI mock-up
 docs/JOURNEY.md       project journal
 docs/DEBUG-WINDOWS.md development and debug guide (Windows)
 backend/              Spring Boot application (Kotlin, JdbcClient, Flyway)
 frontend/             React application (Vite, TanStack Query, Recharts, i18next)
-deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, restore.sh
+woob-bridge/          bank synchronisation bridge (Python, Woob), the `woob` container
+deploy/               Docker Compose, .env.example, INSTALL.md, backup.sh, restore.sh, openfinance360.bat
+scripts/demo/         demo seed data and scripted recording
 ```
 
 ## Installation
@@ -181,7 +213,7 @@ Version 0.2.0 targets **on-premise** deployment with Docker Compose. Full guide,
 git clone https://github.com/hc-soft/openfinance360.git
 cd openfinance360/deploy
 cp .env.example .env        # public URL, database password, secrets, server admin e-mail, OAuth clients, SMTP
-docker compose up -d --wait # starts database, backend and frontend
+docker compose up -d --wait # starts database, backend, frontend and the woob bank bridge
 ```
 
 Then open the public URL and sign in with the server admin account: a first workspace is created for you.
