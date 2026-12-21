@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`.
+- **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`. [#52](https://github.com/hc-soft/openfinance360/pull/52)
 
 ### Added
 
