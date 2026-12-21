@@ -37,3 +37,17 @@ describe('YZeroToggle', () => {
     expect(localStorage.getItem('of360.yFromZero')).toBe('0')
   })
 })
+
+describe('TrendToggle', () => {
+  it('is remembered and shared by the card and the enlarged chart', async () => {
+    await i18n.changeLanguage('en')
+    localStorage.removeItem('of360.trend')
+    render(<ExpandChart title="Prices" trendToggle>{() => <p>chart</p>}</ExpandChart>)
+    const toggle = screen.getByRole('button', { name: 'Show the trend' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+    expect(localStorage.getItem('of360.trend')).toBe('1')
+    await userEvent.click(screen.getByRole('button', { name: 'Enlarge chart' }))
+    screen.getAllByRole('button', { name: 'Show the trend', hidden: true }).forEach((b) => expect(b).toHaveAttribute('aria-pressed', 'true'))
+  })
+})

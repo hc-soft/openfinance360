@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint, WealthView } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
+import { movingAverage } from '../lib/trend'
 import { Icon } from './Icons'
 import { Modal } from './Ui'
 
@@ -30,17 +31,28 @@ function useAxis() {
   return { fmt, date, xAxis }
 }
 
-/** Y axis starting at zero (instead of fitting the data), remembered in the browser and shared by every value chart. */
-const Y_ZERO_KEY = 'of360.yFromZero'
-const yZeroListeners = new Set<() => void>()
-const readYZero = () => localStorage.getItem(Y_ZERO_KEY) === '1'
-export function setYFromZero(on: boolean) {
-  localStorage.setItem(Y_ZERO_KEY, on ? '1' : '0')
-  yZeroListeners.forEach((l) => l())
+/** A chart option remembered in the browser and shared by every value chart (a change shows at once everywhere). */
+function chartOption(key: string) {
+  const listeners = new Set<() => void>()
+  const read = () => localStorage.getItem(key) === '1'
+  const set = (on: boolean) => {
+    localStorage.setItem(key, on ? '1' : '0')
+    listeners.forEach((l) => l())
+  }
+  const use = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, read)
+  return { set, use }
 }
-export function useYFromZero(): boolean {
-  return useSyncExternalStore((l) => { yZeroListeners.add(l); return () => yZeroListeners.delete(l) }, readYZero)
-}
+
+/** Y axis starting at zero (instead of fitting the data). */
+const yZero = chartOption('of360.yFromZero')
+export const setYFromZero = yZero.set
+export const useYFromZero = yZero.use
+
+/** Trend line (moving average, see lib/trend) drawn over the value or the price. */
+const trend = chartOption('of360.trend')
+export const setShowTrend = trend.set
+export const useShowTrend = trend.use
+const TREND_COLOR = '#C28A3A'
 /** Y axis domain: from zero when asked (Recharts still extends it below zero for negative values), else fitted to the data. */
 const yDomain = (fromZero: boolean): [number | 'auto', 'auto'] => [fromZero ? 0 : 'auto', 'auto']
 
@@ -55,11 +67,28 @@ export function YZeroToggle() {
   )
 }
 
+/** Toggle button: draw the trend line (moving average) over the curve. */
+export function TrendToggle() {
+  const { t } = useTranslation()
+  const on = useShowTrend()
+  return (
+    <button type="button" className="icon-btn sm" onClick={() => setShowTrend(!on)} aria-pressed={on} aria-label={t('app.showTrend')} title={t('app.showTrendHint')}>
+      <Icon.trend />
+    </button>
+  )
+}
+
+/** Legend entry of the trend line, shown only when it is drawn. */
+function TrendLegendItem() {
+  const { t } = useTranslation()
+  return useShowTrend() ? <span><span style={{ width: 14, height: 3, background: TREND_COLOR, display: 'inline-block' }} />{t('app.trend')}</span> : null
+}
+
 /**
  * Small button for a card header that opens the chart in a large dialog, to read the curve better.
  * The dialog can also switch to the browser's full screen. `children` draws the chart at the given height.
  */
-export function ExpandChart({ title, children, zeroToggle = false }: { title: string; children: (height: number) => ReactNode; zeroToggle?: boolean }) {
+export function ExpandChart({ title, children, zeroToggle = false, trendToggle = false }: { title: string; children: (height: number) => ReactNode; zeroToggle?: boolean; trendToggle?: boolean }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [full, setFull] = useState(false)
@@ -86,9 +115,11 @@ export function ExpandChart({ title, children, zeroToggle = false }: { title: st
   }
   return (
     <>
+      {trendToggle && <TrendToggle />}
       {zeroToggle && <YZeroToggle />}
       <button type="button" className="icon-btn sm" onClick={() => setOpen(true)} aria-label={t('app.expandChart')} title={t('app.expandChart')}><Icon.expand /></button>
-      <Modal title={title} open={open} onClose={close} className="chart-full" dialogRef={ref} actions={zeroToggle || document.fullscreenEnabled ? (<>
+      <Modal title={title} open={open} onClose={close} className="chart-full" dialogRef={ref} actions={zeroToggle || trendToggle || document.fullscreenEnabled ? (<>
+        {trendToggle && <TrendToggle />}
         {zeroToggle && <YZeroToggle />}
         {document.fullscreenEnabled && (
           <button type="button" className="icon-btn" onClick={toggleFull} aria-pressed={full}
@@ -109,6 +140,7 @@ export function ValueLegend({ balanceOnly = false }: { balanceOnly?: boolean }) 
     <div className="legend">
       <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{balanceOnly ? t('accounts.balance') : t('dash.value')}</span>
       {!balanceOnly && <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.netDeposits')}</span>}
+      <TrendLegendItem />
     </div>
   )
 }
@@ -121,7 +153,8 @@ export function ValueChart({ points, height = CHART_HEIGHT, balanceOnly = false 
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
-  const data = points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) }))
+  const showTrend = useShowTrend()
+  const data = withTrend(points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) })), showTrend)
   const first = data[0], last = data[data.length - 1]
   return (
     <div role="img" aria-label={first && last ? `${t('dash.value')}: ${fmt.money(first.v)} → ${fmt.money(last.v)}; ${t('dash.netDeposits')}: ${fmt.money(first.n)} → ${fmt.money(last.n)}` : t('dash.value')}>
@@ -134,11 +167,13 @@ export function ValueChart({ points, height = CHART_HEIGHT, balanceOnly = false 
             <div className="chart-tip num">
               <p>{fmt.date(String(payload[0].payload.d))}</p>
               <p>{balanceOnly ? t('accounts.balance') : t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
+              {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(payload[0].payload.m)}</p>}
               {!balanceOnly && <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>}
               {!balanceOnly && <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>}
             </div>) : null} />
           <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
           {!balanceOnly && <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
+          {showTrend && <TrendLine />}
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -152,6 +187,7 @@ export function NetWorthLegend({ view }: { view: WealthView }) {
     <div className="legend">
       <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t(`dash.views.${view}`)}</span>
       <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('dash.financialPart')}</span>
+      <TrendLegendItem />
     </div>
   )
 }
@@ -161,10 +197,11 @@ export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points:
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
-  const data = points.map((p) => {
+  const showTrend = useShowTrend()
+  const data = withTrend(points.map((p) => {
     const f = num(p.financial), r = num(p.realEstate), debt = num(p.debt)
     return { d: p.date, f, r, debt, v: f + r - (view === 'NET' ? debt : 0) }
-  })
+  }), showTrend)
   const first = data[0], last = data[data.length - 1]
   const label = t(`dash.views.${view}`)
   return (
@@ -181,6 +218,7 @@ export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points:
               <div className="chart-tip num">
                 <p>{fmt.date(String(r.d))}</p>
                 <p style={{ fontWeight: 600 }}>{label}: {fmt.money(r.v)}</p>
+                {showTrend && r.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(r.m)}</p>}
                 <p className="muted">{t('dash.financial')}: {fmt.money(r.f)}</p>
                 <p className="muted">{t('dash.realEstate')}: {fmt.money(r.r)}</p>
                 {view === 'NET' && <p className="muted">{t('dash.debt')}: {fmt.money(-r.debt)}</p>}
@@ -189,6 +227,7 @@ export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points:
           }} />
           <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
           <Area type="monotone" dataKey="f" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+          {showTrend && <TrendLine />}
         </AreaChart>
       </ResponsiveContainer>
     </div>
@@ -241,20 +280,49 @@ export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked =
   )
 }
 
+/** Price over the period; with the trend on, its moving average is drawn over it (and a small legend says which is which). */
 export function PriceChart({ points, height = 220 }: { points: { d: string; p: number }[]; height?: number }) {
+  const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
+  const showTrend = useShowTrend()
+  const avg = showTrend ? movingAverage(points.map((r) => r.d), points.map((r) => r.p)) : []
+  const data = points.map((r, i) => ({ ...r, m: avg[i] ?? null }))
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-        <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
-        <YAxis tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} tickFormatter={(v) => fmt.number(v, 2)} />
-        <Tooltip formatter={(v) => fmt.number(v as number, 4)} labelFormatter={(l) => fmt.date(String(l))} />
-        <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
-      </LineChart>
-    </ResponsiveContainer>
+    <>
+      {showTrend && (
+        <div className="legend" style={{ marginBottom: 8 }}>
+          <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('assets.price')}</span>
+          <TrendLegendItem />
+        </div>)}
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
+          <YAxis tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} tickFormatter={(v) => fmt.number(v, 2)} />
+          <Tooltip content={({ active, payload }) => active && payload?.length ? (
+            <div className="chart-tip num">
+              <p>{fmt.date(String(payload[0].payload.d))}</p>
+              <p>{t('assets.price')}: {fmt.number(payload[0].payload.p, 4)}</p>
+              {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.number(payload[0].payload.m, 4)}</p>}
+            </div>) : null} />
+          <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
+          {showTrend && <TrendLine />}
+        </LineChart>
+      </ResponsiveContainer>
+    </>
   )
+}
+
+/** Adds the trend (moving average of `v`) as `m` to each row, when it is shown. */
+function withTrend<R extends { d: string; v: number }>(rows: R[], on: boolean): (R & { m: number | null })[] {
+  const avg = on ? movingAverage(rows.map((r) => r.d), rows.map((r) => r.v)) : []
+  return rows.map((r, i) => ({ ...r, m: avg[i] ?? null }))
+}
+
+/** The trend curve: a thicker, warm-coloured line over the real one. */
+function TrendLine() {
+  return <Line type="monotone" dataKey="m" stroke={TREND_COLOR} strokeWidth={2.5} dot={false} activeDot={false} connectNulls isAnimationActive={false} />
 }
 
 /** Allocation: one segmented bar plus a list (no pie: easier to compare). */

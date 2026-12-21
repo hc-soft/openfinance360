@@ -93,7 +93,7 @@ export default function AccountDetail() {
             <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
             <div className="card-tools">
               <ValueLegend balanceOnly={plain} />
-              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle>
+              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trendToggle>
                 {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
               </ExpandChart>
             </div>

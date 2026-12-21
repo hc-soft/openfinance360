@@ -65,7 +65,7 @@ export default function AssetDetail() {
           <div className="card-tools">
             {change != null && <span className={`small ${change > 0 ? 'gain' : change < 0 ? 'loss' : 'muted'}`}>{app.fmt.pct(change)} · {periodLabel}</span>}
             <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
-            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trendToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
           </div>
         </div>
         {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}

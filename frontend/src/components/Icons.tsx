@@ -26,6 +26,7 @@ export const Icon = {
   close: () => <S><path {...P} d="M4.5 4.5l9 9M13.5 4.5l-9 9" /></S>,
   expand: () => <S><path {...P} d="M10.5 3H15v4.5M15 3l-5 5M7.5 15H3v-4.5M3 15l5-5" /></S>,
   axisZero: () => <S><path {...P} d="M4 2.5v12h11.5M6.5 11l3-3.5 2 1.5 3.5-4.5" /><text x="0.5" y="17.5" fontSize="5" fill="currentColor" fontFamily="inherit">0</text></S>,
+  trend: () => <S><path {...P} strokeWidth={1} d="M2.5 12l2-3 2 2.5 2.5-5 2 3.5 2.5-4 2 1.5" opacity={0.55} /><path {...P} strokeWidth={2} d="M2.5 12.5C6 11 10 8.5 15.5 5" /></S>,
   fullscreen: () => <S><path {...P} d="M2.5 6.5v-4h4M11.5 2.5h4v4M15.5 11.5v4h-4M6.5 15.5h-4v-4" /></S>,
   fullscreenExit: () => <S><path {...P} d="M6.5 2.5v4h-4M15.5 6.5h-4v-4M11.5 15.5v-4h4M2.5 11.5h4v4" /></S>,
   categories: () => <S><path {...P} d="M2.5 3.5h5l7.5 7.5-4.5 4.5L3 8V3.5z" /><circle cx="5.5" cy="6" r="1" fill="currentColor" /></S>,
