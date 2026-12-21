@@ -3,8 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import { LOAN_KINDS, PROPERTY_USAGES } from '../api/types'
-import type { Dec, Loan, LoanKind, Position, PrepaymentMode, Property, PropertyUsage, ScheduleRow } from '../api/types'
+import { LOAN_CHANGE_EFFECTS, LOAN_KINDS, PROPERTY_USAGES } from '../api/types'
+import type { Dec, Loan, LoanChangeEffect, LoanKind, Position, PrepaymentMode, Property, PropertyUsage, ScheduleRow } from '../api/types'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
@@ -295,6 +295,85 @@ function Prepayments({ loan, onChange }: { loan: Loan; onChange: () => void }) {
   )
 }
 
+/** Dated changes: new rate, duration, instalment or insurance from a date on (rescheduling, renegotiation). */
+function LoanChanges({ loan, onChange }: { loan: Loan; onChange: () => void }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const canEdit = app.permissions?.role !== 'READER'
+  const empty = { changeDate: today(), annualRate: '', effect: 'KEEP_END_DATE' as LoanChangeEffect, durationMonths: '', instalment: '', insuranceMonthly: '', fees: '', comment: '' }
+  const [f, setF] = useState(empty)
+  const body = () => ({
+    changeDate: f.changeDate, annualRate: fromPct(f.annualRate), effect: f.effect,
+    durationMonths: f.effect === 'SET_DURATION' ? Number(f.durationMonths) : null, instalment: f.effect === 'SET_INSTALMENT' ? f.instalment : null,
+    insuranceMonthly: orNull(f.insuranceMonthly), fees: f.fees || '0', comment: orNull(f.comment),
+  })
+  const add = useWrite(() => api('POST', `/loans/${loan.loanId}/changes`, body()), () => { setF({ ...empty, changeDate: f.changeDate }); onChange() })
+  const del = useWrite((id: number) => api('DELETE', `/loans/${loan.loanId}/changes/${id}`), onChange)
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  // Instalments paid before a date: a bank gives the remaining duration, the form takes the total since the start.
+  const paidBefore = (d: string) => (loan.schedule ?? []).filter((r) => r.date < d).length
+  const effectText = (c: Loan['changes'][number]) =>
+    c.effect === 'SET_DURATION' ? t('loans.effects.durationTo', { months: c.durationMonths, years: Math.round((c.durationMonths ?? 0) / 12 * 10) / 10 })
+      : c.effect === 'SET_INSTALMENT' ? t('loans.effects.instalmentTo', { amount: app.fmt.money(c.instalment ?? 0, undefined, 2) })
+        : t(`loans.effects.${c.effect}`)
+  return (
+    <div className="form">
+      <p className="small muted" style={{ margin: 0 }}>{t('loans.changesHint')}</p>
+      <ErrorBox error={add.error ?? del.error} />
+      {loan.changes.length > 0 && (
+        <div style={{ overflowX: 'auto' }}>
+          <table className="data num">
+            <thead><tr>
+              <th className="left">{t('loans.from')}</th><th>{t('loans.newRate')}</th><th className="left">{t('loans.effect')}</th>
+              <th>{t('loans.insuranceMonthly')}</th><th>{t('loans.fees')}</th><th className="left">{t('app.comment')}</th><th />
+            </tr></thead>
+            <tbody>
+              {loan.changes.map((c) => (
+                <tr key={c.loanChangeId}>
+                  <td className="left">{app.fmt.date(c.changeDate)}</td>
+                  <td>{c.annualRate != null ? app.fmt.pct(c.annualRate, false) : '—'}</td>
+                  <td className="left">{effectText(c)}</td>
+                  <td>{c.insuranceMonthly != null ? app.fmt.money(c.insuranceMonthly, undefined, 2) : '—'}</td>
+                  <td>{num(c.fees) ? app.fmt.money(c.fees) : '—'}</td>
+                  <td className="left">{c.comment ?? ''}</td>
+                  <td>{canEdit && <button type="button" className="btn ghost small danger" onClick={() => del.mutate(c.loanChangeId)}>{t('app.delete')}</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canEdit && (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined) }}>
+          <div className="row">
+            <Field label={t('loans.from')} hint={t('loans.fromHint')}><input type="date" required value={f.changeDate} onChange={set('changeDate')} /></Field>
+            <Field label={t('loans.newRate')} hint={t('loans.newRateHint')}><input type="number" min="0" step="any" value={f.annualRate} onChange={set('annualRate')} /></Field>
+            <Field label={t('loans.effect')}>
+              <select value={f.effect} onChange={(e) => setF({ ...f, effect: e.target.value as LoanChangeEffect })}>
+                {LOAN_CHANGE_EFFECTS.map((m) => <option key={m} value={m}>{t(`loans.effects.${m}`)}</option>)}
+              </select>
+            </Field>
+            {f.effect === 'SET_DURATION' && (
+              <Field label={t('loans.newDuration')} hint={Number(f.durationMonths) > 0 ? t('loans.newDurationRemaining', { years: Math.round(Number(f.durationMonths) / 12 * 10) / 10, remaining: Number(f.durationMonths) - paidBefore(f.changeDate) }) : t('loans.newDurationHint')}>
+                <input type="number" min="1" max="600" step="1" required value={f.durationMonths} onChange={set('durationMonths')} />
+              </Field>
+            )}
+            {f.effect === 'SET_INSTALMENT' && (
+              <Field label={t('loans.newInstalment')} hint={t('loans.newInstalmentHint')}><input type="number" min="0" step="any" required value={f.instalment} onChange={set('instalment')} /></Field>
+            )}
+          </div>
+          <div className="row">
+            <Field label={t('loans.newInsurance')} hint={t('loans.newInsuranceHint')}><input type="number" min="0" step="any" value={f.insuranceMonthly} onChange={set('insuranceMonthly')} /></Field>
+            <Field label={t('loans.fees')} hint={t('loans.changeFeesHint')}><input type="number" min="0" step="any" value={f.fees} onChange={set('fees')} /></Field>
+            <Field label={t('app.comment')}><input value={f.comment} placeholder={t('loans.changeCommentPlaceholder')} onChange={set('comment')} /></Field>
+            <button className="btn" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('loans.addChange')}</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
 /** Amortisation schedule, by year (sums) or by month. */
 function Schedule({ rows }: { rows: ScheduleRow[] }) {
   const app = useApp()
@@ -309,7 +388,7 @@ function Schedule({ rows }: { rows: ScheduleRow[] }) {
       if (!a) by.set(y, { ...r, key: y, label: y })
       else by.set(y, {
         ...a, instalment: num(a.instalment) + num(r.instalment), interest: num(a.interest) + num(r.interest), principal: num(a.principal) + num(r.principal),
-        insurance: num(a.insurance) + num(r.insurance), prepayment: num(a.prepayment) + num(r.prepayment), fees: num(a.fees) + num(r.fees), balance: r.balance,
+        insurance: num(a.insurance) + num(r.insurance), prepayment: num(a.prepayment) + num(r.prepayment), fees: num(a.fees) + num(r.fees), balance: r.balance, rate: r.rate,
       })
     }
     return [...by.values()]
@@ -327,13 +406,13 @@ function Schedule({ rows }: { rows: ScheduleRow[] }) {
       <div style={{ overflowX: 'auto', maxHeight: 420 }}>
         <table className="data num">
           <thead><tr>
-            <th className="left">{monthly ? t('app.date') : t('compound.year')}</th><th>{t('loans.instalment')}</th><th>{t('loans.interest')}</th>
+            <th className="left">{monthly ? t('app.date') : t('compound.year')}</th><th>{t('loans.rate')}</th><th>{t('loans.instalment')}</th><th>{t('loans.interest')}</th>
             <th>{t('loans.principalPart')}</th><th>{t('loans.insurance')}</th><th>{t('loans.prepayment')}</th><th>{t('loans.balance')}</th>
           </tr></thead>
           <tbody>
             {lines.map((r) => (
               <tr key={r.key} className={(monthly ? r.date < now : r.key < now.slice(0, 4)) ? 'muted' : undefined}>
-                <td className="left">{r.label}</td><td>{app.fmt.money(r.instalment, undefined, 2)}</td><td>{app.fmt.money(r.interest, undefined, 2)}</td>
+                <td className="left">{r.label}</td><td>{app.fmt.pct(r.rate, false)}</td><td>{app.fmt.money(r.instalment, undefined, 2)}</td><td>{app.fmt.money(r.interest, undefined, 2)}</td>
                 <td>{app.fmt.money(r.principal, undefined, 2)}</td><td>{app.fmt.money(r.insurance, undefined, 2)}</td>
                 <td>{num(r.prepayment) ? app.fmt.money(r.prepayment, undefined, 2) : '—'}</td><td style={{ fontWeight: 500 }}>{app.fmt.money(r.balance, undefined, 2)}</td>
               </tr>
@@ -355,11 +434,14 @@ function LoanDetail({ id, properties, onChange }: { id: number; properties: Prop
   return (
     <div className="form">
       <section className="figures">
-        <div><p className="k">{t('loans.instalment')}</p><p className="v num">{app.fmt.money(l.currentInstalment, undefined, 2)}</p><p className="s num">{t('loans.plusInsurance', { amount: app.fmt.money(l.insuranceMonthly, undefined, 2) })}</p></div>
+        <div><p className="k">{t('loans.instalment')}</p><p className="v num">{app.fmt.money(l.currentInstalment, undefined, 2)}</p><p className="s num">{t('loans.plusInsurance', { amount: app.fmt.money(l.currentInsurance, undefined, 2) })}</p></div>
+        <div><p className="k">{t('loans.rate')}</p><p className="v num">{app.fmt.pct(l.currentRate, false)}</p>{num(l.currentRate) !== num(l.annualRate) && <p className="s num">{t('loans.initialRate', { rate: app.fmt.pct(l.annualRate, false) })}</p>}</div>
         <div><p className="k">{t('loans.balanceToday')}</p><p className="v num">{app.fmt.money(l.balance)}</p><p className="s">{t('loans.endsOn', { date: app.fmt.date(l.endDate, 'short') })}</p></div>
         <div><p className="k">{t('loans.totalCost')}</p><p className="v num">{app.fmt.money(l.totalCost)}</p><p className="s num">{t('loans.costSplit', { interest: app.fmt.money(l.totalInterest), insurance: app.fmt.money(l.totalInsurance) })}</p></div>
       </section>
       <LoanForm key={`f-${l.loanId}`} loan={l} properties={properties} onDone={refresh} />
+      <h3 className="section-title">{t('loans.changes')}</h3>
+      <LoanChanges loan={l} onChange={refresh} />
       <h3 className="section-title">{t('loans.prepayments')}</h3>
       <Prepayments loan={l} onChange={refresh} />
       {l.schedule && <Schedule rows={l.schedule} />}
@@ -458,10 +540,10 @@ export default function RealEstate() {
                         <td className="left name"><Link to={`/real-estate?loan=${l.loanId}`} onClick={(e) => e.stopPropagation()}>{l.name}</Link>
                           <span className="sub">{t(`loans.kinds.${l.kind}`)}{l.propertyId ? ` · ${propertyName(l.propertyId)}` : ''}{num(l.ownershipPct) !== 100 ? ` · ${t('realEstate.share', { pct: num(l.ownershipPct) })}` : ''}</span></td>
                         <td>{app.fmt.money(l.principal)}<span className="sub">{t('loans.durationYears', { years: Math.round(l.durationMonths / 12 * 10) / 10 })}</span></td>
-                        <td>{app.fmt.pct(l.annualRate, false)}</td>
-                        <td>{app.fmt.money(l.currentInstalment, undefined, 2)}{num(l.insuranceMonthly) > 0 && <span className="sub">{t('loans.plusInsurance', { amount: app.fmt.money(l.insuranceMonthly, undefined, 2) })}</span>}</td>
+                        <td>{app.fmt.pct(l.currentRate, false)}{num(l.currentRate) !== num(l.annualRate) && <span className="sub">{t('loans.initialRate', { rate: app.fmt.pct(l.annualRate, false) })}</span>}</td>
+                        <td>{app.fmt.money(l.currentInstalment, undefined, 2)}{num(l.currentInsurance) > 0 && <span className="sub">{t('loans.plusInsurance', { amount: app.fmt.money(l.currentInsurance, undefined, 2) })}</span>}</td>
                         <td style={{ fontWeight: 500 }}>{app.fmt.money(l.balance)}{num(l.ownershipPct) !== 100 && <span className="sub">{t('loans.yourShare', { amount: app.fmt.money(num(l.balance) * num(l.ownershipPct) / 100) })}</span>}</td>
-                        <td>{app.fmt.date(l.endDate, 'short')}{l.prepayments.length > 0 && <span className="sub">{t('loans.prepaymentsCount', { count: l.prepayments.length })}</span>}</td>
+                        <td>{app.fmt.date(l.endDate, 'short')}{l.changes.length > 0 && <span className="sub">{t('loans.changesCount', { count: l.changes.length })}</span>}{l.prepayments.length > 0 && <span className="sub">{t('loans.prepaymentsCount', { count: l.prepayments.length })}</span>}</td>
                         <td>{canEdit && <button className="btn ghost small danger" onClick={(e) => { e.stopPropagation(); setDeleting({ kind: 'loan', id: l.loanId, name: l.name }) }}>{t('app.delete')}</button>}</td>
                       </tr>
                     ))}

@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class RealEstateModelTest {
@@ -68,6 +69,78 @@ class RealEstateModelTest {
         val closed = LoanSchedule.schedule(p, rate, 120, start, prepayments = listOf(Prepayment(date, BigDecimal(1_000_000), PrepaymentMode.REDUCE_DURATION)))
         assertEquals(24, closed.size)
         assertEquals(0, closed.last().balance.signum())
+    }
+
+    @Test
+    fun `dated changes - duration extended in 2007, rate renegotiated in 2015`() {
+        // Mortgage of 2004: 147 760 over 240 months at 4.7 %; 264 months from 2007; 2.15 % from 2015, same end date.
+        val p = BigDecimal(147_760)
+        val s0 = LocalDate.of(2004, 7, 5)
+        val rows = LoanSchedule.schedule(
+            p, BigDecimal("0.047"), 240, s0,
+            changes = listOf(
+                LoanTermsChange(LocalDate.of(2007, 7, 5), effect = LoanChangeEffect.SET_DURATION, durationMonths = 264),
+                LoanTermsChange(LocalDate.of(2015, 7, 5), rate = BigDecimal("0.0215"), fees = BigDecimal(800)),
+            ),
+            strict = true,
+        )
+        val first = LoanSchedule.instalment(p, BigDecimal("0.047"), 240)
+        assertEquals(BigDecimal("950.83"), first)
+        assertEquals(first, rows[34].instalment)
+        // From the 36th instalment (5 July 2007): the capital due over the remaining 229 months, same rate.
+        val extended = LoanSchedule.instalment(rows[34].balance, BigDecimal("0.047"), 264 - 35)
+        assertEquals(extended, rows[35].instalment)
+        assertTrue(extended < first)
+        assertEquals(BigDecimal("0.047"), rows[130].rate)
+        // From the 132nd (5 July 2015): 2.15 % on the capital due, the end date kept, the renegotiation fees paid then.
+        assertEquals(BigDecimal("0.0215"), rows[131].rate)
+        assertEquals(LoanSchedule.instalment(rows[130].balance, BigDecimal("0.0215"), 264 - 131), rows[131].instalment)
+        assertTrue(rows[131].instalment < extended)
+        assertEquals(BigDecimal(800), rows[131].fees)
+        assertEquals(264, rows.size)
+        assertEquals(s0.plusMonths(264), rows.last().date)
+        assertEquals(0, rows.last().balance.signum())
+        assertEquals(p.setScale(2), rows.sumOf { it.principal })
+        // Cheaper than keeping 4.7 % to the end.
+        val noRenegotiation = LoanSchedule.schedule(p, BigDecimal("0.047"), 240, s0, changes = listOf(LoanTermsChange(LocalDate.of(2007, 7, 5), effect = LoanChangeEffect.SET_DURATION, durationMonths = 264)))
+        assertTrue(rows.sumOf { it.interest } < noRenegotiation.sumOf { it.interest })
+        assertEquals(264, noRenegotiation.size)
+        // The balance just before a change is the same with or without it.
+        assertEquals(noRenegotiation[130].balance, rows[130].balance)
+    }
+
+    @Test
+    fun `new instalment or kept instalment sets the duration`() {
+        val p = BigDecimal(100_000)
+        val rate = BigDecimal("0.04")
+        val base = LoanSchedule.schedule(p, rate, 120, start)
+        val date = start.plusMonths(24)
+        // A lower instalment: longer loan, the instalment as typed.
+        val lower = LoanSchedule.schedule(p, rate, 120, start, changes = listOf(LoanTermsChange(date, effect = LoanChangeEffect.SET_INSTALMENT, instalment = BigDecimal(700))), strict = true)
+        assertEquals(BigDecimal("700.00"), lower[30].instalment)
+        assertTrue(lower.size > 120, "longer: ${lower.size}")
+        assertEquals(LoanSchedule.monthsToRepay(base[22].balance, rate, BigDecimal(700))!! + 23, lower.size)
+        assertEquals(0, lower.last().balance.signum())
+        assertTrue(lower.last().instalment <= BigDecimal(700))
+        // A lower rate keeping the instalment: shorter loan.
+        val kept = LoanSchedule.schedule(p, rate, 120, start, changes = listOf(LoanTermsChange(date, rate = BigDecimal("0.02"), effect = LoanChangeEffect.KEEP_INSTALMENT)), strict = true)
+        assertEquals(base[0].instalment, kept[50].instalment)
+        assertTrue(kept.size < 120, "shorter: ${kept.size}")
+        assertEquals(0, kept.last().balance.signum())
+        // New insurance from the change.
+        val ins = LoanSchedule.schedule(p, rate, 120, start, BigDecimal(30), changes = listOf(LoanTermsChange(date, insuranceMonthly = BigDecimal(12))))
+        assertEquals(BigDecimal("30.00"), ins[22].insurance)
+        assertEquals(BigDecimal("12.00"), ins[23].insurance)
+        assertEquals(base[60].instalment, ins[60].instalment)
+        // Too low an instalment, or a duration already elapsed, is refused when strict and bent otherwise.
+        val tooLow = listOf(LoanTermsChange(date, effect = LoanChangeEffect.SET_INSTALMENT, instalment = BigDecimal(100)))
+        assertEquals("instalment_too_low", assertFailsWith<LoanChangeException> { LoanSchedule.schedule(p, rate, 120, start, changes = tooLow, strict = true) }.code)
+        assertEquals(LoanSchedule.MAX_MONTHS, LoanSchedule.schedule(p, rate, 120, start, changes = tooLow).size)
+        val elapsed = listOf(LoanTermsChange(date, effect = LoanChangeEffect.SET_DURATION, durationMonths = 12))
+        assertEquals("invalid_duration", assertFailsWith<LoanChangeException> { LoanSchedule.schedule(p, rate, 120, start, changes = elapsed, strict = true) }.code)
+        val bent = LoanSchedule.schedule(p, rate, 120, start, changes = elapsed)
+        assertEquals(24, bent.size)
+        assertEquals(0, bent.last().balance.signum())
     }
 
     @Test
