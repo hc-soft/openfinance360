@@ -105,7 +105,7 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
           <h2>{t('dash.evolution')}</h2>
           <div className="card-tools">
             <NetWorthLegend view={v} />
-            <ExpandChart title={t('dash.evolution')} zeroToggle>
+            <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
               {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
             </ExpandChart>
           </div>
@@ -120,7 +120,7 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
         <h2>{t('dash.evolution')}</h2>
         <div className="card-tools">
           <ValueLegend />
-          <ExpandChart title={t('dash.evolution')} zeroToggle>
+          <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
             {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
           </ExpandChart>
         </div>
