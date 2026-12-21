@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
@@ -9,7 +9,7 @@ import { AccountForm, BankIdentityLine, OperationForm, PositionForm, TransferFor
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
-import { Confirm, ErrorBox, Field, Loading, Modal, Tabs } from '../components/Ui'
+import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { forecastBalance, isPlainBalance, num, OP_DIGITS, today, tone } from '../lib/format'
 
@@ -23,6 +23,7 @@ export default function AccountDetail() {
   const [tab, setTab] = useState<Tab>('positions')
   const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | null>(null)
   const [showClosed, setShowClosed] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
   const positions = useGet<Position[]>(`/accounts/${id}/positions`)
   const allPositions = useGet<Position[]>('/positions')
@@ -45,10 +46,17 @@ export default function AccountDetail() {
   const forecast = forecastBalance(f.value, ops.data ?? [], today())
   return (
     <>
+      <StickyTitle anchor={titleRef}>
+        <span className="name">{a.name}</span>
+        <span className="tail">
+          <span className="num muted">{app.fmt.money(f.value, a.currency)}</span>
+          {write && <button className="btn small primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+        </span>
+      </StickyTitle>
       <header className="page-head">
         <div>
           <p className="crumb"><Link to="/accounts">{t('accounts.title')}</Link> › {app.label(a.accountTypeId)}</p>
-          <h1>{a.name}</h1>
+          <h1 ref={titleRef}>{a.name}</h1>
           <p className="subtitle">
             {[a.institution, t('accounts.holderLabel', { name: a.holderName }), a.openingDate && t('accounts.openedOn', { date: app.fmt.date(a.openingDate, 'long') }), a.currency].filter(Boolean).join(' · ')}
           </p>
@@ -146,6 +154,7 @@ export default function AccountDetail() {
           <div className="toolbar">
             <button className="btn" onClick={() => setModal('import')}>{t('app.import')}</button>
             <button className="btn" onClick={() => setModal('recurring')}>{t('ops.recurring')}</button>
+            <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
           </div>
         )}
         <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} /></section>

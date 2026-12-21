@@ -264,3 +264,23 @@ export function Collapsible({ id, storageKey, title, summary, defaultOpen = fals
     </section>
   )
 }
+
+/**
+ * Compact bar pinned to the top of the screen once the page title (anchor) has scrolled out of view, so the
+ * page's subject stays visible in long lists. It takes no room in the layout and is hidden while the title shows.
+ */
+export function StickyTitle({ anchor, children }: { anchor: RefObject<HTMLElement | null>; children: ReactNode }) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const el = anchor.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setShown(!e.isIntersecting && e.boundingClientRect.top < 0))
+    io.observe(el)
+    return () => io.disconnect()
+  }, [anchor])
+  return (
+    <div className="sticky-title" aria-hidden={!shown} inert={!shown} data-shown={shown}>
+      <div className={`sticky-title-bar${shown ? ' shown' : ''}`}>{children}</div>
+    </div>
+  )
+}
