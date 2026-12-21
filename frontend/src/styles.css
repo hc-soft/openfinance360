@@ -265,12 +265,14 @@ table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size:
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 
 /* ---------------------------------------------------------------- dialogs */
-dialog.modal { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); }
+dialog.modal { border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px); }
+/* Title and close button stay at the top: only the body scrolls. */
+dialog.modal[open] { display: flex; flex-direction: column; overflow: hidden; }
 dialog.modal.wide { width: min(900px, calc(100vw - 24px)); }
 dialog.modal::backdrop { background: rgba(15, 18, 22, 0.35); }
-.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.modal-head { flex: 0 0 auto; display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
 .modal-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
-.modal-body { padding: 20px 22px; overflow-y: auto; }
+.modal-body { flex: 1 1 auto; min-height: 0; padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain; }
 .modal-actions { display: flex; gap: 8px; }
 /* Enlarged chart: nearly the whole window, or the whole screen once in full screen. */
 dialog.modal.chart-full { width: calc(100vw - 32px); max-width: none; height: calc(100vh - 32px); max-height: none; }
