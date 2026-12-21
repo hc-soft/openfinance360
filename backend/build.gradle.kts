@@ -1,3 +1,8 @@
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.spring)
@@ -52,18 +57,22 @@ tasks.withType<Test> {
 }
 
 // Version shown in the app. A release build (CI on a v* tag) passes RELEASE_VERSION and shows "0.2.0";
-// any other build shows the base version plus the commit, e.g. "0.2.0+abc1234".
-// The commit comes from GIT_COMMIT (Docker builds) or from git itself (local builds).
+// any other build shows the base version plus its build time in UTC, e.g. "0.2.0+20261221-1130".
+// The commit, from GIT_COMMIT (Docker builds) or git itself (local builds), stays in /api/v1/version.
 val releaseVersion = providers.environmentVariable("RELEASE_VERSION").orNull?.trim()?.removePrefix("v")?.ifBlank { null }
 val gitCommit = (providers.environmentVariable("GIT_COMMIT").orNull?.trim()?.ifBlank { null }
     ?: runCatching {
         providers.exec { commandLine("git", "rev-parse", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
     }.getOrNull())?.take(7)?.ifBlank { null }
 
+val buildInstant: Instant = Instant.now().truncatedTo(ChronoUnit.MINUTES)
+val buildStamp: String = DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC).format(buildInstant)
+
 springBoot {
     buildInfo {
         properties {
-            version = releaseVersion ?: (project.version.toString() + (gitCommit?.let { "+$it" } ?: "-dev"))
+            version = releaseVersion ?: "${project.version}+$buildStamp"
+            time = buildInstant.toString()
             additional = mapOf("commit" to (gitCommit ?: ""))
         }
     }

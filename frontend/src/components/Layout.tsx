@@ -117,10 +117,12 @@ export function AppVersion() {
   const { t, i18n } = useTranslation()
   const server = useGet<VersionInfo>('/version').data
   const when = (iso?: string | null) => (iso ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '')
-  const line = (label: string, v: string, iso?: string | null) => `${label} ${v}${iso ? ` (${t('nav.versionBuilt', { date: when(iso) })})` : ''}`
-  const details = [line(t('nav.versionUi'), __APP_VERSION__, __APP_BUILD_TIME__)]
-  if (server) details.push(line(t('nav.versionServer'), server.version, server.buildTime))
-  const differs = server != null && server.version !== __APP_VERSION__
+  const line = (label: string, v: string, iso?: string | null, commit?: string | null) =>
+    `${label} ${v}${iso ? ` (${t('nav.versionBuilt', { date: when(iso) })})` : ''}${commit ? ` · ${commit}` : ''}`
+  const details = [line(t('nav.versionUi'), __APP_VERSION__, __APP_BUILD_TIME__, __APP_COMMIT__)]
+  if (server) details.push(line(t('nav.versionServer'), server.version, server.buildTime, server.commit))
+  // Interface and server are built separately, so their build times differ: compare the commits when both are known.
+  const differs = server != null && (server.commit && __APP_COMMIT__ ? server.commit !== __APP_COMMIT__ : server.version.split('+')[0] !== __APP_VERSION__.split('+')[0])
   return (
     <div className="app-version label" title={details.join('\n')}>
       {t('nav.version', { version: __APP_VERSION__ })}

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`.
+
 ### Added
 
 - **Loan changes over time** (migration V20): on a loan, dated changes apply from the first instalment on or after their date, on the capital still due: a new rate (renegotiation), a new total duration or a new instalment (rescheduling, *modulation*), a new monthly insurance, with their fees. The rate change either keeps the end date (instalment recomputed) or keeps the instalment (duration recomputed). The amortisation schedule shows the rate of each instalment; the loan shows the rate, instalment and insurance in force; projections and net worth follow the changes. Checked against a real bank schedule (2004 mortgage rescheduled in 2006 and renegotiated in 2015): every capital due matches to the cent. API: `/api/v1/loans/{id}/changes`.
