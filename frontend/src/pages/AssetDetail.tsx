@@ -7,16 +7,18 @@ import type { Asset, AssetPrice } from '../api/types'
 import { ExpandChart, PriceChart } from '../components/Charts'
 import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
+import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ProjectionSettings } from '../components/ProjectionSettings'
 import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { num, today } from '../lib/format'
+import { num, periodStart, pointsSince, today } from '../lib/format'
 
 export default function AssetDetail() {
   const id = Number(useParams().id)
   const app = useApp()
   const { t } = useTranslation()
   const nav = useNavigate()
+  const periodLabel = usePeriodLabel()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [price, setPrice] = useState<{ id?: number; priceDate: string; price: string; subscriptionPrice: string; comment: string } | null>(null)
@@ -34,7 +36,12 @@ export default function AssetDetail() {
   if (!a.data) return <Loading />
   const asset = a.data
   const canEdit = app.permissions?.role !== 'READER'
-  const points = [...(prices.data ?? [])].reverse().map((p) => ({ d: p.priceDate, p: num(p.price) }))
+  const all = [...(prices.data ?? [])].reverse().map((p) => ({ d: p.priceDate, p: num(p.price) }))
+  // Same display period as the dashboard; the last price before it is kept as the starting point.
+  const points = pointsSince(all, periodStart(app.period, app.customFrom))
+  const shownFrom = points[0]?.d ?? ''
+  const rows = (prices.data ?? []).filter((p) => p.priceDate >= shownFrom)
+  const change = points.length > 1 && points[0].p !== 0 ? points[points.length - 1].p / points[0].p - 1 : null
   return (
     <>
       <header className="page-head">
@@ -45,10 +52,10 @@ export default function AssetDetail() {
             {asset.categoryTagIds.length > 0 && <> · {asset.categoryTagIds.map((c) => app.label(c)).join(' · ')}</>}
             {asset.url && <> · <a href={asset.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{t('positions.openLink')} <Icon.external /></a></>}</p>
         </div>
-        <div className="toolbar">
+        <PeriodBar>
           {canEdit && <button className="btn" onClick={() => setEditing(true)}>{t('app.edit')}</button>}
           {canEdit && <button className="btn primary" onClick={() => setPrice({ priceDate: today(), price: '', subscriptionPrice: '', comment: '' })}>{t('assets.addPrice')}</button>}
-        </div>
+        </PeriodBar>
       </header>
       <ErrorBox error={backfill.error ?? delPrice.error ?? del.error} />
       {asset.lastFetchFailed && <div className="alert warn">{t('assets.fetchFailed')}</div>}
@@ -56,11 +63,12 @@ export default function AssetDetail() {
         <div className="card-head">
           <h2>{t('assets.prices')}</h2>
           <div className="card-tools">
+            {change != null && <span className={`small ${change > 0 ? 'gain' : change < 0 ? 'loss' : 'muted'}`}>{app.fmt.pct(change)} · {periodLabel}</span>}
             <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
             {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
           </div>
         </div>
-        {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t('assets.noPrice')}</p>}
+        {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
         {asset.priceSource !== 'MANUAL' && canEdit && (
           <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
             <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
@@ -74,7 +82,7 @@ export default function AssetDetail() {
         <table className="data num">
           <thead><tr><th>{t('app.date')}</th><th>{t('assets.price')}</th><th>{t('assets.subscriptionPrice')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>
           <tbody>
-            {(prices.data ?? []).map((p) => (
+            {rows.map((p) => (
               <tr key={p.assetPriceId}>
                 <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.number(p.price, 4)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.number(p.subscriptionPrice, 4) : ''}</td>
                 <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>

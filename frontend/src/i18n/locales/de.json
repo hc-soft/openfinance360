@@ -439,6 +439,7 @@
     "backfillDone": "{{count}} Kurse abgerufen",
     "runPrices": "Kurse jetzt aktualisieren",
     "noPrice": "Noch kein Kurs.",
+    "noPriceInPeriod": "Nicht genug Kurse in diesem Zeitraum.",
     "positions_one": "In {{count}} Position gehalten",
     "positions": "In {{count}} Positionen gehalten",
     "filters": "Filter",

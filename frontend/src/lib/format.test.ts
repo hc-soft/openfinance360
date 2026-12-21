@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, tone, UNIT_PRICE_DIGITS } from './format'
+import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, periodStart, pointsSince, tone, UNIT_PRICE_DIGITS } from './format'
 
 describe('makeFmt', () => {
   const en = makeFmt('en', 'EUR', false)
@@ -75,5 +75,36 @@ describe('history to import from the bank', () => {
     expect(historyFrom('ALL', '', now)).toBe('1900-01-01')
     expect(historyFrom('DATE', '2024-01-01', now)).toBe('2024-01-01')
     expect(historyFrom('DATE', '', now)).toBeNull()
+  })
+})
+
+describe('periodStart', () => {
+  it('matches the server baselines', () => {
+    expect(periodStart('1D', '', '2026-03-01')).toBe('2026-02-28')
+    expect(periodStart('1W', '', '2026-12-21')).toBe('2026-12-14')
+    expect(periodStart('1M', '', '2026-03-31')).toBe('2026-02-28')
+    expect(periodStart('3M', '', '2026-01-15')).toBe('2025-10-15')
+    expect(periodStart('YTD', '', '2026-12-21')).toBe('2025-12-31')
+    expect(periodStart('1Y', '', '2024-02-29')).toBe('2023-02-28')
+    expect(periodStart('10Y', '', '2026-12-21')).toBe('2016-12-21')
+    expect(periodStart('ALL', '', '2026-12-21')).toBeNull()
+  })
+  it('starts a custom period on its chosen day', () => {
+    expect(periodStart('custom', '2026-01-01', '2026-12-21')).toBe('2025-12-31')
+  })
+})
+
+describe('pointsSince', () => {
+  const pts = [{ d: '2026-01-05' }, { d: '2026-02-02' }, { d: '2026-03-02' }]
+  it('keeps the last point before the start as the baseline', () => {
+    expect(pointsSince(pts, '2026-02-10').map((p) => p.d)).toEqual(['2026-02-02', '2026-03-02'])
+    expect(pointsSince(pts, '2026-02-02').map((p) => p.d)).toEqual(['2026-02-02', '2026-03-02'])
+  })
+  it('keeps everything when the period is longer than the history', () => {
+    expect(pointsSince(pts, '2020-01-01')).toEqual(pts)
+    expect(pointsSince(pts, null)).toEqual(pts)
+  })
+  it('keeps the last known point when nothing is newer', () => {
+    expect(pointsSince(pts, '2026-06-01').map((p) => p.d)).toEqual(['2026-03-02'])
   })
 })
