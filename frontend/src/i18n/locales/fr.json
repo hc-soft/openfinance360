@@ -439,6 +439,7 @@
     "backfillDone": "{{count}} cours récupérés",
     "runPrices": "Mettre à jour les cours",
     "noPrice": "Aucun cours pour l'instant.",
+    "noPriceInPeriod": "Pas assez de cours sur cette période.",
     "positions_one": "Détenu dans {{count}} ligne",
     "positions": "Détenu dans {{count}} lignes",
     "filters": "Filtres",

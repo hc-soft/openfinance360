@@ -439,6 +439,7 @@
     "backfillDone": "{{count}} precios recuperados",
     "runPrices": "Actualizar precios ahora",
     "noPrice": "Aún no hay precios.",
+    "noPriceInPeriod": "No hay suficientes cotizaciones en este periodo.",
     "positions_one": "En {{count}} posición",
     "positions": "En {{count}} posiciones",
     "filters": "Filtros",

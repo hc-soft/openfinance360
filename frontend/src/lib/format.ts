@@ -77,3 +77,44 @@ export function historyFrom(choice: string, date: string, now = new Date()): str
   const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - Number(choice), now.getDate()))
   return d.toISOString().slice(0, 10)
 }
+
+/** [iso] (yyyy-mm-dd) moved by whole years, months and days; the day is clamped to the month's end, as java.time does. */
+function shiftDate(iso: string, years: number, months: number, days = 0): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const total = y * 12 + (m - 1) + years * 12 + months
+  const ny = Math.floor(total / 12), nm = total % 12
+  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(ny, nm, Math.min(d, last) + days)).toISOString().slice(0, 10)
+}
+
+/**
+ * Baseline date of a display period, as the server computes it: the period covers the days after it.
+ * Null = since the beginning. A custom period starts on [customFrom], so its baseline is the day before.
+ */
+export function periodStart(period: string, customFrom: string, day = today()): string | null {
+  switch (period) {
+    case 'custom': return customFrom ? shiftDate(customFrom, 0, 0, -1) : null
+    case '1D': return shiftDate(day, 0, 0, -1)
+    case '1W': return shiftDate(day, 0, 0, -7)
+    case '1M': return shiftDate(day, 0, -1)
+    case '3M': return shiftDate(day, 0, -3)
+    case '6M': return shiftDate(day, 0, -6)
+    case 'YTD': return `${Number(day.slice(0, 4)) - 1}-12-31`
+    case '1Y': return shiftDate(day, -1, 0)
+    case '3Y': return shiftDate(day, -3, 0)
+    case '5Y': return shiftDate(day, -5, 0)
+    case '10Y': return shiftDate(day, -10, 0)
+    default: return null
+  }
+}
+
+/**
+ * Dated points (oldest first) shown for a period starting after [start]: the last point on or before
+ * [start] is kept as the baseline, so the line begins at the period's opening value.
+ */
+export function pointsSince<T extends { d: string }>(points: T[], start: string | null): T[] {
+  if (start == null) return points
+  const first = points.findIndex((p) => p.d > start)
+  if (first < 0) return points.length ? [points[points.length - 1]] : []
+  return points.slice(Math.max(0, first - 1))
+}

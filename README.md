@@ -101,6 +101,9 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
 
+**Prices**
+- An asset's **price history follows the display period** chosen on the dashboard (1D to All, or since a date), with the change over the period.
+
 **Net worth**
 - **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
 - **Dashboard in net worth, gross wealth or financial wealth**: properties added, capital still due on loans deducted.
