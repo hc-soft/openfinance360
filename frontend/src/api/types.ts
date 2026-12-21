@@ -249,11 +249,18 @@ export interface Property {
   currentValue: Dec | null; currentValueDate: string | null; heldValue: Dec | null; loanBalance: Dec; rental: RentalFigures | null
 }
 export interface LoanPrepayment { loanPrepaymentId: number; prepaymentDate: string; amount: Dec; mode: PrepaymentMode; fees: Dec; comment: string | null }
-export interface ScheduleRow { number: number; date: string; instalment: Dec; interest: Dec; principal: Dec; insurance: Dec; prepayment: Dec; fees: Dec; balance: Dec }
+export type LoanChangeEffect = 'KEEP_END_DATE' | 'KEEP_INSTALMENT' | 'SET_DURATION' | 'SET_INSTALMENT'
+export const LOAN_CHANGE_EFFECTS: LoanChangeEffect[] = ['KEEP_END_DATE', 'KEEP_INSTALMENT', 'SET_DURATION', 'SET_INSTALMENT']
+export interface LoanChange {
+  loanChangeId: number; changeDate: string; annualRate: Dec | null; effect: LoanChangeEffect; durationMonths: number | null
+  instalment: Dec | null; insuranceMonthly: Dec | null; fees: Dec; comment: string | null
+}
+export interface ScheduleRow { number: number; date: string; instalment: Dec; interest: Dec; principal: Dec; insurance: Dec; prepayment: Dec; fees: Dec; balance: Dec; rate: Dec }
 export interface Loan {
   loanId: number; name: string; kind: LoanKind; propertyId: number | null; principal: Dec; annualRate: Dec; durationMonths: number; startDate: string
   insuranceMonthly: Dec; ownershipPct: Dec; paymentPositionId: number | null; comment: string | null; prepayments: LoanPrepayment[]
-  instalment: Dec; currentInstalment: Dec; endDate: string; balance: Dec; totalInterest: Dec; totalInsurance: Dec; totalCost: Dec
+  changes: LoanChange[]
+  instalment: Dec; currentInstalment: Dec; currentRate: Dec; currentInsurance: Dec; endDate: string; balance: Dec; totalInterest: Dec; totalInsurance: Dec; totalCost: Dec
   schedule?: ScheduleRow[] | null
 }
 

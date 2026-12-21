@@ -67,6 +67,32 @@ class RealEstateIT : IntegrationTest() {
         assertTrue(withPre["schedule"].size() < 240)
         post(admin, "/api/v1/loans/$loanId/prepayments", mapOf("prepaymentDate" to "2000-01-01", "amount" to "1"), 400)
 
+        // Dated changes: a 2004 mortgage extended to 264 months in 2007, then renegotiated at 2.15 % in 2015.
+        val hab = post(admin, "/api/v1/loans", mapOf(
+            "name" to "Prêt Hab", "kind" to "MORTGAGE", "principal" to "147760", "annualRate" to "0.047", "durationMonths" to 240, "startDate" to "2004-07-05",
+        ), 201)
+        val habId = hab["loanId"].asLong()
+        assertEquals(240, hab["schedule"].size())
+        post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2007-07-05", "effect" to "SET_DURATION", "durationMonths" to 264), 201)
+        val renegotiated = post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2015-07-05", "annualRate" to "0.0215", "effect" to "KEEP_END_DATE"), 201)
+        assertEquals(264, renegotiated["schedule"].size())
+        assertEquals("2026-07-05", renegotiated["endDate"].asText())
+        assertEquals(2, renegotiated["changes"].size())
+        assertEquals(BigDecimal("0.0215"), dec(renegotiated["currentRate"]))
+        assertEquals(BigDecimal("0.0215"), dec(renegotiated["schedule"][131]["rate"]))
+        assertTrue(dec(renegotiated["currentInstalment"]) < dec(renegotiated["instalment"]))
+        // Refused: a duration already elapsed, an instalment below the interest, two changes on one day, an empty change.
+        post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2010-01-05", "effect" to "SET_DURATION", "durationMonths" to 24), 400)
+        post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2010-01-05", "effect" to "SET_INSTALMENT", "instalment" to "100"), 400)
+        post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2015-07-05", "annualRate" to "0.02"), 400)
+        post(admin, "/api/v1/loans/$habId/changes", mapOf("changeDate" to "2012-07-05"), 400)
+        val changeId = renegotiated["changes"][1]["loanChangeId"].asLong()
+        put(admin, "/api/v1/loans/$habId/changes/$changeId", mapOf("changeDate" to "2015-07-05", "annualRate" to "0.0215", "effect" to "KEEP_INSTALMENT"))
+        assertTrue(get(admin, "/api/v1/loans/$habId")["schedule"].size() < 264)
+        delete(admin, "/api/v1/loans/$habId/changes/$changeId")
+        assertEquals(1, get(admin, "/api/v1/loans/$habId")["changes"].size())
+        delete(admin, "/api/v1/loans/$habId")
+
         val r = get(admin, "/api/v1/projection?years=12")
         assertEquals(listOf(5, 10, 12), r["horizons"].values().map { it.asInt() }.toList())
         val pts = central(r)

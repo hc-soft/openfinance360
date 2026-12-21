@@ -105,6 +105,16 @@ data class PropertyRequest(
 data class LoanPrepayment(val loanPrepaymentId: Long, val prepaymentDate: LocalDate, val amount: BigDecimal, val mode: PrepaymentMode, val fees: BigDecimal, val comment: String?)
 data class LoanPrepaymentRequest(val prepaymentDate: LocalDate, val amount: BigDecimal, val mode: PrepaymentMode = PrepaymentMode.REDUCE_DURATION, val fees: BigDecimal = BigDecimal.ZERO, val comment: String? = null)
 
+data class LoanChange(
+    val loanChangeId: Long, val changeDate: LocalDate, val annualRate: BigDecimal?, val effect: LoanChangeEffect, val durationMonths: Int?,
+    val instalment: BigDecimal?, val insuranceMonthly: BigDecimal?, val fees: BigDecimal, val comment: String?,
+)
+data class LoanChangeRequest(
+    val changeDate: LocalDate, val annualRate: BigDecimal? = null, val effect: LoanChangeEffect = LoanChangeEffect.KEEP_END_DATE,
+    val durationMonths: Int? = null, val instalment: BigDecimal? = null, val insuranceMonthly: BigDecimal? = null,
+    val fees: BigDecimal = BigDecimal.ZERO, val comment: String? = null,
+)
+
 data class Loan(
     val loanId: Long,
     val name: String,
@@ -119,10 +129,15 @@ data class Loan(
     val paymentPositionId: Long?,
     val comment: String?,
     val prepayments: List<LoanPrepayment>,
+    /** Dated changes of rate, duration, instalment or insurance. */
+    val changes: List<LoanChange>,
     /** Instalment without insurance, at the start. */
     val instalment: BigDecimal,
-    /** Instalment due now (after early repayments that lower it). */
+    /** Instalment due now (after early repayments and changes). */
     val currentInstalment: BigDecimal,
+    /** Rate and monthly insurance in force now (after changes). */
+    val currentRate: BigDecimal,
+    val currentInsurance: BigDecimal,
     /** Date of the last instalment, early repayments included. */
     val endDate: LocalDate,
     /** Capital still due today, for the whole loan. */
@@ -182,12 +197,14 @@ class RealEstateService(
     internal data class LoanRow(
         val id: Long, val name: String, val kind: LoanKind, val propertyId: Long?, val principal: BigDecimal, val annualRate: BigDecimal,
         val months: Int, val start: LocalDate, val insuranceMonthly: BigDecimal, val ownershipPct: BigDecimal, val paymentPositionId: Long?,
-        val comment: String?, val prepayments: List<LoanPrepayment>,
+        val comment: String?, val prepayments: List<LoanPrepayment>, val changes: List<LoanChange> = emptyList(),
     ) {
         val share get() = ownershipPct.toDouble() / 100
-        val schedule by lazy {
-            LoanSchedule.schedule(principal, annualRate, months, start, insuranceMonthly, prepayments.map { Prepayment(it.prepaymentDate, it.amount, it.mode, it.fees) })
-        }
+        fun computeSchedule(strict: Boolean): List<ScheduleRow> = LoanSchedule.schedule(
+            principal, annualRate, months, start, insuranceMonthly, prepayments.map { Prepayment(it.prepaymentDate, it.amount, it.mode, it.fees) },
+            changes.map { LoanTermsChange(it.changeDate, it.annualRate, it.effect, it.durationMonths, it.instalment, it.insuranceMonthly, it.fees) }, strict,
+        )
+        val schedule: List<ScheduleRow> by lazy { computeSchedule(false) }
         fun balanceOn(d: LocalDate) = LoanSchedule.balanceOn(d, start, principal, schedule)
     }
 
@@ -214,12 +231,19 @@ class RealEstateService(
                 rs.getBigDecimal("fees"), rs.getString("comment"),
             )
         }.list().groupBy({ it.first }, { it.second })
+        val changes = jdbc.sql("select * from loan_change where workspace_id = ? order by change_date").param(workspaceId).query { rs, _ ->
+            rs.getLong("loan_id") to LoanChange(
+                rs.getLong("loan_change_id"), rs.date("change_date"), rs.decimalOrNull("annual_rate"), LoanChangeEffect.valueOf(rs.getString("effect")),
+                rs.getInt("duration_months").takeUnless { rs.wasNull() }, rs.decimalOrNull("instalment"), rs.decimalOrNull("insurance_monthly"),
+                rs.getBigDecimal("fees"), rs.getString("comment"),
+            )
+        }.list().groupBy({ it.first }, { it.second })
         return jdbc.sql("select * from loan where workspace_id = ? order by start_date, name").param(workspaceId).query { rs, _ ->
             val id = rs.getLong("loan_id")
             LoanRow(
                 id, rs.getString("name"), LoanKind.valueOf(rs.getString("kind")), rs.longOrNull("property_id"), rs.getBigDecimal("principal"),
                 rs.getBigDecimal("annual_rate"), rs.getInt("duration_months"), rs.date("start_date"), rs.getBigDecimal("insurance_monthly"),
-                rs.getBigDecimal("ownership_pct"), rs.longOrNull("payment_position_id"), rs.getString("comment"), pre[id].orEmpty(),
+                rs.getBigDecimal("ownership_pct"), rs.longOrNull("payment_position_id"), rs.getString("comment"), pre[id].orEmpty(), changes[id].orEmpty(),
             )
         }.list()
     }
@@ -264,12 +288,13 @@ class RealEstateService(
     private fun toLoan(l: LoanRow, today: LocalDate, withSchedule: Boolean): Loan {
         val s = l.schedule
         val first = LoanSchedule.instalment(l.principal, l.annualRate, l.months)
-        val current = s.firstOrNull { it.date.isAfter(today) }?.instalment ?: s.lastOrNull()?.instalment ?: first
+        val currentRow = s.firstOrNull { it.date.isAfter(today) } ?: s.lastOrNull()
+        val current = currentRow?.instalment ?: first
         val interest = s.sumOf { it.interest }
         val insurance = s.sumOf { it.insurance }
         return Loan(
             l.id, l.name, l.kind, l.propertyId, l.principal, l.annualRate, l.months, l.start, l.insuranceMonthly, l.ownershipPct, l.paymentPositionId,
-            l.comment, l.prepayments, first, current, s.lastOrNull()?.date ?: l.start.plusMonths(l.months.toLong()), l.balanceOn(today),
+            l.comment, l.prepayments, l.changes, first, current, currentRow?.rate ?: l.annualRate, currentRow?.insurance ?: l.insuranceMonthly, s.lastOrNull()?.date ?: l.start.plusMonths(l.months.toLong()), l.balanceOn(today),
             interest, insurance, interest + insurance + s.sumOf { it.fees }, if (withSchedule) s else null,
         )
     }
@@ -409,7 +434,61 @@ class RealEstateService(
                 id
             }
         } catch (e: org.springframework.dao.DuplicateKeyException) { duplicate(e) }
+        checkSchedule(ws, newId)
         return loan(ws, newId)
+    }
+
+    /** Rejects (and so rolls back) what would make a dated change impossible: a duration over 600 months, an instalment below the interest. */
+    private fun checkSchedule(ws: Ws, loanId: Long, changeDate: LocalDate? = null) {
+        val l = loanRows(ws.workspaceId).firstOrNull { it.id == loanId } ?: throw NotFoundException("Loan")
+        val rows = try { l.computeSchedule(strict = true) } catch (e: LoanChangeException) { throw BadRequestException(e.code, e.message ?: e.code).also { it.initCause(e) } }
+        val end = rows.lastOrNull()?.date
+        if (changeDate != null && end != null && changeDate.isAfter(end)) throw BadRequestException("invalid_date", "The loan is repaid on $end, before the change")
+    }
+
+    @Transactional
+    fun saveChange(ws: Ws, loanId: Long, changeId: Long?, req: LoanChangeRequest): Loan {
+        ws.requireNotReader()
+        val l = loanRows(ws.workspaceId).firstOrNull { it.id == loanId } ?: throw NotFoundException("Loan")
+        if (!req.changeDate.isAfter(l.start)) throw BadRequestException("invalid_date", "A change comes after the start of the loan")
+        req.annualRate?.let { if (it.signum() < 0 || it >= BigDecimal.ONE) throw BadRequestException("invalid_rate", "The rate must be between 0 and 100 %") }
+        req.insuranceMonthly?.let { checkAmount(it, "insuranceMonthly") }
+        checkAmount(req.fees, "fees")
+        val duration = if (req.effect == LoanChangeEffect.SET_DURATION) {
+            req.durationMonths?.takeIf { it in 1..LoanSchedule.MAX_MONTHS } ?: throw BadRequestException("invalid_duration", "The duration must be between 1 and 600 months")
+        } else null
+        val instalment = if (req.effect == LoanChangeEffect.SET_INSTALMENT) {
+            req.instalment?.takeIf { it.signum() > 0 } ?: throw BadRequestException("invalid_instalment", "The instalment must be positive")
+        } else null
+        if (req.annualRate == null && req.insuranceMonthly == null && req.effect in setOf(LoanChangeEffect.KEEP_END_DATE, LoanChangeEffect.KEEP_INSTALMENT)) {
+            throw BadRequestException("empty_change", "Give a new rate, duration, instalment or insurance")
+        }
+        val args = arrayOf<Any?>(req.changeDate, req.annualRate, req.effect.name, duration, instalment, req.insuranceMonthly, req.fees, req.comment?.ifBlank { null })
+        try {
+            if (changeId == null) {
+                jdbc.sql(
+                    "insert into loan_change (workspace_id, loan_id, change_date, annual_rate, effect, duration_months, instalment, insurance_monthly, fees, comment, created_by, updated_by) " +
+                        "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ).args(ws.workspaceId, loanId, *args, ws.actor, ws.actor).update()
+            } else {
+                val n = jdbc.sql(
+                    "update loan_change set change_date = ?, annual_rate = ?, effect = ?, duration_months = ?, instalment = ?, insurance_monthly = ?, fees = ?, comment = ?, " +
+                        "updated_at = now(), updated_by = ? where loan_change_id = ? and loan_id = ? and workspace_id = ?",
+                ).args(*args, ws.actor, changeId, loanId, ws.workspaceId).update()
+                if (n == 0) throw NotFoundException("Change")
+            }
+        } catch (e: org.springframework.dao.DuplicateKeyException) {
+            throw BadRequestException("duplicate_change", "A change already exists on that date").also { it.initCause(e) }
+        }
+        checkSchedule(ws, loanId, req.changeDate)
+        return loan(ws, loanId)
+    }
+
+    @Transactional
+    fun deleteChange(ws: Ws, loanId: Long, changeId: Long) {
+        ws.requireNotReader()
+        val n = jdbc.sql("delete from loan_change where loan_change_id = ? and loan_id = ? and workspace_id = ?").args(changeId, loanId, ws.workspaceId).update()
+        if (n == 0) throw NotFoundException("Change")
     }
 
     @Transactional
@@ -516,4 +595,15 @@ class RealEstateController(private val service: RealEstateService) {
     @DeleteMapping("/api/v1/loans/{id}/prepayments/{prepaymentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun deletePrepayment(ws: Ws, @PathVariable id: Long, @PathVariable prepaymentId: Long) = service.deletePrepayment(ws, id, prepaymentId)
+
+    @PostMapping("/api/v1/loans/{id}/changes")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun addChange(ws: Ws, @PathVariable id: Long, @RequestBody req: LoanChangeRequest) = service.saveChange(ws, id, null, req)
+
+    @PutMapping("/api/v1/loans/{id}/changes/{changeId}")
+    fun updateChange(ws: Ws, @PathVariable id: Long, @PathVariable changeId: Long, @RequestBody req: LoanChangeRequest) = service.saveChange(ws, id, changeId, req)
+
+    @DeleteMapping("/api/v1/loans/{id}/changes/{changeId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteChange(ws: Ws, @PathVariable id: Long, @PathVariable changeId: Long) = service.deleteChange(ws, id, changeId)
 }
