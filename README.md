@@ -101,6 +101,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
 - An account with **a single position** (current account, Livret A…) shows its operations, rates and DCA plan directly on the account page.
+- Operations lists show each **operation type as an icon** (name in the tooltip), and the position column only when there are several.
 
 **Prices**
 - The asset list shows each asset's **price change over the display period**, chosen as on the dashboard.
