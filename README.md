@@ -124,6 +124,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Fees**: management fee on units of account of a contract and ongoing charges (TER) of a fund or ETF, taken from the projected value.
 
 **Interface**
+- **Total gain in amount and in %** of the net deposits: dashboard key figure, gain per position and detailed view.
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
 - **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.

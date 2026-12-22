@@ -153,6 +153,7 @@
     "twr": "Rentabilidad ponderada en el tiempo · {{period}}",
     "twrHint": "Sin el efecto de las aportaciones",
     "totalGain": "Ganancia total",
+    "totalGainPctHint": "Ganancia total ÷ aportaciones netas (aportaciones − retiradas)",
     "evolution": "Evolución del valor",
     "value": "Valor",
     "cumulativeGain": "Ganancia acumulada",

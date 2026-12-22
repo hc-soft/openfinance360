@@ -153,6 +153,7 @@
     "twr": "Zeitgewichtete Rendite · {{period}}",
     "twrHint": "Ohne Effekt der Einzahlungen",
     "totalGain": "Gesamtgewinn",
+    "totalGainPctHint": "Gesamtgewinn ÷ Nettoeinzahlungen (Einzahlungen − Auszahlungen)",
     "evolution": "Wertentwicklung",
     "value": "Wert",
     "cumulativeGain": "Kumulierter Gewinn",

@@ -71,7 +71,7 @@ export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView 
       <div>
         <p className="k">{t('dash.totalGain')}</p>
         <p className={`v num ${tone(s.totalGain)}`}>{fmt.signedMoney(s.totalGain, s.currency)}</p>
-        <p className={`s num ${tone(s.totalGainPct)}`}>{fmt.pct(s.totalGainPct)}</p>
+        <p className={`s num ${tone(s.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{fmt.pct(s.totalGainPct)}</p>
       </div>
       {num(s.estimatedInterest) > 0 && (
         <div>
