@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
 import { BankDetailsPanel } from '../components/BankDetails'
-import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
+import { ExpandChart, useTrendMode, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
@@ -42,6 +42,7 @@ export default function AccountDetail() {
   const sole = solePosition(positions.data ?? [])
   const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
   const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  const trend = useTrendMode(acc.data?.account.trendMode)
   useShortcut('n', () => setModal('op'), acc.data?.account.access === 'WRITE' && (positions.data?.length ?? 0) > 0)
   if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
   if (!acc.data || !positions.data) return <Loading />
@@ -143,13 +144,13 @@ export default function AccountDetail() {
             <div className="card-head">
               <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
               <div className="card-tools">
-                <ValueLegend balanceOnly={plain} />
-                <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trendToggle>
-                  {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
+                <ValueLegend trend={trend} balanceOnly={plain} />
+                <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trend={trend}>
+                  {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend trend={trend} balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} trend={trend} height={h} balanceOnly={plain} /></>}
                 </ExpandChart>
               </div>
             </div>
-            <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
+            <ValueChart points={series.data as unknown as SeriesPoint[]} trend={trend} height={200} balanceOnly={plain} />
           </section>
         </ChartZoom>
       )}

@@ -14,7 +14,6 @@
     "exitFullscreen": "Salir de pantalla completa",
     "yAxisFromZero": "Empezar el eje en cero",
     "showTrend": "Mostrar la tendencia",
-    "showTrendHint": "Línea de tendencia: media móvil sobre una décima parte del periodo mostrado, para ver la evolución sin las variaciones diarias",
     "trend": "Tendencia",
     "resetZoom": "Restablecer el zoom",
     "confirmDelete": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
@@ -496,6 +495,26 @@
     "newHolder": "Nuevo titular",
     "editHolder": "Editar titular",
     "linkedUser": "Usuario vinculado"
+  },
+  "trend": {
+    "label": "Línea de tendencia de los gráficos",
+    "inherited": "Como el espacio ({{mode}})",
+    "workspaceHint": "Más o menos cercana a la curva. Cada cuenta y cada activo puede tener su propio ajuste.",
+    "accountHint": "En el gráfico de valor de esta cuenta.",
+    "assetHint": "En el gráfico de precios de este activo.",
+    "modes": {
+      "SHORT": "Corto plazo (una décima parte del periodo)",
+      "MEDIUM": "Medio plazo (un cuarto del periodo)",
+      "LONG": "Largo plazo (la mitad del periodo)",
+      "LINEAR": "Línea recta",
+      "OFF": "Sin tendencia"
+    },
+    "hints": {
+      "SHORT": "Tendencia a corto plazo, suavizada sobre una décima parte del periodo mostrado",
+      "MEDIUM": "Tendencia a medio plazo, suavizada sobre un cuarto del periodo mostrado",
+      "LONG": "Tendencia a largo plazo, suavizada sobre la mitad del periodo mostrado",
+      "LINEAR": "Tendencia en línea recta sobre todo el periodo mostrado"
+    }
   },
   "params": {
     "title": "Ajustes",

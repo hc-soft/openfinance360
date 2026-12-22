@@ -14,7 +14,6 @@
     "exitFullscreen": "Vollbild beenden",
     "yAxisFromZero": "Achse bei null beginnen",
     "showTrend": "Trend anzeigen",
-    "showTrendHint": "Trendlinie: gleitender Durchschnitt über ein Zehntel des angezeigten Zeitraums, um die Entwicklung ohne die täglichen Schwankungen zu sehen",
     "trend": "Trend",
     "resetZoom": "Zoom zurücksetzen",
     "confirmDelete": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -496,6 +495,26 @@
     "newHolder": "Neuer Inhaber",
     "editHolder": "Inhaber bearbeiten",
     "linkedUser": "Verknüpfter Benutzer"
+  },
+  "trend": {
+    "label": "Trendlinie der Diagramme",
+    "inherited": "Wie der Bereich ({{mode}})",
+    "workspaceHint": "Mehr oder weniger nah an der Kurve. Jedes Konto und jede Anlage kann eine eigene Einstellung haben.",
+    "accountHint": "Im Wertdiagramm dieses Kontos.",
+    "assetHint": "Im Kursdiagramm dieser Anlage.",
+    "modes": {
+      "SHORT": "Kurzfristig (ein Zehntel des Zeitraums)",
+      "MEDIUM": "Mittelfristig (ein Viertel des Zeitraums)",
+      "LONG": "Langfristig (die Hälfte des Zeitraums)",
+      "LINEAR": "Gerade Linie",
+      "OFF": "Kein Trend"
+    },
+    "hints": {
+      "SHORT": "Kurzfristiger Trend, geglättet über ein Zehntel des angezeigten Zeitraums",
+      "MEDIUM": "Mittelfristiger Trend, geglättet über ein Viertel des angezeigten Zeitraums",
+      "LONG": "Langfristiger Trend, geglättet über die Hälfte des angezeigten Zeitraums",
+      "LINEAR": "Trend als gerade Linie über den ganzen angezeigten Zeitraum"
+    }
   },
   "params": {
     "title": "Einstellungen",

@@ -18,6 +18,7 @@ data class Workspace(
     val socialChargesRate: BigDecimal,
     val closedPositionThreshold: BigDecimal,
     val enabledPriceConnectors: List<String>,
+    val trendMode: TrendMode,
 )
 
 data class WorkspaceSettings(
@@ -28,6 +29,8 @@ data class WorkspaceSettings(
     val socialChargesRate: BigDecimal,
     val closedPositionThreshold: BigDecimal,
     val enabledPriceConnectors: List<String>,
+    /** Trend line of the charts; null keeps the current one. */
+    val trendMode: TrendMode? = null,
 )
 
 @Service
@@ -41,6 +44,7 @@ class WorkspaceService(private val jdbc: JdbcClient) {
         rs.getLong("workspace_id"), rs.getString("name"), rs.getString("default_currency"), rs.getString("default_locale"),
         rs.getString("timezone"), rs.getBigDecimal("social_charges_rate"), rs.getBigDecimal("closed_position_threshold"),
         rs.getString("enabled_price_connectors").split(',').map { it.trim() }.filter { it.isNotEmpty() },
+        TrendMode.valueOf(rs.getString("trend_mode")),
     )
 
     /** Creates a workspace with its own copy of the lists, the default currencies, the predefined asset types and an admin. */
@@ -99,10 +103,10 @@ class WorkspaceService(private val jdbc: JdbcClient) {
     fun update(id: Long, s: WorkspaceSettings, actor: String): Workspace {
         val n = jdbc.sql(
             """update workspace set name = ?, default_currency = ?, default_locale = ?, timezone = ?, social_charges_rate = ?,
-               closed_position_threshold = ?, enabled_price_connectors = ?, updated_at = now(), updated_by = ? where workspace_id = ?""",
+               closed_position_threshold = ?, enabled_price_connectors = ?, trend_mode = coalesce(?, trend_mode), updated_at = now(), updated_by = ? where workspace_id = ?""",
         ).args(
             s.name, s.defaultCurrency, s.defaultLocale, s.timezone, s.socialChargesRate, s.closedPositionThreshold,
-            s.enabledPriceConnectors.joinToString(","), actor, id,
+            s.enabledPriceConnectors.joinToString(","), s.trendMode?.name, actor, id,
         ).update()
         if (n == 0) throw NotFoundException("Workspace")
         return get(id)
