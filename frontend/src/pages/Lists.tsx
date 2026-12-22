@@ -9,6 +9,7 @@ import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
 import AssetTypes from './AssetTypes'
 import Categories from './Categories'
+import { Button, IconButton } from '../components/Button'
 
 const TABS = ['ACCOUNT_TYPE', 'ASSET_CLASS', 'ASSET_TYPES', 'FAMILY', 'TAG_DIMENSION', 'TAG', 'OPERATION_TYPE', 'OPERATION_CATEGORIES', 'EXPENSE_FAMILY', 'CURRENCY'] as const
 type Tab = (typeof TABS)[number]
@@ -62,14 +63,14 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
               {type === 'ACCOUNT_TYPE' && <td>{v.attributes.categories ? '✓' : ''}</td>}
               <td>{v.active ? '✓' : ''}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{admin && <>
-                <button className="btn ghost small" onClick={() => setEditing(v)}>{t('app.edit')}</button>
-                {!v.system && <button className="btn ghost small danger" onClick={() => del.mutate(v.listValueId)}>{t('app.delete')}</button>}</>}
+                <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(v)} />
+                {!v.system && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.listValueId)} />}</>}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {admin && <div style={{ padding: '12px 20px' }}><button className="btn small" onClick={() => setEditing({ code: '', labels: {}, attributes: {}, active: true, sortOrder: (values.length + 1) * 10, parentId: isTag ? dimensions[0]?.listValueId : null })}>+ {t('lists.new')}</button></div>}
+      {admin && <div style={{ padding: '12px 20px' }}><Button icon="plus" small onClick={() => setEditing({ code: '', labels: {}, attributes: {}, active: true, sortOrder: (values.length + 1) * 10, parentId: isTag ? dimensions[0]?.listValueId : null })}>{t('lists.new')}</Button></div>}
       <Modal title={t(`lists.${type}`)} open={editing != null} onClose={() => setEditing(null)}>
         {editing && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
@@ -126,11 +127,11 @@ function Currencies({ admin }: { admin: boolean }) {
         <tbody>
           {(q.data ?? []).map((c) => (
             <tr key={c.currencyId}><td className="name">{c.code}</td><td>{c.symbol}</td><td>{c.decimals}</td><td>{c.active ? '✓' : ''}</td>
-              <td>{admin && <button className="btn ghost small" onClick={() => setEditing(c)}>{t('app.edit')}</button>}</td></tr>
+              <td>{admin && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(c)} />}</td></tr>
           ))}
         </tbody>
       </table>
-      {admin && <div style={{ padding: '12px 20px' }}><button className="btn small" onClick={() => setEditing({ code: '', symbol: '', decimals: 2, active: true })}>+ {t('lists.new')}</button></div>}
+      {admin && <div style={{ padding: '12px 20px' }}><Button icon="plus" small onClick={() => setEditing({ code: '', symbol: '', decimals: 2, active: true })}>{t('lists.new')}</Button></div>}
       <Modal title={t('lists.CURRENCY')} open={editing != null} onClose={() => setEditing(null)}>
         {editing && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>

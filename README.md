@@ -124,6 +124,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 **Interface**
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
+- **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.
 
 ### Roadmap
 

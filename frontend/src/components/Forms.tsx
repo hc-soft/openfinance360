@@ -8,6 +8,7 @@ import { num, today } from '../lib/format'
 import { AmountInput } from './AmountInput'
 import { ErrorBox, Field, FormActions, InOut } from './Ui'
 import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
+import { Button } from './Button'
 
 /** Active categories (TAG_DIMENSION) and their active values (TAG), in list order. */
 export function useCategories() {
@@ -504,7 +505,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       </div>
       {!operation && (
         <div className="next-operation">
-          <button type="button" className="btn small" aria-keyshortcuts="Control+Enter" disabled={save.isPending} onClick={() => submit(true)}>{t('ops.saveAndNext')} <kbd>Ctrl+↵</kbd></button>
+          <Button icon="next" small type="button" aria-keyshortcuts="Control+Enter" disabled={save.isPending} onClick={() => submit(true)}>{t('ops.saveAndNext')} <kbd>Ctrl+↵</kbd></Button>
           <span className="small muted" role="status">{recorded ? t('ops.recordedNext') : ''}</span>
         </div>
       )}

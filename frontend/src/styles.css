@@ -141,7 +141,7 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 /* ---------------------------------------------------------------- controls */
 .btn {
   min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
-  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
 }
 .btn:hover { border-color: var(--input); }
 .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 500; }
@@ -149,15 +149,25 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .btn.danger { color: var(--loss); }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
+.select-btn { padding: 0 0 0 12px; }
+.select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.select-btn select option { background: var(--surface); color: var(--text); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn.sm { width: 30px; height: 30px; border-color: transparent; color: var(--muted); }
 .icon-btn.sm:hover { border-color: var(--line); color: var(--text); }
+/* Actions of a list row; the negative margins keep the row as high as its text. */
+td .icon-btn.sm { margin: -5px 0; vertical-align: middle; }
+.icon-btn.sm.danger { color: var(--loss); }
+.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn[aria-pressed='true'] { color: var(--accent); border-color: var(--line); }
 .segmented { display: flex; padding: 3px; border-radius: 9px; background: var(--chip); flex-wrap: wrap; }
 .segmented button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: transparent; color: var(--text-2); }
 .segmented button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-pill); }
-.segmented.inout button { flex: 1; min-height: 34px; }
+.segmented.inout button { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.segmented.inout svg { width: 14px; height: 14px; }
 .segmented.inout button[aria-pressed='true'].in { color: var(--gain); }
 .segmented.inout button[aria-pressed='true'].out { color: var(--loss); }
 
@@ -370,5 +380,6 @@ fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, i
 .plan-name { flex: 0 0 220px; font-weight: 500; }
 .plan-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .plan-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--chip); font-size: 13px; }
-.plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 6px; }
+.plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; padding: 3px 4px; }
+.plan-chips .chip-x svg { width: 12px; height: 12px; }
 .plan-chips .chip-x:hover { color: var(--loss); }

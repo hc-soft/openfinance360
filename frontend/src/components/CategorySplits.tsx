@@ -6,6 +6,7 @@ import { useApp } from '../lib/app'
 import { num, OP_DIGITS } from '../lib/format'
 import { AmountInput } from './AmountInput'
 import { CategoryPicker, categoryName } from './CategoryPicker'
+import { Button, IconButton } from './Button'
 
 /** Budget categories of the workspace (Income / Expense > Category > Subcategory). */
 export function useOperationCategories() {
@@ -89,9 +90,9 @@ export function SplitEditor({ lines, onChange, total, currency }: { lines: Split
         {t('cat.category')}
         <div className="split-single">
           <CategoryPicker label={t('cat.category')} categories={list} value={current} onChange={(id) => onChange(id ? [{ categoryId: id, amount: '', memo: lines[0]?.memo ?? '' }] : [])} />
-          <button type="button" className="btn small" onClick={() => go(0, current ? 'amount' : 'category', [
+          <Button icon="split" small type="button" onClick={() => go(0, current ? 'amount' : 'category', [
             { categoryId: current, amount: total ? String(total) : '', memo: '' }, { categoryId: null, amount: '', memo: '' },
-          ])}>{t('cat.split')}</button>
+          ])}>{t('cat.split')}</Button>
         </div>
       </div>
     )
@@ -106,11 +107,11 @@ export function SplitEditor({ lines, onChange, total, currency }: { lines: Split
           <input className="memo" aria-label={`${t('cat.memo')} ${i + 1}`} placeholder={t('cat.memo')} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
           <AmountInput aria-label={`${t('ops.amount')} ${i + 1}`} className="num" allowNegative value={l.amount}
             placeholder={i === lines.length - 1 && rest ? String(rest) : ''} onChange={(v) => set(i, { amount: v })} onKeyDown={onAmountKey} />
-          <button type="button" className="btn ghost small danger" aria-label={t('app.delete')} onClick={() => go(Math.max(0, i - 1), 'category', lines.filter((_, j) => j !== i))}>✕</button>
+          <IconButton icon="trash" label={t('app.delete')} danger onClick={() => go(Math.max(0, i - 1), 'category', lines.filter((_, j) => j !== i))} />
         </div>
       ))}
       <div className="split-foot">
-        <button type="button" className="btn small" onClick={addLine}>+ {t('cat.addLine')}</button>
+        <Button icon="plus" small type="button" onClick={addLine}>{t('cat.addLine')}</Button>
         <span className={`small num ${rest ? 'loss' : 'muted'}`}>
           {rest ? t('cat.remaining', { amount: app.fmt.money(rest, currency, OP_DIGITS) }) : t('cat.balanced')}
         </span>

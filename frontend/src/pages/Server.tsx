@@ -6,6 +6,7 @@ import type { Workspace } from '../api/types'
 import { Confirm, ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
+import { Button, IconButton } from '../components/Button'
 
 const PROVIDERS = ['google', 'microsoft', 'facebook', 'linkedin', 'oidc']
 
@@ -28,14 +29,14 @@ export default function Server() {
     <>
       <header className="page-head"><h1>{t('params.server')}</h1></header>
       <section className="card flush">
-        <div className="card-head"><h2>{t('params.workspaces')}</h2><button className="btn small" onClick={() => setCreating({ name: '', adminEmail: '', currency: 'EUR', locale: 'fr' })}>+ {t('params.newWorkspace')}</button></div>
+        <div className="card-head"><h2>{t('params.workspaces')}</h2><Button icon="plus" small onClick={() => setCreating({ name: '', adminEmail: '', currency: 'EUR', locale: 'fr' })}>{t('params.newWorkspace')}</Button></div>
         <ErrorBox error={del.error} />
         <table className="data">
           <thead><tr><th>{t('app.name')}</th><th className="left">{t('params.defaultCurrency')}</th><th className="left">{t('params.defaultLocale')}</th><th /></tr></thead>
           <tbody>
             {(ws.data ?? []).map((w) => (
               <tr key={w.workspaceId}><td className="name">{w.name}</td><td className="left">{w.defaultCurrency}</td><td className="left">{w.defaultLocale}</td>
-                <td><button className="btn ghost small danger" onClick={() => setDeleting(w)}>{t('app.delete')}</button></td></tr>
+                <td><IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(w)} /></td></tr>
             ))}
           </tbody>
         </table>
@@ -67,7 +68,7 @@ export default function Server() {
             <Field label={t('params.smtpUser')}><input value={p['smtp.username'] ?? ''} onChange={(e) => setP({ ...p, 'smtp.username': e.target.value })} /></Field>
             <Field label={t('params.smtpPassword')}><input type="password" autoComplete="new-password" value={p['smtp.password'] ?? ''} onChange={(e) => setP({ ...p, 'smtp.password': e.target.value })} /></Field>
           </div>
-          <div className="form-actions">{save.isSuccess && <span className="small muted">{t('app.saved')}</span>}<button className="btn primary">{t('app.save')}</button></div>
+          <div className="form-actions">{save.isSuccess && <span className="small muted">{t('app.saved')}</span>}<Button icon="check" primary>{t('app.save')}</Button></div>
         </form>
       </section>
       <Modal title={t('params.newWorkspace')} open={creating != null} onClose={() => setCreating(null)}>

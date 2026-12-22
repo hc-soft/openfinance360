@@ -9,6 +9,7 @@ import { OperationForm } from './Forms'
 import { OperationCategoryLabel } from './CategorySplits'
 import { OperationTypeIcon } from './OperationTypeIcon'
 import { Confirm, Modal } from './Ui'
+import { IconButton } from './Button'
 
 /** Text of an operation in lists: its payee, or its comment when it has none. */
 export const operationText = (o: Pick<Operation, 'payee' | 'comment'>) => o.payee || o.comment
@@ -55,8 +56,8 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
                 {showCategory && <td className="left"><OperationCategoryLabel op={o} /></td>}
                 <td className="left muted" style={{ maxWidth: 260 }} title={o.payee && o.comment ? o.comment : undefined}>{operationText(o)}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
-                  {write && <button className="btn ghost small" onClick={() => setEditing(o)}>{t('app.edit')}</button>}
-                  {write && <button className="btn ghost small danger" onClick={() => setDeleting(o)}>{t('app.delete')}</button>}
+                  {write && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(o)} />}
+                  {write && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(o)} />}
                 </td>
               </tr>
             )

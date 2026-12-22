@@ -8,6 +8,8 @@ import { num } from '../lib/format'
 import { paymentsPerYear } from '../lib/projection'
 import { FREQUENCIES } from './OperationTools'
 import { Collapsible, ErrorBox, Field, InOut } from './Ui'
+import { Button, IconButton } from './Button'
+import { Icon } from './Icons'
 
 /** Supports held in the projected positions, once each. */
 const supportsOf = (positions: PositionProjection[]) =>
@@ -47,7 +49,7 @@ export function DcaPerYear({ positions, currency }: { positions: PositionProject
                 {rows.map((d) => (
                   <span key={d.dcaYearId} className="chip num" title={num(d.amount) === 0 ? undefined : t('dca.perYear', { amount: app.fmt.money(d.yearlyAmount, currency) })}>
                     <b>{d.year}</b> {num(d.amount) === 0 ? t('plan.stopped') : t(`dca.perPayment.${d.frequency}`, { amount: app.fmt.money(d.amount, currency) })}
-                    {canEdit && <button type="button" className="chip-x" aria-label={`${t('app.delete')} ${d.year}`} onClick={() => del.mutate(d.dcaYearId)}>×</button>}
+                    {canEdit && <button type="button" className="chip-x" aria-label={`${t('app.delete')} ${d.year}`} title={`${t('app.delete')} ${d.year}`} onClick={() => del.mutate(d.dcaYearId)}><Icon.close /></button>}
                   </span>
                 ))}
               </span>
@@ -71,7 +73,7 @@ export function DcaPerYear({ positions, currency }: { positions: PositionProject
           <Field label={t(`dca.amountPer.${f.frequency}`)} hint={yearly > 0 ? t('dca.perYearHint', { amount: app.fmt.money(yearly, currency) }) : t('plan.zeroHint')}>
             <input type="number" min="0" step="any" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
           </Field>
-          <button className="btn primary" style={{ alignSelf: 'end', flex: '0 0 auto', marginBottom: 20 }} disabled={save.isPending || !f.assetId}>{t('plan.setYears')}</button>
+          <Button icon="check" primary style={{ alignSelf: 'end', flex: '0 0 auto', marginBottom: 20 }} disabled={save.isPending || !f.assetId}>{t('plan.setYears')}</Button>
         </form>
       )}
     </Collapsible>
@@ -108,7 +110,7 @@ export function OneOffEvents({ positions, currency }: { positions: PositionProje
                   <td className="left">{e.label}</td>
                   <td className={num(e.amount) >= 0 ? 'gain' : 'loss'}>{app.fmt.signedMoney(e.amount, currency)}</td>
                   <td className="left muted">{p ? `${p.accountName} › ${p.assetCode}` : e.positionId ? t('plan.notInSelection') : t('plan.prorata')}</td>
-                  <td>{canEdit && <button type="button" className="btn ghost small danger" onClick={() => del.mutate(e.eventId)}>{t('app.delete')}</button>}</td>
+                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(e.eventId)} />}</td>
                 </tr>
               )
             })}
@@ -127,7 +129,7 @@ export function OneOffEvents({ positions, currency }: { positions: PositionProje
               {positions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
             </select>
           </Field>
-          <button className="btn primary" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('plan.addEvent')}</button>
+          <Button icon="plus" primary style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('plan.addEvent')}</Button>
         </form>
       )}
     </Collapsible>

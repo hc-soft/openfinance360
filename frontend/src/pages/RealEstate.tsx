@@ -8,6 +8,7 @@ import type { Dec, Loan, LoanChangeEffect, LoanKind, Position, PrepaymentMode, P
 import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
+import { Button, IconButton } from '../components/Button'
 
 const SCEN = ['pessimistic', 'prudent', 'central', 'optimistic'] as const
 const PCT: Record<(typeof SCEN)[number], number> = { pessimistic: 10, prudent: 25, central: 50, optimistic: 75 }
@@ -147,7 +148,7 @@ function Valuations({ property, onChange }: { property: Property; onChange: () =
                   <td>{app.fmt.money(v.value)}</td>
                   <td className={ch == null ? 'muted' : ch >= 0 ? 'gain' : 'loss'}>{ch == null ? '—' : app.fmt.pct(ch, true)}</td>
                   <td className="left muted">{v.comment}</td>
-                  <td>{canEdit && <button type="button" className="btn ghost small danger" onClick={() => del.mutate(v.propertyValueId)}>{t('app.delete')}</button>}</td>
+                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.propertyValueId)} />}</td>
                 </tr>
               )
             })}
@@ -159,7 +160,7 @@ function Valuations({ property, onChange }: { property: Property; onChange: () =
           <Field label={t('app.date')}><input type="date" required value={f.valueDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
           <Field label={t('realEstate.value')}><input type="number" min="0" step="any" required value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></Field>
           <Field label={t('app.comment')}><input value={f.comment} placeholder={t('realEstate.valueCommentPlaceholder')} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-          <button className="btn" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('realEstate.addValue')}</button>
+          <Button icon="plus" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('realEstate.addValue')}</Button>
         </form>
       )}
     </div>
@@ -272,7 +273,7 @@ function Prepayments({ loan, onChange }: { loan: Loan; onChange: () => void }) {
               <tr key={p.loanPrepaymentId}>
                 <td className="left">{app.fmt.date(p.prepaymentDate)}</td><td>{app.fmt.money(p.amount)}</td>
                 <td className="left">{t(`loans.modes.${p.mode}`)}</td><td>{app.fmt.money(p.fees)}</td>
-                <td>{canEdit && <button type="button" className="btn ghost small danger" onClick={() => del.mutate(p.loanPrepaymentId)}>{t('app.delete')}</button>}</td>
+                <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(p.loanPrepaymentId)} />}</td>
               </tr>
             ))}
           </tbody>
@@ -288,7 +289,7 @@ function Prepayments({ loan, onChange }: { loan: Loan; onChange: () => void }) {
             </select>
           </Field>
           <Field label={t('loans.fees')} hint={t('loans.feesHint')}><input type="number" min="0" step="any" value={f.fees} onChange={(e) => setF({ ...f, fees: e.target.value })} /></Field>
-          <button className="btn" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('loans.addPrepayment')}</button>
+          <Button icon="plus" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('loans.addPrepayment')}</Button>
         </form>
       )}
     </div>
@@ -336,7 +337,7 @@ function LoanChanges({ loan, onChange }: { loan: Loan; onChange: () => void }) {
                   <td>{c.insuranceMonthly != null ? app.fmt.money(c.insuranceMonthly, undefined, 2) : '—'}</td>
                   <td>{num(c.fees) ? app.fmt.money(c.fees) : '—'}</td>
                   <td className="left">{c.comment ?? ''}</td>
-                  <td>{canEdit && <button type="button" className="btn ghost small danger" onClick={() => del.mutate(c.loanChangeId)}>{t('app.delete')}</button>}</td>
+                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(c.loanChangeId)} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -366,7 +367,7 @@ function LoanChanges({ loan, onChange }: { loan: Loan; onChange: () => void }) {
             <Field label={t('loans.newInsurance')} hint={t('loans.newInsuranceHint')}><input type="number" min="0" step="any" value={f.insuranceMonthly} onChange={set('insuranceMonthly')} /></Field>
             <Field label={t('loans.fees')} hint={t('loans.changeFeesHint')}><input type="number" min="0" step="any" value={f.fees} onChange={set('fees')} /></Field>
             <Field label={t('app.comment')}><input value={f.comment} placeholder={t('loans.changeCommentPlaceholder')} onChange={set('comment')} /></Field>
-            <button className="btn" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('loans.addChange')}</button>
+            <Button icon="plus" style={{ alignSelf: 'end', flex: '0 0 auto' }} disabled={add.isPending}>{t('loans.addChange')}</Button>
           </div>
         </form>
       )}
@@ -483,8 +484,8 @@ export default function RealEstate() {
           <p className="subtitle">{t('realEstate.intro')}</p>
         </div>
         <div className="toolbar">
-          {canEdit && <button className="btn" onClick={() => setCreating('loan')}>{t('loans.new')}</button>}
-          {canEdit && <button className="btn primary" onClick={() => setCreating('property')}>{t('realEstate.new')}</button>}
+          {canEdit && <Button icon="plus" onClick={() => setCreating('loan')}>{t('loans.new')}</Button>}
+          {canEdit && <Button icon="plus" primary onClick={() => setCreating('property')}>{t('realEstate.new')}</Button>}
         </div>
       </header>
       <ErrorBox error={props.error ?? loans.error ?? del.error} />
@@ -517,7 +518,7 @@ export default function RealEstate() {
                         <td>{p.rental?.netYield != null ? app.fmt.pct(p.rental.netYield, false) : '—'}
                           {p.rental?.grossYield != null && <span className="sub">{t('realEstate.grossShort', { rate: app.fmt.pct(p.rental.grossYield, false) })}</span>}</td>
                         <td className={p.rental?.cashFlow == null ? '' : num(p.rental.cashFlow) >= 0 ? 'gain' : 'loss'}>{p.rental?.cashFlow != null ? app.fmt.signedMoney(p.rental.cashFlow) : '—'}</td>
-                        <td>{canEdit && <button className="btn ghost small danger" onClick={(e) => { e.stopPropagation(); setDeleting({ kind: 'property', id: p.propertyId, name: p.name }) }}>{t('app.delete')}</button>}</td>
+                        <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={(e) => { e.stopPropagation(); setDeleting({ kind: 'property', id: p.propertyId, name: p.name }) }} />}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -544,7 +545,7 @@ export default function RealEstate() {
                         <td>{app.fmt.money(l.currentInstalment, undefined, 2)}{num(l.currentInsurance) > 0 && <span className="sub">{t('loans.plusInsurance', { amount: app.fmt.money(l.currentInsurance, undefined, 2) })}</span>}</td>
                         <td style={{ fontWeight: 500 }}>{app.fmt.money(l.balance)}{num(l.ownershipPct) !== 100 && <span className="sub">{t('loans.yourShare', { amount: app.fmt.money(num(l.balance) * num(l.ownershipPct) / 100) })}</span>}</td>
                         <td>{app.fmt.date(l.endDate, 'short')}{l.changes.length > 0 && <span className="sub">{t('loans.changesCount', { count: l.changes.length })}</span>}{l.prepayments.length > 0 && <span className="sub">{t('loans.prepaymentsCount', { count: l.prepayments.length })}</span>}</td>
-                        <td>{canEdit && <button className="btn ghost small danger" onClick={(e) => { e.stopPropagation(); setDeleting({ kind: 'loan', id: l.loanId, name: l.name }) }}>{t('app.delete')}</button>}</td>
+                        <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={(e) => { e.stopPropagation(); setDeleting({ kind: 'loan', id: l.loanId, name: l.name }) }} />}</td>
                       </tr>
                     ))}
                   </tbody>
