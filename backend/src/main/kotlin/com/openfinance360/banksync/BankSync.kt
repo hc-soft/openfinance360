@@ -471,7 +471,8 @@ class BankSyncService(
                     val type = types[code] ?: types.getValue(if (t.amount.signum() >= 0) OpType.DEPOSIT else OpType.WITHDRAWAL)
                     val op = operations.create(
                         ws,
-                        OperationRequest(positionId, t.bookingDate, t.valueDate ?: t.bookingDate, type.listValueId, t.amount, comment = t.label ?: "bank"),
+                        OperationRequest(positionId, t.bookingDate, t.valueDate ?: t.bookingDate, type.listValueId, t.amount,
+                            payee = t.label, comment = "bank".takeIf { t.label.isNullOrBlank() }),
                         "SYNC", null,
                     ).first()
                     syncLog.tag(ws, positionId, op.operationId, t.id, hashes[i], t.label, runId)

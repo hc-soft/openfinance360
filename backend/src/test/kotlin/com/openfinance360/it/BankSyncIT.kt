@@ -107,6 +107,8 @@ class BankSyncIT : IntegrationTest() {
         val ops = get(admin, "/api/v1/operations?positionId=$pos")
         assertEquals(3, ops.size())
         assertTrue(ops.any { it["operationTypeCode"].asString() == "INTEREST" })
+        // The bank's label is the payee.
+        assertTrue(ops.any { it["payee"]?.asString() == "INTERETS 2026" })
 
         // Same lines again: all known.
         val again = post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
@@ -135,7 +137,7 @@ class BankSyncIT : IntegrationTest() {
         assertEquals(d(200), bank.requests.last().since)
         val ccOps = get(admin, "/api/v1/operations?positionId=$created")
         assertEquals(4, ccOps.size())
-        val opening = ccOps.first { it["comment"].asString() == BankSyncService.OPENING_LABEL }
+        val opening = ccOps.first { it["comment"]?.asString() == BankSyncService.OPENING_LABEL }
         assertEquals(0, BigDecimal("742.50").compareTo(BigDecimal(opening["amount"].asString())))
         assertEquals(d(151).toString(), opening["operationDate"].asString())
         // Running balance on each line, newest first: 812.50 after the last one, 742.50 after the opening balance.

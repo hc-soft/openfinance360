@@ -395,6 +395,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
     quantity: operation?.quantity != null ? String(Math.abs(num(operation.quantity))) : '',
     unitPrice: operation?.unitPrice != null ? String(operation.unitPrice) : '',
     fees: operation?.fees != null ? String(operation.fees) : '',
+    payee: operation?.payee ?? '',
     comment: operation?.comment ?? '',
     counterpartPositionId: 0,
   })
@@ -415,7 +416,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
     const body = {
       positionId: f.positionId, operationTypeId: f.operationTypeId, operationDate: f.operationDate, valueDate: f.valueDate || null,
       amount, quantity: f.quantity ? Number(f.quantity) * sign : null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
-      fees: f.fees ? Number(f.fees) : null, comment: f.comment || null,
+      fees: f.fees ? Number(f.fees) : null, payee: f.payee.trim() || null, comment: f.comment || null,
       counterpartPositionId: !operation && f.counterpartPositionId ? f.counterpartPositionId : null,
       // Category lines, on accounts that categorise their operations; elsewhere any lines are dropped.
       splits: pos?.categoriesEnabled && !isValuation ? splitsBody(lines, amount) : operation?.splits?.length ? [] : null,
@@ -446,6 +447,9 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
         <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
       </div>
+      {pos?.categoriesEnabled && !isValuation && (
+        <Field label={t('ops.payee')}><input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></Field>
+      )}
       {!isValuation && <InOut sign={sign} onChange={setSign} />}
       <div className="row">
         <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>

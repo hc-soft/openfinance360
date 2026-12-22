@@ -84,6 +84,8 @@ export interface Operation {
   operationId: number; positionId: number; accountId: number; accountName: string; assetCode: string
   operationDate: string; valueDate: string; operationTypeId: number; operationTypeCode: string
   amount: Dec; quantity: Dec | null; unitPrice: Dec | null; fees: Dec | null; transferId: string | null
+  /** Who is paid or pays (current accounts, savings…); elsewhere null, the text is in the comment. */
+  payee?: string | null
   comment: string | null; source: string; sourceFile: string | null
   /** Balance of the position after this operation (balance positions only). */
   balance?: Dec | null
@@ -150,7 +152,7 @@ export interface RecurringTemplate {
   endDate?: string | null
 }
 export interface PreviewRow {
-  date: string; amount: Dec; quantity: Dec | null; operationTypeId: number; operationTypeCode: string; comment: string | null; duplicate: boolean
+  date: string; amount: Dec; quantity: Dec | null; operationTypeId: number; operationTypeCode: string; payee?: string | null; comment: string | null; duplicate: boolean
   externalId?: string | null; importHash?: string | null; bankLabel?: string | null
   /** How the line matched an operation already on the position. */
   match?: 'EXTERNAL_ID' | 'HASH' | 'SAME_DAY' | 'NEAR_DATE' | null

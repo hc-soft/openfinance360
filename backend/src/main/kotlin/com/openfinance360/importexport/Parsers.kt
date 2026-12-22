@@ -1,5 +1,6 @@
 package com.openfinance360.importexport
 
+import com.openfinance360.operation.joinLabel
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -17,7 +18,12 @@ data class ParsedRow(
     val category: String? = null,
     /** QIF split lines (S / E / $). */
     val splits: List<ParsedSplit> = emptyList(),
-)
+    /** Who is paid or pays: QIF P, OFX NAME, or a CSV column. */
+    val payee: String? = null,
+) {
+    /** The whole label of the line. Fingerprints are computed on it: changing it would lose known lines. */
+    val label: String? get() = joinLabel(payee, comment)
+}
 
 /** One QIF split line: a category path (null when blank or a transfer), its memo and its signed amount. */
 data class ParsedSplit(val category: String?, val memo: String?, val amount: BigDecimal)
@@ -36,6 +42,7 @@ data class CsvMapping(
     val debitColumn: String? = null,
     val quantityColumn: String? = null,
     val typeColumn: String? = null,
+    val payeeColumn: String? = null,
     val commentColumn: String? = null,
     /** Optional column holding the institution's transaction id. */
     val idColumn: String? = null,
@@ -83,7 +90,7 @@ object Parsers {
         val di = idx(m.dateColumn) ?: error("Date column not found")
         val ai = idx(m.amountColumn) ?: error("Amount column not found")
         val dbi = idx(m.debitColumn); val qi = idx(m.quantityColumn); val ti = idx(m.typeColumn); val ci = idx(m.commentColumn)
-        val ii = idx(m.idColumn)
+        val ii = idx(m.idColumn); val pi = idx(m.payeeColumn)
         return lines.drop(m.skipRows).mapIndexedNotNull { n, line ->
             val cells = splitCsv(line, delimiter)
             val date = runCatching { LocalDate.parse(cells.getOrNull(di)?.trim(), fmt) }.getOrElse { throw IllegalArgumentException("Line ${n + m.skipRows + 1}: invalid date") }
@@ -91,8 +98,8 @@ object Parsers {
             val debit = dbi?.let { number(cells.getOrNull(it), m.decimalSeparator) }
             val amount = (credit ?: BigDecimal.ZERO) - (debit?.abs() ?: BigDecimal.ZERO)
             if (credit == null && debit == null) return@mapIndexedNotNull null
-            ParsedRow(date, amount, qi?.let { number(cells.getOrNull(it), m.decimalSeparator) }, ti?.let { cells.getOrNull(it)?.trim() }, ci?.let { cells.getOrNull(it)?.trim() },
-                ii?.let { cells.getOrNull(it)?.trim()?.ifEmpty { null } })
+            ParsedRow(date, amount, qi?.let { number(cells.getOrNull(it), m.decimalSeparator) }, ti?.let { cells.getOrNull(it)?.trim() }, ci?.let { cells.getOrNull(it)?.trim()?.ifEmpty { null } },
+                ii?.let { cells.getOrNull(it)?.trim()?.ifEmpty { null } }, payee = pi?.let { cells.getOrNull(it)?.trim()?.ifEmpty { null } })
         }
     }
 
@@ -107,7 +114,7 @@ object Parsers {
      */
     fun qif(text: String, order: DateOrder = DateOrder.AUTO, ambiguous: DateOrder = DateOrder.MDY): List<ParsedRow> {
         class Raw(
-            val date: String, val amount: BigDecimal, val qty: BigDecimal?, val action: String?, val comment: String?,
+            val date: String, val amount: BigDecimal, val qty: BigDecimal?, val action: String?, val payee: String?, val comment: String?,
             val category: String?, val splits: List<ParsedSplit>,
         )
         val raws = mutableListOf<Raw>()
@@ -141,7 +148,7 @@ object Parsers {
                 }
                 '^' -> {
                     if (date != null && amount != null) {
-                        raws += Raw(date, amount, qty, action, listOfNotNull(payee, memo).joinToString(" · ").ifBlank { null }, category, splits.toList())
+                        raws += Raw(date, amount, qty, action, payee?.ifBlank { null }, memo?.ifBlank { null }, category, splits.toList())
                     }
                     date = null; amount = null; memo = null; payee = null; qty = null; action = null; category = null
                     splits.clear(); splitCat = null; splitMemo = null; inSplit = false
@@ -162,7 +169,7 @@ object Parsers {
             val (a, b, year) = parts[i]
             val d = runCatching { if (resolved == DateOrder.DMY) LocalDate.of(year, b, a) else LocalDate.of(year, a, b) }
                 .getOrElse { throw IllegalArgumentException("Invalid QIF date ${r.date}") }
-            ParsedRow(d, r.amount, r.qty, r.action, r.comment, category = r.category, splits = r.splits)
+            ParsedRow(d, r.amount, r.qty, r.action, r.comment, category = r.category, splits = r.splits, payee = r.payee)
         }
     }
 
@@ -224,7 +231,7 @@ object Parsers {
             // Investment totals are negative for buys from the cash point of view: flip to the position's view.
             val amt = if (type == "BUY" || type == "SELL") amount.negate() else amount
             ParsedRow(LocalDate.parse(d, DateTimeFormatter.BASIC_ISO_DATE), amt, number(tag(b, "UNITS"), "."), type,
-                listOfNotNull(tag(b, "NAME"), tag(b, "MEMO")).joinToString(" · ").ifBlank { null }, tag(b, "FITID")?.ifEmpty { null })
+                tag(b, "MEMO")?.ifBlank { null }, tag(b, "FITID")?.ifEmpty { null }, payee = tag(b, "NAME")?.ifBlank { null })
         }
     }
 

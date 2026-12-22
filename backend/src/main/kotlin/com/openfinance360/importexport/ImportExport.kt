@@ -55,6 +55,7 @@ data class PreviewRow(
     val category: String? = null,
     /** QIF split lines. */
     val splits: List<ParsedSplit>? = null,
+    val payee: String? = null,
 )
 data class Preview(
     val fileName: String, val rows: List<PreviewRow>,
@@ -119,7 +120,7 @@ class ImportController(
             throw BadRequestException("parse_error", e.message ?: "Unreadable file")
         }
         val types = lists.values(ws.workspaceId, "OPERATION_TYPE")
-        val incoming = rows.map { IncomingLine(it.date, it.amount, it.comment, it.externalId) }
+        val incoming = rows.map { IncomingLine(it.date, it.amount, it.label, it.externalId) }
         val hashes = Dedup.hashes(incoming)
         val matches = Dedup.match(incoming, hashes, syncLog.existingLines(ws, positionId))
         val accountRef = if (format.uppercase() in setOf("OFX", "QFX")) Parsers.ofxAccountId(text) else null
@@ -131,8 +132,8 @@ class ImportController(
             val m = matches[i]
             PreviewRow(
                 r.date, r.amount, r.quantity, type.listValueId, type.code, r.comment, m?.kind?.certain == true,
-                r.externalId, hashes[i], r.comment, m?.kind?.name, m?.operationId, m?.date,
-                category = r.category, splits = r.splits.ifEmpty { null },
+                r.externalId, hashes[i], r.label, m?.kind?.name, m?.operationId, m?.date,
+                category = r.category, splits = r.splits.ifEmpty { null }, payee = r.payee,
             )
         }, accountRef, mapped)
     }
@@ -159,7 +160,8 @@ class ImportController(
         for (r in toCreate) {
             val splits = if (categorised) importSplits(ws, r, cache) else null
             val created = operations.create(
-                ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, comment = r.comment ?: "import", splits = splits),
+                ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, splits = splits,
+                    payee = r.payee, comment = r.comment ?: "import".takeIf { r.payee.isNullOrBlank() }),
                 "IMPORT", req.fileName,
             )
             syncLog.tag(ws, req.positionId, created.first().operationId, r.externalId, r.importHash, r.bankLabel, runId)
@@ -237,13 +239,13 @@ class ExportController(
     @GetMapping("/operations.csv")
     fun operationsCsv(ws: Ws) = csv(
         "operations.csv",
-        listOf("operation_id", "account", "asset", "operation_date", "value_date", "type", "amount", "quantity", "unit_price", "fees", "transfer_id", "comment", "source", "categories"),
+        listOf("operation_id", "account", "asset", "operation_date", "value_date", "type", "amount", "quantity", "unit_price", "fees", "transfer_id", "comment", "source", "categories", "payee"),
         categories.list(ws.workspaceId).associate { it.categoryId to it.path }.let { paths ->
             operations.list(ws, OperationFilter(limit = 10000)).map {
                 listOf(it.operationId, it.accountName, it.assetCode, it.operationDate, it.valueDate, it.operationTypeCode, it.amount.toPlainString(),
                     it.quantity?.toPlainString(), it.unitPrice?.toPlainString(), it.fees?.toPlainString(), it.transferId, it.comment, it.source,
                     // "Category:Subcategory=amount" per line, separated by " | ".
-                    it.splits.joinToString(" | ") { s -> "${s.categoryId?.let(paths::get) ?: ""}=${s.amount.toPlainString()}" })
+                    it.splits.joinToString(" | ") { s -> "${s.categoryId?.let(paths::get) ?: ""}=${s.amount.toPlainString()}" }, it.payee)
             }
         },
     )

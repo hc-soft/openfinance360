@@ -7,7 +7,7 @@ import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position
 import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
-import { OperationTable } from '../components/OperationList'
+import { operationText, OperationTable } from '../components/OperationList'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
@@ -168,7 +168,7 @@ export default function AccountDetail() {
             {(ops.data ?? []).slice(0, 6).map((o) => (
               <div key={o.operationId} className="list-row">
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
-                <div style={{ minWidth: 0 }}><p><span style={{ fontWeight: 500 }}>{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}</span> · {o.assetCode}</p>{o.comment && <p className="small muted">{o.comment}</p>}</div>
+                <div style={{ minWidth: 0 }}><p><span style={{ fontWeight: 500 }}>{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}</span> · {o.assetCode}</p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>

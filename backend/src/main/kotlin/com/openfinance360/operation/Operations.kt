@@ -44,6 +44,8 @@ data class Operation(
     val splits: List<OperationSplit> = emptyList(),
     /** Balance of the position after this operation (balance positions, in lists only): statements reset it. */
     val balance: BigDecimal? = null,
+    /** Who is paid or pays, on accounts that have payees (see [OperationService.labels]). */
+    val payee: String? = null,
 )
 
 data class OperationSplit(val categoryId: Long?, val amount: BigDecimal, val memo: String?)
@@ -69,6 +71,8 @@ data class OperationRequest(
      * lines (a single line follows the new amount); an empty list removes them.
      */
     val splits: List<SplitRequest>? = null,
+    /** On accounts without payees (life insurance and other wrappers), it goes at the start of the comment. */
+    val payee: String? = null,
 )
 
 data class TransferRequest(
@@ -104,6 +108,9 @@ data class OperationFilter(
     val categoryId: Long? = null,
 )
 
+/** "payee · comment", as one text; null when both are empty. */
+fun joinLabel(payee: String?, comment: String?): String? = listOfNotNull(payee, comment).joinToString(" · ").ifBlank { null }
+
 @Service
 class OperationService(
     private val jdbc: JdbcClient,
@@ -124,6 +131,7 @@ class OperationService(
         rs.date("operation_date"), rs.date("value_date"), rs.getLong("operation_type_id"), rs.getString("type_code"),
         rs.getBigDecimal("amount"), rs.getBigDecimal("quantity"), rs.getBigDecimal("unit_price"), rs.getBigDecimal("fees"),
         rs.getObject("transfer_id") as UUID?, rs.getString("comment"), rs.getString("source"), rs.getString("source_file"),
+        payee = rs.getString("payee"),
     )
 
     /** Internal (calculations): all operations of a position. */
@@ -223,14 +231,25 @@ class OperationService(
         else -> throw BadRequestException("amount_required", "Enter an amount, or a quantity and a unit price")
     }
 
+    /** Accounts that categorise their operations also have payees; investment wrappers have neither. */
+    private fun hasPayees(ws: Ws, positionId: Long) = positions.find(ws.workspaceId, positionId).categoriesEnabled
+
+    /** Payee and comment to store on a position: without payees on its account, "payee · comment" is the comment. */
+    private fun labels(ws: Ws, positionId: Long, payee: String?, comment: String?): Pair<String?, String?> {
+        val p = payee?.trim()?.ifEmpty { null } ?: return null to comment
+        return if (hasPayees(ws, positionId)) p to comment else null to joinLabel(p, comment)
+    }
+
     private fun insert(
         ws: Ws, positionId: Long, date: LocalDate, valueDate: LocalDate, typeId: Long, amount: BigDecimal, quantity: BigDecimal?,
         unitPrice: BigDecimal?, fees: BigDecimal?, transferId: UUID?, comment: String?, source: String = "MANUAL", sourceFile: String? = null,
+        payee: String? = null,
     ): Long {
+        val (storedPayee, storedComment) = labels(ws, positionId, payee, comment)
         val id = jdbc.sql(
             """insert into operation (workspace_id, position_id, operation_date, value_date, operation_type_id, amount, quantity, unit_price, fees,
-               transfer_id, comment, source, source_file, created_by, updated_by) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning operation_id""",
-        ).args(ws.workspaceId, positionId, date, valueDate, typeId, amount, quantity, unitPrice, fees, transferId, comment, source, sourceFile, ws.actor, ws.actor)
+               transfer_id, payee, comment, source, source_file, created_by, updated_by) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning operation_id""",
+        ).args(ws.workspaceId, positionId, date, valueDate, typeId, amount, quantity, unitPrice, fees, transferId, storedPayee, storedComment, source, sourceFile, ws.actor, ws.actor)
             .query(Long::class.java).single()
         queue.enqueuePosition(ws.workspaceId, positionId, minOf(date, valueDate))
         return id
@@ -259,9 +278,9 @@ class OperationService(
             permissions.requireWritePosition(ws, cp)
             UUID.randomUUID()
         } else null
-        val ids = mutableListOf(insert(ws, req.positionId, req.operationDate, valueDate, req.operationTypeId, amount, quantity, unitPrice, req.fees, transferId, req.comment, source, sourceFile))
+        val ids = mutableListOf(insert(ws, req.positionId, req.operationDate, valueDate, req.operationTypeId, amount, quantity, unitPrice, req.fees, transferId, req.comment, source, sourceFile, req.payee))
         req.splits?.let { saveSplits(ws, ids.first(), req.positionId, amount, it) }
-        if (cp != null) ids += insert(ws, cp, req.operationDate, valueDate, req.operationTypeId, amount.negate(), null, null, null, transferId, req.comment, source, sourceFile)
+        if (cp != null) ids += insert(ws, cp, req.operationDate, valueDate, req.operationTypeId, amount.negate(), null, null, null, transferId, req.comment, source, sourceFile, req.payee)
         return ids.map { get(ws, it) }
     }
 
@@ -313,7 +332,7 @@ class OperationService(
         return ids.map { get(ws, it) }
     }
 
-    /** Edits an operation; the other side of a transfer follows (dates, amount, comment). */
+    /** Edits an operation; the other side of a transfer follows (dates, amount, payee, comment). */
     @Transactional
     fun update(ws: Ws, id: Long, req: OperationRequest): List<Operation> {
         val before = get(ws, id)
@@ -322,10 +341,11 @@ class OperationService(
         validateType(ws, req.positionId, req.operationTypeId, req)
         val (amount, quantity, unitPrice) = complete(req.amount, req.quantity, req.unitPrice)
         val vd = req.valueDate ?: req.operationDate
+        val (payee, comment) = labels(ws, req.positionId, req.payee, req.comment)
         jdbc.sql(
             """update operation set position_id = ?, operation_date = ?, value_date = ?, operation_type_id = ?, amount = ?, quantity = ?,
-               unit_price = ?, fees = ?, comment = ?, updated_at = now(), updated_by = ? where operation_id = ? and workspace_id = ?""",
-        ).args(req.positionId, req.operationDate, vd, req.operationTypeId, amount, quantity, unitPrice, req.fees, req.comment, ws.actor, id, ws.workspaceId).update()
+               unit_price = ?, fees = ?, payee = ?, comment = ?, updated_at = now(), updated_by = ? where operation_id = ? and workspace_id = ?""",
+        ).args(req.positionId, req.operationDate, vd, req.operationTypeId, amount, quantity, unitPrice, req.fees, payee, comment, ws.actor, id, ws.workspaceId).update()
         when {
             req.splits != null -> saveSplits(ws, id, req.positionId, amount, req.splits)
             // Moved to an account whose operations are not categorised: the lines go.
@@ -350,10 +370,13 @@ class OperationService(
                 other.amount.signum() < 0 && other.operationTypeCode == OpType.TRANSFER && amount.signum() > 0 && before.operationTypeCode == OpType.TRANSFER -> (magnitude + transferFees).negate()
                 else -> magnitude.multiply(BigDecimal(other.amount.signum()))
             }
+            // An edit from an account without payees leaves the payee of the other side alone.
+            val (otherPayee, otherComment) =
+                if (hasPayees(ws, req.positionId)) labels(ws, other.positionId, req.payee, req.comment) else other.payee to req.comment
             jdbc.sql(
-                """update operation set operation_date = ?, value_date = ?, amount = ?, comment = ?, updated_at = now(), updated_by = ?
+                """update operation set operation_date = ?, value_date = ?, amount = ?, payee = ?, comment = ?, updated_at = now(), updated_by = ?
                    where operation_id = ?""",
-            ).args(req.operationDate, vd, newAmount, req.comment, ws.actor, other.operationId).update()
+            ).args(req.operationDate, vd, newAmount, otherPayee, otherComment, ws.actor, other.operationId).update()
             queue.enqueuePosition(ws.workspaceId, other.positionId, minOf(before.operationDate, before.valueDate, req.operationDate, vd))
         }
         return linked(ws, tid)
