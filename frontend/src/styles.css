@@ -222,6 +222,7 @@ table.data tr.clickable:hover td { background: var(--bg); }
 table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+.op-type { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); vertical-align: middle; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
 .table-scroll { overflow-x: auto; }

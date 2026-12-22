@@ -7,6 +7,7 @@ import { useApp } from '../lib/app'
 import { num, OP_DIGITS, today, tone, UNIT_PRICE_DIGITS } from '../lib/format'
 import { OperationForm } from './Forms'
 import { OperationCategoryLabel } from './CategorySplits'
+import { OperationTypeIcon } from './OperationTypeIcon'
 import { Confirm, Modal } from './Ui'
 
 /**
@@ -41,7 +42,7 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
             return (
               <tr key={o.operationId} className={o.operationDate > day ? 'planned' : undefined}>
                 <td>{app.fmt.date(o.operationDate, 'short')}{o.operationDate > day && <span className="sub">{t('ops.planned')}</span>}{o.valueDate !== o.operationDate && <span className="sub">{t('ops.valueDate')} {app.fmt.date(o.valueDate, 'short')}</span>}</td>
-                <td className="left">{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}{o.transferId && <span className="sub">↔ {t('ops.linked')}</span>}</td>
+                <td className="left"><OperationTypeIcon op={o} /></td>
                 {showAccount && <td className="left">{o.accountName} › {o.assetCode}</td>}
                 <td className={o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, OP_DIGITS) : app.fmt.signedMoney(o.amount, undefined, OP_DIGITS)}

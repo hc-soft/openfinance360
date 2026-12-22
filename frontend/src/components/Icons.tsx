@@ -1,6 +1,6 @@
 // Thin line icons (18 px), drawn for this app.
-const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
-const S = ({ children }: { children: React.ReactNode }) => (
+export const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+export const S = ({ children }: { children: React.ReactNode }) => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">{children}</svg>
 )
 export const Icon = {
