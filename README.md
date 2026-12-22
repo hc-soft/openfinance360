@@ -115,6 +115,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 **Net worth**
 - **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
 - **Custom dashboards on the Dashboard page**: a dropdown switches between the default dashboard and your own; *Manage* adds, edits and deletes them.
+- **Hide any block or row of the dashboard**, from the crossed-out eye beside it or from the *Display* button, which also shows them again.
 - **Dashboard in net worth, gross wealth or financial wealth**: properties added, capital still due on loans deducted.
 
 **Projections**
