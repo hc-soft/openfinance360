@@ -17,9 +17,12 @@ export interface ListValue {
   parentId?: number | null
 }
 export interface Currency { currencyId: number; code: string; symbol: string; decimals: number; active: boolean }
+/** Trend line of the charts: smoothed over a tenth, a quarter or half of the period shown, a straight line, or none. */
+export type TrendMode = 'OFF' | 'SHORT' | 'MEDIUM' | 'LONG' | 'LINEAR'
 export interface Workspace {
   workspaceId: number; name: string; defaultCurrency: string; defaultLocale: string; timezone: string
   socialChargesRate: Dec; closedPositionThreshold: Dec; enabledPriceConnectors: string[]
+  trendMode: TrendMode
 }
 export interface Member { userId: number; email: string; name: string; role: Role; active: boolean; lastLoginAt: string | null }
 export interface Holder { holderId: number; name: string; userId: number | null }
@@ -29,7 +32,13 @@ export interface Account {
   comment: string | null; access: Access
   /** Yearly management fee on units of account (0.0075 = 0.75 %), deducted in projections. */
   managementFeeRate: Dec | null
+  /** Trend line of its value chart; null = as the workspace. */
+  trendMode: TrendMode | null
 }
+/** Bank details to give to someone who pays into the account, with the complete IBAN. */
+export interface BankDetails { source: 'MANUAL' | 'BANK'; iban: string; bic: string | null; holder: string; label: string | null }
+/** iban and bic: typed by hand. details: what to show (the IBAN typed by hand, otherwise the linked bank accounts'). */
+export interface AccountBankDetails { iban: string | null; bic: string | null; details: BankDetails[] }
 export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
 export interface AccountFigures {
   value: Dec; netDeposits: Dec; totalGain: Dec; simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
@@ -50,6 +59,8 @@ export interface Asset {
   categoryTagIds: number[]
   /** Asset type whose projection assumptions the asset follows. */
   assetTypeId: number | null; assetTypeName: string | null
+  /** Trend line of its price chart; null = as the workspace. */
+  trendMode: TrendMode | null
 }
 export interface AssetPrice {
   assetPriceId: number; assetId: number; assetCode: string; isin: string | null; priceKey: string | null

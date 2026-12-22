@@ -6,6 +6,8 @@ import type { CategoryKind, OperationCategory } from '../api/types'
 import { CategoryOptions, useOperationCategories } from '../components/CategorySplits'
 import { ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { Button, IconButton } from '../components/Button'
+import { Icon } from '../components/Icons'
 
 interface Draft { categoryId?: number; name: string; kind: CategoryKind; parentId: number | null; familyId: number | null; sortOrder: number; active: boolean; comment: string }
 
@@ -65,9 +67,9 @@ export default function Categories() {
       <td className="num muted">{c.usage || ''}</td>
       <td>{c.active ? '✓' : ''}</td>
       <td style={{ whiteSpace: 'nowrap' }}>{write && <>
-        {!sub && <button className="btn ghost small" onClick={() => setEditing(blank(c.kind, c))}>+ {t('cat.subcategory')}</button>}
-        <button className="btn ghost small" onClick={() => setEditing(edit(c))}>{t('app.edit')}</button>
-        <button className="btn ghost small danger" onClick={() => setDeleting(c)}>{t('app.delete')}</button>
+        {!sub && <IconButton icon="plus" label={t('cat.subcategory')} onClick={() => setEditing(blank(c.kind, c))} />}
+        <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(edit(c))} />
+        <IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(c)} />
       </>}</td>
     </tr>
   )
@@ -77,10 +79,10 @@ export default function Categories() {
       <div className="page-head sub">
         <h2>{t('lists.OPERATION_CATEGORIES')}</h2>
         <div className="row" style={{ flex: '0 1 auto', alignItems: 'center', gap: 8 }}>
-          {admin && list.length > 0 && <button className="btn danger" onClick={() => setClearing(true)}>{t('cat.deleteAll')}</button>}
+          {admin && list.length > 0 && <Button icon="trash" danger onClick={() => setClearing(true)}>{t('cat.deleteAll')}</Button>}
           {write && (
             <label className="btn" title={t('cat.importHint')}>
-              {t('cat.importQif')}
+              <Icon.upload />{t('cat.importQif')}
               <input type="file" accept=".qif,.csv,.txt" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) importQif.mutate(f); e.target.value = '' }} />
             </label>
           )}
@@ -101,7 +103,7 @@ export default function Categories() {
           <section key={kind} className="card flush" aria-labelledby={`cat-${kind}`}>
             <div className="card-head" style={{ padding: '14px 20px 0' }}>
               <h2 id={`cat-${kind}`}>{t(`cat.${kind}`)}</h2>
-              {write && <button className="btn small" onClick={() => setEditing(blank(kind))}>+ {t('cat.new')}</button>}
+              {write && <Button icon="plus" small onClick={() => setEditing(blank(kind))}>{t('cat.new')}</Button>}
             </div>
             {tops.length === 0 ? <div className="empty">{t('cat.empty')}</div> : (
               <table className="data">
@@ -154,8 +156,8 @@ export default function Categories() {
           <ErrorBox error={clearAll.error} />
           <p style={{ margin: 0 }}>{t('cat.deleteAllText', { count: list.length, lines: list.reduce((a, c) => a + c.usage, 0) })}</p>
           <div className="form-actions">
-            <button type="button" className="btn" onClick={() => setClearing(false)}>{t('app.cancel')}</button>
-            <button className="btn primary danger" disabled={clearAll.isPending} onClick={() => clearAll.mutate(undefined)}>{t('cat.deleteAllConfirm', { count: list.length })}</button>
+            <Button icon="close" type="button" onClick={() => setClearing(false)}>{t('app.cancel')}</Button>
+            <Button icon="trash" primary danger disabled={clearAll.isPending} onClick={() => clearAll.mutate(undefined)}>{t('cat.deleteAllConfirm', { count: list.length })}</Button>
           </div>
         </div>
       </Modal>
@@ -173,7 +175,7 @@ export default function Categories() {
                 </select>
               </Field>
             )}
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setDeleting(null)}>{t('app.cancel')}</button><button className="btn primary danger" disabled={del.isPending}>{t('app.delete')}</button></div>
+            <div className="form-actions"><Button icon="close" type="button" onClick={() => setDeleting(null)}>{t('app.cancel')}</Button><Button icon="trash" primary danger disabled={del.isPending}>{t('app.delete')}</Button></div>
           </form>
         )}
       </Modal>

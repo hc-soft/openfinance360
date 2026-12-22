@@ -3,10 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
 import type { GlobalDashboard, Position, WealthView } from '../api/types'
 import { PeriodBar } from '../components/Layout'
+import { DashboardPicker, useDashboardChoice } from '../components/DashboardPicker'
 import { DueTemplates } from '../components/OperationTools'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { useCategories } from '../components/Forms'
-import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, RealEstateCard, ValueCard, WEALTH_VIEWS, WealthViewPicker } from '../components/Widgets'
+import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, RealEstateCard, ValueCard, VIEW_WIDGETS, WEALTH_VIEWS, WIDGETS, WealthViewPicker } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
 
 export function SelectionFilter({ accounts, positions, onChange }: { accounts: number[]; positions: number[]; onChange: (a: number[], p: number[]) => void }) {
@@ -48,6 +49,8 @@ export default function Dashboard() {
   const setView = (v: WealthView) => { setViewState(v); localStorage.setItem('of360.dashView', v) }
   const q = useGet<GlobalDashboard>(`/dashboard/global?${scopeQuery(app, { accounts, positions, tags })}`, { refetchInterval: 60_000 })
   const d = q.data
+  const choice = useDashboardChoice()
+  const custom = choice.current
   const now = new Intl.DateTimeFormat(app.lang, { dateStyle: 'full' }).format(new Date())
   return (
     <>
@@ -55,6 +58,7 @@ export default function Dashboard() {
         <div>
           <p className="crumb">{now.replace(/^./, (c) => c.toUpperCase())}</p>
           <h1>{t('dash.title')}</h1>
+          <DashboardPicker dashboards={choice.dashboards} current={custom} onSelect={choice.select} />
         </div>
         <PeriodBar>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
@@ -62,9 +66,19 @@ export default function Dashboard() {
         </PeriodBar>
       </header>
       <DueTemplates />
-      <ErrorBox error={q.error} />
-      {!d ? <Loading /> : d.positions.length === 0 && d.series.length === 0 ? (
+      <ErrorBox error={q.error ?? choice.error} />
+      {!d || choice.pending ? <Loading /> : d.positions.length === 0 && d.series.length === 0 ? (
         <div className="card empty">{t('dash.empty')}</div>
+      ) : custom ? (
+        <>
+          <Notices d={d} />
+          {custom.layout.some((w) => VIEW_WIDGETS.includes(w.type)) && <WealthViewPicker d={d} view={view} onChange={setView} />}
+          {custom.layout.length === 0 && <div className="card empty">{t('custom.empty')}</div>}
+          {custom.layout.map((w, i) => {
+            const W = WIDGETS[w.type]
+            return W && <W key={i} d={d} view={view} />
+          })}
+        </>
       ) : (
         <>
           <Notices d={d} />

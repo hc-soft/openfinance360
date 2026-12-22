@@ -8,6 +8,7 @@ import { useApp } from '../lib/app'
 import { LANGUAGES } from '../i18n'
 import { Logo } from './Brand'
 import { Icon } from './Icons'
+import { Button } from './Button'
 
 function NavItem({ to, icon, children, end }: { to: string; icon: ReactNode; children: ReactNode; end?: boolean }) {
   return (
@@ -54,7 +55,6 @@ export function Layout() {
           <>
             <NavItem to="/" end icon={<Icon.dashboard />}>{t('nav.dashboard')}</NavItem>
             <NavItem to="/detailed" icon={<Icon.detail />}>{t('nav.detailed')}</NavItem>
-            <NavItem to="/custom" icon={<Icon.custom />}>{t('nav.custom')}</NavItem>
             <NavItem to="/projections" icon={<Icon.projection />}>{t('nav.projections')}</NavItem>
             <NavItem to="/real-estate" icon={<Icon.home />}>{t('nav.realEstate')}</NavItem>
             <div className="nav-sep" />
@@ -96,7 +96,7 @@ export function Layout() {
                   <option value="dark">{t('nav.themeDark')}</option>
                 </select>
               </label>
-              <button className="btn" onClick={async () => { await logout(); window.location.href = '/login' }}>{t('nav.logout')}</button>
+              <Button icon="logout" onClick={async () => { await logout(); window.location.href = '/login' }}>{t('nav.logout')}</Button>
             </div>
           )}
         </div>

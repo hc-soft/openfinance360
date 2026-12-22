@@ -81,7 +81,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Daily history** per position, recomputed from the date of any change. **Gain over a period = sum of stored daily gains.**
 - **Time-weighted return (TWR)** so that large deposits don't distort performance; simple return and XIRR on details.
 - Global dashboard with period selector (1D … YTD … All, or custom), key figures, gains table by period, value vs net deposits chart, gain by class, allocation, value and gain per position.
-- Detailed dashboard by asset or family, and custom dashboards.
+- Detailed dashboard by asset or family, and custom dashboards chosen from a dropdown on the dashboard.
 
 **Other**
 - **Multilingual**: English (default), French, Spanish, German, picked from the browser and overridable. Generic: a new language is only translation files. List values (account types, classes, operation types) are translated too.
@@ -97,22 +97,24 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Duplicate detection line by line** (institution transaction id and fingerprint), matching with operations typed by hand, an **opening balance** from the bank, and the bank account's identity (masked IBAN, holders) on the account.
 
 **Current accounts and budget**
+- **Bank details (RIB)** of an account in one click, to copy: the IBAN the bank gives, or the IBAN and BIC typed by hand.
 - Current accounts show the **balance**, a **forecast balance** and a **running balance** in the operations list.
-- Operations have a **payee** apart from the comment, filled by file imports and bank synchronisation.
+- Operations have a **payee** apart from the comment, each in its own column, filled by file imports and bank synchronisation.
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
 - **Operation entry by keyboard**: calculations in the amount fields (`45.90+12*2`), categories found by typing their first letters, `N` for a new operation, Enter to save and Ctrl+Enter to save and enter the next one.
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
 - An account with **a single position** (current account, Livret A…) shows its operations, rates and DCA plan directly on the account page.
-- Operations lists show each **operation type as an icon** (name in the tooltip), and the position column only when there are several.
+- Operations lists show each **operation type as a coloured icon** (name in the tooltip), and the position column only when there are several.
 
 **Prices**
 - The asset list shows each asset's **price change over the display period**, chosen as on the dashboard.
 - An asset's **price history follows the display period** chosen on the dashboard (1D to All, or since a date), with the change over the period.
-- A **trend line** (moving average over a tenth of the period shown) can be drawn over an asset's prices and over the dashboard and account value charts, to see the evolution without the day-to-day moves.
+- A **trend line** can be drawn over an asset's prices and over the dashboard and account value charts, to see the evolution without the day-to-day moves: long term by default, or short term, medium term, a straight line or none, set in Parameters and, if needed, per account and per asset.
 - **Zoom by selection**: drag the mouse across a chart (dashboard, account, price history, detailed view, projections) to zoom on the dates selected; the button showing the dates, or a double click, goes back to the whole period.
 
 **Net worth**
 - **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
+- **Custom dashboards on the Dashboard page**: a dropdown switches between the default dashboard and your own; *Manage* adds, edits and deletes them.
 - **Dashboard in net worth, gross wealth or financial wealth**: properties added, capital still due on loans deducted.
 
 **Projections**
@@ -125,6 +127,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Total gain in amount and in %** of the net deposits: dashboard key figure, gain per position and detailed view.
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
+- **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.
 
 ### Roadmap
 

@@ -14,6 +14,8 @@ import { useApp } from '../lib/app'
 import { num } from '../lib/format'
 import { groupFlows, paymentsPerYear, readSims, yearFlows } from '../lib/projection'
 import { CategoryFilter, SelectionFilter } from './Dashboard'
+import { Button, IconButton } from '../components/Button'
+import { Icon } from '../components/Icons'
 
 const YEARS = [5, 10, 15, 20, 30]
 const MAX_YEARS = 50
@@ -141,7 +143,7 @@ export default function Projections() {
           <h1>{t('projection.title')}</h1>
         </div>
         <div className="toolbar">
-          <Link className="btn" to="/projections/compound">{t('compound.open')}</Link>
+          <Link className="btn" to="/projections/compound"><Icon.calculator />{t('compound.open')}</Link>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
           <CategoryFilter value={tags} onChange={setTags} />
         </div>
@@ -173,7 +175,7 @@ export default function Projections() {
               {(r?.positions ?? []).map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
             </select>
           </Field>
-          <button className="btn" disabled={!!monthly.amount && !monthly.positionId}>{t('app.apply')}</button>
+          <Button icon="check" disabled={!!monthly.amount && !monthly.positionId}>{t('app.apply')}</Button>
         </form>
       </Collapsible>
 
@@ -358,12 +360,12 @@ function DcaSimulator({ result, sims, onChange, applied, onApply }: {
             <Field label={t(`dca.amountPer.${x.frequency}`)} hint={Number(x.amount) > 0 ? t('dca.perYearHint', { amount: app.fmt.money(Number(x.amount) * paymentsPerYear(x.frequency), result?.currency) }) : undefined}>
               <input type="number" min="0" step="any" required value={x.amount} onChange={(e) => set(i, { amount: e.target.value })} />
             </Field>
-            <button type="button" className="btn ghost small danger" style={{ alignSelf: 'end', flex: '0 0 auto' }} onClick={() => onChange(sims.filter((_, k) => k !== i))}>{t('app.delete')}</button>
+            <IconButton icon="trash" label={t('app.delete')} danger style={{ alignSelf: 'end', flex: '0 0 auto' }} onClick={() => onChange(sims.filter((_, k) => k !== i))} />
           </div>
         ))}
         <div className="form-actions" style={{ justifyContent: 'flex-start' }}>
-          <button type="button" className="btn" onClick={() => onChange([...sims, { target: 'CLASS', id: 0, amount: '', frequency: 'MONTHLY' }])}>{t('dca.addSimulation')}</button>
-          {(dirty || sims.length > 0) && <button className="btn primary" disabled={!dirty}>{t('dca.simulate')}</button>}
+          <Button icon="plus" type="button" onClick={() => onChange([...sims, { target: 'CLASS', id: 0, amount: '', frequency: 'MONTHLY' }])}>{t('dca.addSimulation')}</Button>
+          {(dirty || sims.length > 0) && <Button icon="play" primary disabled={!dirty}>{t('dca.simulate')}</Button>}
         </div>
       </form>
     </Collapsible>
@@ -453,7 +455,7 @@ function RealEstateLines({ r, scenario }: { r: ProjectionResult; scenario: Scena
     <section className="card flush" aria-labelledby="re-lines">
       <div className="card-head" style={{ padding: '18px 22px 0' }}>
         <h2 id="re-lines">{t('projection.realEstateAndLoans', { scenario: t(`projection.${scenarioKey(scenario)}`) })}</h2>
-        <Link className="btn small" to="/real-estate">{t('projection.editRealEstate')}</Link>
+        <Link className="btn small" to="/real-estate"><Icon.edit />{t('projection.editRealEstate')}</Link>
       </div>
       <div style={{ overflowX: 'auto' }}>
         <table className="data num">

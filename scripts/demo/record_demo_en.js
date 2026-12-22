@@ -193,14 +193,15 @@ const OUT = process.argv[2] || 'demo-video';
   await scroll(500); await wait(4000); await scroll(-500, 6);
 
   mark('custom');
-  await click(nav('My dashboards'), 1500);
+  await click(nav('Dashboard'), 1500);
   await cap('My dashboards', 'Build your own dashboards from widgets');
+  await click(p.getByRole('button', { name: 'Manage · My dashboards' }));
   await click(p.getByRole('button', { name: /New dashboard/ }));
   await type(d.getByLabel('Name'), 'Monthly review');
-  await click(d.getByRole('button', { name: 'Save' }), 1500);
   for (const w of ['Key figures', 'Allocation by account', 'Positions · gain']) {
-    await select(p.getByLabel('Add a widget'), w); await wait(1500);
+    await select(d.getByLabel('Add a widget'), w); await wait(1500);
   }
+  await click(d.getByRole('button', { name: 'Save' }), 1500);
   await scroll(500); await wait(3000); await scroll(-500, 6);
 
   // 9. Lists ------------------------------------------------------------------------------

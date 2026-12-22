@@ -7,6 +7,7 @@ import type { Asset, AssetProjection, HistoricalReturn, ScenarioRates } from '..
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
 import { ErrorBox, Field } from './Ui'
+import { Button, IconButton } from './Button'
 
 const SCENARIOS = ['pessimistic', 'prudent', 'central', 'optimistic'] as const
 const PCT: Record<Key, number> = { pessimistic: 10, prudent: 25, central: 50, optimistic: 75 }
@@ -121,7 +122,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, sa
             <div key={r.projectionRateId} className="alloc-row">
               <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>
               <span className="grow small">{app.fmt.date(r.effectiveDate)}{r.endDate ? ` → ${app.fmt.date(r.endDate)}` : ''}{r.comment ? ` · ${r.comment}` : ''}</span>
-              {canEdit && <button className="btn ghost small danger" onClick={() => delRate.mutate(r.projectionRateId)}>{t('app.delete')}</button>}
+              {canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delRate.mutate(r.projectionRateId)} />}
             </div>
           ))}
           {canEdit && (
@@ -132,7 +133,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, sa
                 <Field label={t('positions.endDate')}><input type="date" value={rate.endDate} onChange={(e) => setRate({ ...rate, endDate: e.target.value })} /></Field>
               </div>
               <Field label={t('app.comment')}><input value={rate.comment} onChange={(e) => setRate({ ...rate, comment: e.target.value })} /></Field>
-              <div className="form-actions"><button className="btn" disabled={addRate.isPending}>{t('positions.addRate')}</button></div>
+              <div className="form-actions"><Button icon="plus" disabled={addRate.isPending}>{t('positions.addRate')}</Button></div>
             </form>
           )}
           <p className="small muted">{t('projection.datedRatesHint')}</p>
@@ -144,10 +145,10 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, sa
           value={growth} defaults={p.defaultGrowth} onChange={setGrowth} disabled={!canEdit} inherited={!!typed} />
         {market && (showYield ? (
           <ScenarioRow label={t('projection.yield')} hint={t('projection.yieldHint')} value={yld} defaults={p.defaultYield} onChange={setYld} disabled={!canEdit} inherited={!!typed} />
-        ) : canEdit && <button type="button" className="btn ghost small" style={{ alignSelf: 'start' }} onClick={() => setYld({ ...yld, central: '0' })}>{t('projection.addYield')}</button>)}
+        ) : canEdit && <Button icon="plus" ghost small type="button" style={{ alignSelf: 'start' }} onClick={() => setYld({ ...yld, central: '0' })}>{t('projection.addYield')}</Button>)}
         {market && asset && (
           <div className="history-box">
-            {!historyOn && <button type="button" className="btn small" onClick={() => setHistoryOn(true)}>{t('projection.computeHistory')}</button>}
+            {!historyOn && <Button icon="calculator" small type="button" onClick={() => setHistoryOn(true)}>{t('projection.computeHistory')}</Button>}
             {hist.isLoading && <span className="small muted">{t('app.loading')}</span>}
             <ErrorBox error={hist.error} />
             {hist.data && (
@@ -156,7 +157,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, sa
                   rate: app.fmt.pct(hist.data.annualReturn), years: app.fmt.number(hist.data.years, 1),
                   from: app.fmt.date(hist.data.from), to: app.fmt.date(hist.data.to), source: t(`projection.source.${hist.data.source}`, { defaultValue: hist.data.source }),
                 })}
-                {canEdit && <> <button type="button" className="btn ghost small" onClick={() => setGrowth({ ...growth, central: toPct(hist.data!.annualReturn) })}>{t('projection.useAsCentral')}</button></>}
+                {canEdit && <> <Button icon="check" ghost small type="button" onClick={() => setGrowth({ ...growth, central: toPct(hist.data!.annualReturn) })}>{t('projection.useAsCentral')}</Button></>}
               </p>
             )}
             <p className="small muted" style={{ margin: '6px 0 0' }}>{t('projection.historyHint')}</p>
@@ -165,8 +166,8 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, sa
         <Field label={t('projection.sourceNote')}><input value={comment} disabled={!canEdit} placeholder={t('projection.sourceNotePlaceholder')} onChange={(e) => setComment(e.target.value)} /></Field>
         {canEdit && (
           <div className="form-actions">
-            <button type="button" className="btn" onClick={reset}>{t('projection.resetDefaults')}</button>
-            {!saveRef && <button className="btn primary" disabled={save.isPending}>{t('app.save')}</button>}
+            <Button icon="reset" type="button" onClick={reset}>{t('projection.resetDefaults')}</Button>
+            {!saveRef && <Button icon="check" primary disabled={save.isPending}>{t('app.save')}</Button>}
           </div>
         )}
         {save.isSuccess && <p className="small muted" role="status">{t('projection.saved')}</p>}
