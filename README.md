@@ -97,6 +97,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Duplicate detection line by line** (institution transaction id and fingerprint), matching with operations typed by hand, an **opening balance** from the bank, and the bank account's identity (masked IBAN, holders) on the account.
 
 **Current accounts and budget**
+- **Bank details (RIB)** of an account in one click, to copy: the IBAN the bank gives, or the IBAN and BIC typed by hand.
 - Current accounts show the **balance**, a **forecast balance** and a **running balance** in the operations list.
 - Operations have a **payee** apart from the comment, each in its own column, filled by file imports and bank synchronisation.
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.

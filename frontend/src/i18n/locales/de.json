@@ -1124,5 +1124,6 @@
     "eventsSummary_one": "{{count}} Ereignis",
     "eventsSummary_other": "{{count}} Ereignisse",
     "none": "Keine"
-  }
+  },
+  "rib": { "button": "Bankverbindung", "title": "Bankverbindung", "none": "Noch keine IBAN für dieses Konto: Die Bank übermittelt sie nicht an die Synchronisierung, oder das Konto ist mit keiner Bank verknüpft. Sie können sie eingeben.", "enter": "IBAN eingeben", "edit": "IBAN und BIC bearbeiten", "bicMissing": "Die Bank übermittelt den BIC nicht; Sie können ihn ergänzen.", "holder": "Inhaber", "bank": "Bank", "bankCode": "Bankcode", "branchCode": "Filialcode", "accountNumber": "Kontonummer", "key": "Prüfziffer", "copy": "Kopieren", "copyItem": "{{item}} kopieren", "copied": "Kopiert", "copyAll": "Alles kopieren", "copyFailed": "Kopieren fehlgeschlagen: Bitte den Text markieren", "source_MANUAL": "IBAN von Hand eingegeben", "source_BANK": "IBAN von der Bank übermittelt", "ibanFromBankHint": "Leer lassen, um die IBAN der Bank zu behalten.", "invalidIban": "Diese IBAN ist ungültig: Bitte die Zeichen prüfen.", "invalidBic": "Ein BIC hat 8 oder 11 Zeichen." }
 }

@@ -32,6 +32,7 @@ export const Icon = {
   edit: () => <S><path {...P} d="M3 15l.8-3.3L12 3.5l2.5 2.5-8.2 8.2L3 15zM10.3 5.2l2.5 2.5" /></S>,
   trash: () => <S><path {...P} d="M3 4.8h12M6.8 4.8V3h4.4v1.8M4.5 4.8l.7 10.2h7.6l.7-10.2M7.5 7.8v4.4M10.5 7.8v4.4" /></S>,
   plus: () => <S><path {...P} d="M9 3.5v11M3.5 9h11" /></S>,
+  copy: () => <S><rect {...P} x="6.5" y="6.5" width="8.5" height="8.5" rx="1.5" /><path {...P} d="M4 11.5H3v-8h8v1" /></S>,
   check: () => <S><path {...P} d="M3.5 9.5l3.7 3.7 7.3-8" /></S>,
   checkAll: () => <S><rect {...P} x="3" y="3" width="12" height="12" rx="2" /><path {...P} d="M6 9.2l2.2 2.2L12.2 7" /></S>,
   uncheckAll: () => <S><rect {...P} x="3" y="3" width="12" height="12" rx="2" /></S>,

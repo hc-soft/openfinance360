@@ -376,6 +376,17 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .compound-controls .field { flex: 0 1 190px; }
 
 /* Read-only details (bank account identity in the account form). */
+.rib { border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px; }
+.rib > p { margin: 0 0 8px; }
+.rib dl { margin: 0; }
+.rib dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; }
+.rib dt { font-size: 13px; color: var(--muted); }
+.rib dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rib dd.iban { word-spacing: 2px; user-select: all; }
+.rib table { width: 100%; margin: 10px 0 0; border-collapse: collapse; }
+.rib th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; padding: 0 8px 4px 0; }
+.rib td { padding: 0 8px 0 0; }
+.rib .toolbar { margin-top: 14px; }
 fieldset.readonly { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
 fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, inherit); }
 
