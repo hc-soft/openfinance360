@@ -6,6 +6,7 @@ import { useGet } from '../api/hooks'
 import { PERCENTILE, SCENARIOS } from '../api/types'
 import type { DcaSimulation, Frequency, GroupSeries, ProjectionPoint, ProjectionResult, Scenario, ScenarioRates } from '../api/types'
 import { ExpandChart, StackedChart, colorAt } from '../components/Charts'
+import { ChartZoom, RIGHT_MARGIN, Y_AXIS_WIDTH, ZoomArea, useChartZoom } from '../components/ChartZoom'
 import { FREQUENCIES } from '../components/OperationTools'
 import { DcaPerYear, OneOffEvents } from '../components/ProjectionPlan'
 import { Collapsible, ErrorBox, Field, Loading } from '../components/Ui'
@@ -37,10 +38,10 @@ function ScenarioChart({ r, view = 'GROSS', height = 260 }: { r: ProjectionResul
   const { t } = useTranslation()
   const { fmt } = useApp()
   const start = valueOf(r.scenarios[0].points[0], view)
-  const data = r.scenarios[0].points.map((p, i) => ({
+  const zoom = useChartZoom(r.scenarios[0].points.map((p, i) => ({
     y: i, d: p.date, contributions: num(p.contributions) + start, baseline: r.baseline ? valueOf(r.baseline[i], view) : undefined,
     ...Object.fromEntries(r.scenarios.map((s) => [s.scenario, valueOf(s.points[i], view)])),
-  }))
+  } as { y: number; d: string; contributions: number; baseline?: number } & Partial<Record<Scenario, number>>)))
   const colors = SCENARIO_COLORS
   return (
     <>
@@ -52,23 +53,25 @@ function ScenarioChart({ r, view = 'GROSS', height = 260 }: { r: ProjectionResul
         <span><span style={{ width: 14, borderTop: '2px dashed var(--faint)', display: 'inline-block' }} />{t('projection.paidIn')}</span>
         {r.baseline && <span><span style={{ width: 14, borderTop: '2px dotted var(--accent)', display: 'inline-block' }} />{t('dca.withoutSimulation')}</span>}
       </div>
-      <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-          <XAxis dataKey="d" tickLine={false} axisLine={false} tickFormatter={(d) => String(d).slice(0, 4)} minTickGap={24} />
-          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} />
-          <Tooltip content={({ active, payload }) => active && payload?.length ? (
-            <div className="chart-tip num">
-              <p>{fmt.date(String(payload[0].payload.d))} · {t('projection.inYears', { count: payload[0].payload.y })}</p>
-              {SCENARIOS.map((s) => <p key={s}>{t(`projection.${scenarioKey(s)}`)}: {fmt.money(payload[0].payload[s], r.currency)}</p>)}
-              <p className="muted">{t('projection.paidIn')}: {fmt.money(payload[0].payload.contributions, r.currency)}</p>
-              {r.baseline && <p className="muted">{t('dca.withoutSimulation')}: {fmt.money(payload[0].payload.baseline, r.currency)}</p>}
-            </div>) : null} />
-          {SCENARIOS.map((s) => <Line key={s} type="monotone" dataKey={s} stroke={colors[s]} strokeWidth={s === 'CENTRAL' ? 2.25 : 1.5} dot={false} isAnimationActive={false} />)}
-          <Line type="monotone" dataKey="contributions" stroke="var(--faint)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
-          {r.baseline && <Line type="monotone" dataKey="baseline" stroke="var(--accent)" strokeDasharray="2 3" strokeWidth={1.5} dot={false} isAnimationActive={false} />}
-        </LineChart>
-      </ResponsiveContainer>
+      <ZoomArea zoom={zoom}>
+        <ResponsiveContainer width="100%" height={height}>
+          <LineChart data={zoom.rows} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+            <XAxis dataKey="d" tickLine={false} axisLine={false} tickFormatter={(d) => String(d).slice(0, 4)} minTickGap={24} />
+            <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} />
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p>{fmt.date(String(payload[0].payload.d))} · {t('projection.inYears', { count: payload[0].payload.y })}</p>
+                {SCENARIOS.map((s) => <p key={s}>{t(`projection.${scenarioKey(s)}`)}: {fmt.money(payload[0].payload[s], r.currency)}</p>)}
+                <p className="muted">{t('projection.paidIn')}: {fmt.money(payload[0].payload.contributions, r.currency)}</p>
+                {r.baseline && <p className="muted">{t('dca.withoutSimulation')}: {fmt.money(payload[0].payload.baseline, r.currency)}</p>}
+              </div>) : null} />
+            {SCENARIOS.map((s) => <Line key={s} type="monotone" dataKey={s} stroke={colors[s]} strokeWidth={s === 'CENTRAL' ? 2.25 : 1.5} dot={false} isAnimationActive={false} />)}
+            <Line type="monotone" dataKey="contributions" stroke="var(--faint)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+            {r.baseline && <Line type="monotone" dataKey="baseline" stroke="var(--accent)" strokeDasharray="2 3" strokeWidth={1.5} dot={false} isAnimationActive={false} />}
+          </LineChart>
+        </ResponsiveContainer>
+      </ZoomArea>
     </>
   )
 }
@@ -229,27 +232,31 @@ export default function Projections() {
           </section>
 
           <div className="grid-2">
-            <section className="card">
-              <div className="card-head">
-                <h2>{t('projection.scenarios')}</h2>
-                <div className="card-tools"><ExpandChart title={t('projection.scenarios')}>{(h) => <ScenarioChart r={r} view={shownView} height={h} />}</ExpandChart></div>
-              </div>
-              <ScenarioChart r={r} view={shownView} />
-            </section>
-            <section className="card">
-              <div className="card-head">
-                <h2>{t('projection.byClass')}</h2>
-                <div className="card-tools">
-                  <div role="group" className="segmented" aria-label={t('projection.scenario')}>
-                    {SCENARIOS.map((s) => <button key={s} type="button" aria-pressed={scenario === s} onClick={() => setScenario(s)}>{t(`projection.${scenarioKey(s)}`)}</button>)}
-                  </div>
-                  <ExpandChart title={`${t('projection.byClass')} · ${t(`projection.${scenarioKey(scenario)}`)}`}>
-                    {(h) => <StackedChart series={stacked} labelOf={labelOf} height={h} />}
-                  </ExpandChart>
+            <ChartZoom>
+              <section className="card">
+                <div className="card-head">
+                  <h2>{t('projection.scenarios')}</h2>
+                  <div className="card-tools"><ExpandChart title={t('projection.scenarios')}>{(h) => <ScenarioChart r={r} view={shownView} height={h} />}</ExpandChart></div>
                 </div>
-              </div>
-              <StackedChart series={stacked} labelOf={labelOf} />
-            </section>
+                <ScenarioChart r={r} view={shownView} />
+              </section>
+            </ChartZoom>
+            <ChartZoom>
+              <section className="card">
+                <div className="card-head">
+                  <h2>{t('projection.byClass')}</h2>
+                  <div className="card-tools">
+                    <div role="group" className="segmented" aria-label={t('projection.scenario')}>
+                      {SCENARIOS.map((s) => <button key={s} type="button" aria-pressed={scenario === s} onClick={() => setScenario(s)}>{t(`projection.${scenarioKey(s)}`)}</button>)}
+                    </div>
+                    <ExpandChart title={`${t('projection.byClass')} · ${t(`projection.${scenarioKey(scenario)}`)}`}>
+                      {(h) => <StackedChart series={stacked} labelOf={labelOf} height={h} />}
+                    </ExpandChart>
+                  </div>
+                </div>
+                <StackedChart series={stacked} labelOf={labelOf} />
+              </section>
+            </ChartZoom>
           </div>
 
           <YearTable r={r} scenario={scenario} onScenario={setScenario} realEstate={hasRealEstate} />

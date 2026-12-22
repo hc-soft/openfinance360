@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
 import { PERIODS, type Asset, type DetailedDashboard, type PeriodCode } from '../api/types'
 import { ExpandChart, StackedChart } from '../components/Charts'
+import { ChartZoom } from '../components/ChartZoom'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ColumnPicker, ErrorBox, Loading, MultiSelect, useHiddenColumns } from '../components/Ui'
 import { scopeQuery, useApp } from '../lib/app'
@@ -50,18 +51,20 @@ export default function Detailed() {
       <ErrorBox error={q.error} />
       {!d ? <Loading /> : (
         <>
-          <section className="card">
-            <div className="card-head">
-              <h2>{t('dash.valueByFamily')}</h2>
-              <div className="card-tools">
-                <span className="small muted">{period}</span>
-                <ExpandChart title={`${t('dash.valueByFamily')} · ${period}`}>
-                  {(h) => <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} height={h} />}
-                </ExpandChart>
+          <ChartZoom>
+            <section className="card">
+              <div className="card-head">
+                <h2>{t('dash.valueByFamily')}</h2>
+                <div className="card-tools">
+                  <span className="small muted">{period}</span>
+                  <ExpandChart title={`${t('dash.valueByFamily')} · ${period}`}>
+                    {(h) => <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} height={h} />}
+                  </ExpandChart>
+                </div>
               </div>
-            </div>
-            <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} />
-          </section>
+              <StackedChart series={d.valueByFamily} labelOf={(k) => app.label(app.byCode('FAMILY', k)) || k} />
+            </section>
+          </ChartZoom>
           <section className="card flush perf-wrap">
             <div className="card-head">
               <h2>{t('dash.byAsset')}</h2>

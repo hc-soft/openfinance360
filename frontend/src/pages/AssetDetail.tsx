@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetPrice } from '../api/types'
 import { ExpandChart, PriceChart } from '../components/Charts'
+import { ChartZoom } from '../components/ChartZoom'
 import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
@@ -59,25 +60,27 @@ export default function AssetDetail() {
       </header>
       <ErrorBox error={backfill.error ?? delPrice.error ?? del.error} />
       {asset.lastFetchFailed && <div className="alert warn">{t('assets.fetchFailed')}</div>}
-      <section className="card">
-        <div className="card-head">
-          <h2>{t('assets.prices')}</h2>
-          <div className="card-tools">
-            {change != null && <span className={`small ${change > 0 ? 'gain' : change < 0 ? 'loss' : 'muted'}`}>{app.fmt.pct(change)} · {periodLabel}</span>}
-            <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
-            {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trendToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+      <ChartZoom>
+        <section className="card">
+          <div className="card-head">
+            <h2>{t('assets.prices')}</h2>
+            <div className="card-tools">
+              {change != null && <span className={`small ${change > 0 ? 'gain' : change < 0 ? 'loss' : 'muted'}`}>{app.fmt.pct(change)} · {periodLabel}</span>}
+              <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
+              {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trendToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+            </div>
           </div>
-        </div>
-        {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
-        {asset.priceSource !== 'MANUAL' && canEdit && (
-          <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
-            <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
-            <Field label={t('app.to')}><input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
-            <button className="btn" style={{ flex: '0 0 auto' }} disabled={backfill.isPending}>{t('assets.backfill')}</button>
-          </form>
-        )}
-        {backfill.data && <p className="small muted">{t('assets.backfillDone', { count: backfill.data.prices })}</p>}
-      </section>
+          {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
+          {asset.priceSource !== 'MANUAL' && canEdit && (
+            <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
+              <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
+              <Field label={t('app.to')}><input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
+              <button className="btn" style={{ flex: '0 0 auto' }} disabled={backfill.isPending}>{t('assets.backfill')}</button>
+            </form>
+          )}
+          {backfill.data && <p className="small muted">{t('assets.backfillDone', { count: backfill.data.prices })}</p>}
+        </section>
+      </ChartZoom>
       <section className="card flush">
         <table className="data num">
           <thead><tr><th>{t('app.date')}</th><th>{t('assets.price')}</th><th>{t('assets.subscriptionPrice')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>

@@ -16,6 +16,7 @@
     "showTrend": "Afficher la tendance",
     "showTrendHint": "Courbe de tendance : moyenne mobile sur un dixième de la période affichée, pour voir l'évolution sans les variations quotidiennes",
     "trend": "Tendance",
+    "resetZoom": "Réinitialiser le zoom",
     "confirmDelete": "Supprimer « {{name}} » ? Cette action est définitive.",
     "yes": "Oui",
     "no": "Non",
