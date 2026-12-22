@@ -223,6 +223,7 @@ table.data tr.clickable:hover td { background: var(--bg); }
 table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+.op-type { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); vertical-align: middle; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
 .table-scroll { overflow-x: auto; }
@@ -307,6 +308,11 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .recharts-text { fill: var(--muted); font-size: 12px; }
 .chart-tip { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
 .chart-tip p { margin: 2px 0; }
+.chart-zoom { position: relative; cursor: crosshair; }
+.zoom-selection { position: absolute; top: 8px; bottom: 30px; background: var(--accent); opacity: 0.16; pointer-events: none; }
+.zoom-reset { position: absolute; top: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12px; cursor: pointer; }
+.zoom-reset:hover { color: var(--text); }
+.zoom-reset svg { width: 14px; height: 14px; }
 
 /* ---------------------------------------------------------------- projections */
 .section-title { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
