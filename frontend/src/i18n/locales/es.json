@@ -16,6 +16,7 @@
     "showTrend": "Mostrar la tendencia",
     "showTrendHint": "Línea de tendencia: media móvil sobre una décima parte del periodo mostrado, para ver la evolución sin las variaciones diarias",
     "trend": "Tendencia",
+    "resetZoom": "Restablecer el zoom",
     "confirmDelete": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
     "yes": "Sí",
     "no": "No",

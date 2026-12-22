@@ -107,6 +107,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - The asset list shows each asset's **price change over the display period**, chosen as on the dashboard.
 - An asset's **price history follows the display period** chosen on the dashboard (1D to All, or since a date), with the change over the period.
 - A **trend line** (moving average over a tenth of the period shown) can be drawn over an asset's prices and over the dashboard and account value charts, to see the evolution without the day-to-day moves.
+- **Zoom by selection**: drag the mouse across a chart (dashboard, account, price history, detailed view, projections) to zoom on the dates selected; the button showing the dates, or a double click, goes back to the whole period.
 
 **Net worth**
 - **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
