@@ -1,4 +1,4 @@
-import type { DcaSimulation, Frequency, ProjectedFlowLine } from '../api/types'
+import type { DcaSimulation, Frequency, ProjectedFlowLine, ProjectionPoint } from '../api/types'
 
 const MONTHS: Record<string, number> = { MONTHLY: 1, QUARTERLY: 3, SEMIANNUAL: 6, YEARLY: 12 }
 /** Payments a year at this frequency: 12 monthly, 4 quarterly, 2 half-yearly, 1 yearly. */
@@ -38,4 +38,23 @@ export function groupFlows(flows: ProjectedFlowLine[]): FlowGroup[] {
     if (key) byKey.set(key, n)
   }
   return out
+}
+
+/** What happened during a year of the projection: change = paidIn + gains. */
+export interface YearFlow { paidIn: number; gains: number; change: number }
+
+/**
+ * Year by year, from the points of a scenario (whose contributions are cumulative since today): the net amount paid in
+ * during the year (negative for expenses), the change of the wealth, and the rest of that change, the gains. The first
+ * point (today) has none. With [net], the wealth is net of loans.
+ */
+export function yearFlows(points: ProjectionPoint[], net: boolean): (YearFlow | null)[] {
+  const wealth = (p: ProjectionPoint) => Number(net ? p.net : p.total)
+  return points.map((p, i) => {
+    if (i === 0) return null
+    const prev = points[i - 1]
+    const paidIn = Number(p.contributions) - Number(prev.contributions)
+    const change = wealth(p) - wealth(prev)
+    return { paidIn, gains: change - paidIn, change }
+  })
 }
