@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetPrice } from '../api/types'
-import { ExpandChart, PriceChart } from '../components/Charts'
+import { ExpandChart, PriceChart, useTrendMode } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
@@ -33,6 +33,7 @@ export default function AssetDetail() {
   const delPrice = useWrite((pid: number) => api('DELETE', `/prices/${pid}`))
   const backfill = useWrite(() => api<{ prices: number }>('POST', `/assets/${id}/backfill`, range))
   const del = useWrite(() => api('DELETE', `/assets/${id}`), () => nav('/assets'))
+  const trend = useTrendMode(a.data?.trendMode)
   if (a.error) return <ErrorBox error={a.error} />
   if (!a.data) return <Loading />
   const asset = a.data
@@ -67,10 +68,10 @@ export default function AssetDetail() {
             <div className="card-tools">
               {change != null && <span className={`small ${change > 0 ? 'gain' : change < 0 ? 'loss' : 'muted'}`}>{app.fmt.pct(change)} · {periodLabel}</span>}
               <span className="small muted">{t('assets.positions', { count: asset.positionCount })}</span>
-              {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trendToggle>{(h) => <PriceChart points={points} height={h} />}</ExpandChart>}
+              {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trend={trend}>{(h) => <PriceChart points={points} trend={trend} height={h} />}</ExpandChart>}
             </div>
           </div>
-          {points.length > 1 ? <PriceChart points={points} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
+          {points.length > 1 ? <PriceChart points={points} trend={trend} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
           {asset.priceSource !== 'MANUAL' && canEdit && (
             <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
               <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>

@@ -2,9 +2,10 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position } from '../api/types'
+import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, TrendMode } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
+import { TREND_MODES } from '../lib/trend'
 import { AmountInput } from './AmountInput'
 import { ErrorBox, Field, FormActions, InOut } from './Ui'
 import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
@@ -64,6 +65,20 @@ export function CurrencySelect({ value, onChange }: { value: string; onChange: (
 }
 
 // ------------------------------------------------------------------ account
+/** Trend line of the charts; with [inherited] (an account, an asset), the workspace's setting is the first choice. */
+export function TrendSelect({ value, onChange, hint, inherited = false }: { value: TrendMode | null; onChange: (m: TrendMode | null) => void; hint: string; inherited?: boolean }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  return (
+    <Field label={t('trend.label')} hint={hint}>
+      <select value={value ?? ''} onChange={(e) => onChange((e.target.value || null) as TrendMode | null)}>
+        {inherited && <option value="">{t('trend.inherited', { mode: t(`trend.modes.${app.workspace?.trendMode ?? 'LONG'}`) })}</option>}
+        {TREND_MODES.map((m) => <option key={m} value={m}>{t(`trend.modes.${m}`)}</option>)}
+      </select>
+    </Field>
+  )
+}
+
 export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
   const app = useApp()
   const { t } = useTranslation()
@@ -75,6 +90,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     currency: account?.currency ?? app.workspace?.defaultCurrency ?? 'EUR', openingDate: account?.openingDate ?? '',
     closed: account?.closed ?? false, comment: account?.comment ?? '',
     managementFee: account?.managementFeeRate == null ? '' : String(+(num(account.managementFeeRate) * 100).toFixed(4)),
+    trendMode: account?.trendMode ?? null,
   })
   const [owner, setOwner] = useState<string>(account ? `h${account.holderId}` : `u${app.me.userId}`)
   const save = useWrite(() => {
@@ -124,6 +140,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         <input type="number" step="any" min={0} max={20} value={f.managementFee} placeholder="0"
           onChange={(e) => setF({ ...f, managementFee: e.target.value })} />
       </Field>
+      <TrendSelect inherited value={f.trendMode} onChange={(trendMode) => setF({ ...f, trendMode })} hint={t('trend.accountHint')} />
       <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       {account && <BankIdentityFields accountId={account.accountId} />}
       <FormActions busy={save.isPending} />
@@ -279,6 +296,7 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
         </select>
       </Field>
       <CategoryFields value={value.categoryTagIds ?? []} onChange={(categoryTagIds) => set({ categoryTagIds })} />
+      <TrendSelect inherited value={value.trendMode ?? null} onChange={(trendMode) => set({ trendMode })} hint={t('trend.assetHint')} />
       <Field label={t('assets.url')}><input type="url" value={value.url ?? ''} onChange={(e) => set({ url: e.target.value })} /></Field>
     </>
   )
@@ -291,6 +309,7 @@ export interface AssetDraft {
   socialChargesRate?: Dec | null
   ongoingChargesRate?: Dec | null
   assetTypeId?: number | null
+  trendMode?: TrendMode | null
 }
 
 export function assetDraft(a?: Asset, defaultClass?: number): AssetDraft {

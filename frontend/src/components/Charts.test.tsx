@@ -42,12 +42,18 @@ describe('TrendToggle', () => {
   it('is remembered and shared by the card and the enlarged chart', async () => {
     await i18n.changeLanguage('en')
     localStorage.removeItem('of360.trend')
-    render(<ExpandChart title="Prices" trendToggle>{() => <p>chart</p>}</ExpandChart>)
+    render(<ExpandChart title="Prices" trend="LONG">{() => <p>chart</p>}</ExpandChart>)
     const toggle = screen.getByRole('button', { name: 'Show the trend' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(toggle)
     expect(localStorage.getItem('of360.trend')).toBe('1')
     await userEvent.click(screen.getByRole('button', { name: 'Enlarge chart' }))
     screen.getAllByRole('button', { name: 'Show the trend', hidden: true }).forEach((b) => expect(b).toHaveAttribute('aria-pressed', 'true'))
+  })
+
+  it('is left out when the trend is off for the chart', async () => {
+    await i18n.changeLanguage('en')
+    render(<ExpandChart title="Prices" trend="OFF">{() => <p>chart</p>}</ExpandChart>)
+    expect(screen.queryByRole('button', { name: 'Show the trend' })).toBeNull()
   })
 })

@@ -14,7 +14,6 @@
     "exitFullscreen": "Quitter le plein écran",
     "yAxisFromZero": "Faire partir l'axe de zéro",
     "showTrend": "Afficher la tendance",
-    "showTrendHint": "Courbe de tendance : moyenne mobile sur un dixième de la période affichée, pour voir l'évolution sans les variations quotidiennes",
     "trend": "Tendance",
     "resetZoom": "Réinitialiser le zoom",
     "confirmDelete": "Supprimer « {{name}} » ? Cette action est définitive.",
@@ -493,6 +492,26 @@
     "newHolder": "Nouveau titulaire",
     "editHolder": "Modifier le titulaire",
     "linkedUser": "Utilisateur lié"
+  },
+  "trend": {
+    "label": "Courbe de tendance des graphiques",
+    "inherited": "Comme l'espace ({{mode}})",
+    "workspaceHint": "Plus ou moins proche de la courbe. Chaque compte et chaque support peut avoir son propre réglage.",
+    "accountHint": "Sur le graphique de valeur de ce compte.",
+    "assetHint": "Sur le graphique des cours de ce support.",
+    "modes": {
+      "SHORT": "Court terme (un dixième de la période)",
+      "MEDIUM": "Moyen terme (un quart de la période)",
+      "LONG": "Long terme (la moitié de la période)",
+      "LINEAR": "Ligne droite",
+      "OFF": "Pas de tendance"
+    },
+    "hints": {
+      "SHORT": "Tendance à court terme, lissée sur un dixième de la période affichée",
+      "MEDIUM": "Tendance à moyen terme, lissée sur un quart de la période affichée",
+      "LONG": "Tendance à long terme, lissée sur la moitié de la période affichée",
+      "LINEAR": "Tendance en ligne droite sur toute la période affichée"
+    }
   },
   "params": {
     "title": "Paramètres",

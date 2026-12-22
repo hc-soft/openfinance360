@@ -10,6 +10,7 @@ import com.openfinance360.security.Access
 import com.openfinance360.security.PermissionService
 import com.openfinance360.security.Ws
 import com.openfinance360.workspace.MemberService
+import com.openfinance360.workspace.TrendMode
 import com.openfinance360.workspace.WorkspaceService
 import jakarta.validation.constraints.NotBlank
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -37,6 +38,8 @@ data class Account(
     val access: Access,
     /** Yearly management fee on units of account (0.0075 = 0.75 %); null = none. */
     val managementFeeRate: BigDecimal? = null,
+    /** Trend line of its value chart; null = as the workspace. */
+    val trendMode: TrendMode? = null,
 )
 
 data class AccountRequest(
@@ -52,6 +55,8 @@ data class AccountRequest(
     val comment: String? = null,
     /** Yearly management fee on units of account, 0 to 0.2; null = none. */
     val managementFeeRate: BigDecimal? = null,
+    /** Trend line of its value chart; null = as the workspace. */
+    val trendMode: TrendMode? = null,
 )
 
 data class AccountPermission(val userId: Long, val email: String, val name: String, val accessLevel: Access)
@@ -72,7 +77,7 @@ class AccountService(
         rs.getLong("account_id"), rs.getString("name"), rs.getLong("holder_id"), rs.getString("holder_name"),
         rs.getString("institution"), rs.getLong("account_type_id"), rs.getString("type_code"), rs.getString("currency"),
         rs.dateOrNull("opening_date"), rs.getBoolean("closed"), rs.getString("comment"), access,
-        rs.getBigDecimal("management_fee_rate"),
+        rs.getBigDecimal("management_fee_rate"), rs.getString("trend_mode")?.let(TrendMode::valueOf),
     )
 
     /** Accounts the caller can see. */
@@ -113,9 +118,9 @@ class AccountService(
         lists.requireCurrency(ws.workspaceId, currency)
         val holder = resolveHolder(ws, req)
         val id = jdbc.sql(
-            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, management_fee_rate, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
-        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), ws.actor, ws.actor)
+            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, management_fee_rate, trend_mode, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
+        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name, ws.actor, ws.actor)
             .query(Long::class.java).single()
         return get(ws, id)
     }
@@ -132,8 +137,8 @@ class AccountService(
         if (holder != current.holderId && !ws.isAdmin) throw ForbiddenException("Only an administrator can change the owner")
         jdbc.sql(
             """update account set name = ?, holder_id = ?, institution = ?, account_type_id = ?, currency = ?, opening_date = ?, closed = ?,
-               comment = ?, management_fee_rate = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
-        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), ws.actor, id, ws.workspaceId).update()
+               comment = ?, management_fee_rate = ?, trend_mode = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
+        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name, ws.actor, id, ws.workspaceId).update()
         return get(ws, id)
     }
 

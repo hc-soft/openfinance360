@@ -13,6 +13,7 @@ import com.openfinance360.common.stringArray
 import com.openfinance360.history.RecomputeQueue
 import com.openfinance360.list.ListService
 import com.openfinance360.security.Ws
+import com.openfinance360.workspace.TrendMode
 import jakarta.validation.constraints.NotBlank
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
@@ -50,6 +51,8 @@ data class Asset(
     /** Asset type (e.g. "Livret A", "ETF World") whose projection assumptions the asset follows. */
     val assetTypeId: Long? = null,
     val assetTypeName: String? = null,
+    /** Trend line of its price chart; null = as the workspace. */
+    val trendMode: TrendMode? = null,
 )
 
 data class AssetRequest(
@@ -74,6 +77,8 @@ data class AssetRequest(
     val categoryTagIds: List<Long>? = null,
     /** Asset type whose projection assumptions the asset follows; null = none. */
     val assetTypeId: Long? = null,
+    /** Trend line of its price chart; null = as the workspace. */
+    val trendMode: TrendMode? = null,
 )
 
 val PRICE_SOURCES = listOf("MANUAL", "YAHOO")
@@ -104,6 +109,7 @@ class AssetService(
         rs.getString("url"), InterestMethod.valueOf(rs.getString("interest_method")), rs.getString("capitalisation"),
         rs.getBigDecimal("social_charges_rate"), rs.getBigDecimal("ongoing_charges_rate"), rs.getBigDecimal("last_price"), rs.dateOrNull("last_price_date"), rs.getBoolean("last_failed"), rs.getInt("position_count"),
         rs.longArray("category_tag_ids"), rs.longOrNull("asset_type_id"), rs.getString("asset_type_name"),
+        rs.getString("trend_mode")?.let(TrendMode::valueOf),
     )
 
     fun list(workspaceId: Long): List<Asset> =
@@ -151,12 +157,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         val id = jdbc.sql(
             """insert into asset (workspace_id, name, code, isin, price_key, asset_class_id, valuation_mode, price_source, currency,
-               family_id, tags, url, interest_method, capitalisation, social_charges_rate, ongoing_charges_rate, asset_type_id, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
+               family_id, tags, url, interest_method, capitalisation, social_charges_rate, ongoing_charges_rate, asset_type_id, trend_mode, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning asset_id""",
         ).args(
             ws.workspaceId, req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null },
             req.assetClassId, mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, ws.actor, ws.actor,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, req.trendMode?.name, ws.actor, ws.actor,
         ).query(Long::class.java).single()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         return get(ws.workspaceId, id)
@@ -169,12 +175,12 @@ class AssetService(
         val (mode, currency) = validate(ws, req)
         jdbc.sql(
             """update asset set name = ?, code = ?, isin = ?, price_key = ?, asset_class_id = ?, valuation_mode = ?, price_source = ?,
-               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, social_charges_rate = ?, ongoing_charges_rate = ?, asset_type_id = ?, updated_at = now(), updated_by = ?
+               currency = ?, family_id = ?, tags = ?, url = ?, interest_method = ?, capitalisation = ?, social_charges_rate = ?, ongoing_charges_rate = ?, asset_type_id = ?, trend_mode = ?, updated_at = now(), updated_by = ?
                where asset_id = ? and workspace_id = ?""",
         ).args(
             req.name.trim(), req.code.trim(), req.isin?.trim()?.ifBlank { null }, req.priceKey?.trim()?.ifBlank { null }, req.assetClassId,
             mode.name, req.priceSource, currency, req.familyId, req.tags.toTypedArray(), req.url?.ifBlank { null },
-            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, ws.actor, id, ws.workspaceId,
+            req.interestMethod.name, req.capitalisation, req.socialChargesRate, req.ongoingChargesRate, req.assetTypeId, req.trendMode?.name, ws.actor, id, ws.workspaceId,
         ).update()
         req.categoryTagIds?.let { categories.setAssetTags(ws, id, it) }
         // A new asset type brings other dated rates, used by the interest of its positions.
