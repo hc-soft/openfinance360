@@ -55,6 +55,10 @@ export interface AssetPrice {
   assetPriceId: number; assetId: number; assetCode: string; isin: string | null; priceKey: string | null
   priceDate: string; price: Dec; subscriptionPrice: Dec | null; source: string; comment: string | null
 }
+/** Price of an asset at both ends of a period; no change without two prices to compare. */
+export interface PriceChange {
+  assetId: number; startDate: string; startPrice: Dec; endDate: string; endPrice: Dec; change?: Dec | null
+}
 export interface Position {
   positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
   assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; valuationMode: ValuationMode
