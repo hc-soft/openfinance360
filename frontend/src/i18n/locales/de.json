@@ -66,12 +66,10 @@
     "showAmounts": "Beträge anzeigen",
     "mainNav": "Hauptnavigation",
     "projections": "Prognosen",
-    "assetTypes": "Anlagearten",
     "version": "Version {{version}}",
     "versionUi": "Oberfläche",
     "versionServer": "Server",
     "versionBuilt": "erstellt am {{date}}",
-    "categories": "Kategorien",
     "realEstate": "Immobilien und Kredite"
   },
   "role": {
@@ -451,6 +449,8 @@
   },
   "lists": {
     "title": "Listen",
+    "ASSET_TYPES": "Anlagearten",
+    "OPERATION_CATEGORIES": "Buchungskategorien",
     "ACCOUNT_TYPE": "Kontoarten",
     "ASSET_CLASS": "Anlageklassen",
     "OPERATION_TYPE": "Buchungsarten",
@@ -463,7 +463,7 @@
     "symbol": "Symbol",
     "decimals": "Dezimalstellen",
     "new": "Neuer Wert",
-    "TAG_DIMENSION": "Kategorien",
+    "TAG_DIMENSION": "Asset-Kategorien",
     "dimension": "Kategorie",
     "EXPENSE_FAMILY": "Ausgabenfamilien"
   },

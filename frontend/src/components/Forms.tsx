@@ -5,18 +5,8 @@ import { useGet, useWrite } from '../api/hooks'
 import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
-import { ErrorBox, Field, InOut } from './Ui'
+import { ErrorBox, Field, FormActions, InOut } from './Ui'
 import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
-
-function Actions({ onCancel, busy }: { onCancel: () => void; busy?: boolean }) {
-  const { t } = useTranslation()
-  return (
-    <div className="form-actions">
-      <button type="button" className="btn" onClick={onCancel}>{t('app.cancel')}</button>
-      <button className="btn primary" disabled={busy}>{t('app.save')}</button>
-    </div>
-  )
-}
 
 /** Active categories (TAG_DIMENSION) and their active values (TAG), in list order. */
 export function useCategories() {
@@ -135,7 +125,7 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
       </Field>
       <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       {account && <BankIdentityFields accountId={account.accountId} />}
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }
@@ -314,7 +304,7 @@ export function AssetForm({ asset, onDone }: { asset?: Asset; onDone: () => void
     <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
       <ErrorBox error={save.error} />
       <AssetFields value={d} onChange={setD} />
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }
@@ -384,7 +374,7 @@ export function PositionForm({ accountId, position, onDone }: { accountId: numbe
         </div>
       )}
       {position && <label className="check"><input type="checkbox" checked={p.closed} onChange={(e) => setP({ ...p, closed: e.target.checked })} />{t('positions.closed')}</label>}
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }
@@ -483,7 +473,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         </Field>
       </div>
       {operation?.transferId && <p className="small muted" style={{ margin: 0 }}>{t('ops.linked')}</p>}
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }
@@ -520,7 +510,7 @@ export function TransferForm({ positions, from, onDone }: { positions: Position[
         </div>
       )}
       <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }
@@ -547,7 +537,7 @@ export function IncomeForm({ positions, source, onDone }: { positions: Position[
         <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
       </div>
       <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-      <Actions onCancel={onDone} busy={save.isPending} />
+      <FormActions busy={save.isPending} />
     </form>
   )
 }

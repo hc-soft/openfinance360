@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Holder, Member, Role } from '../api/types'
-import { ErrorBox, Field, Modal } from '../components/Ui'
+import { ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 
 export default function Users() {
@@ -69,7 +69,7 @@ export default function Users() {
             <Field label={t('users.email')}><input type="email" required value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} /></Field>
             <Field label={t('app.name')}><input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} /></Field>
             <Field label={t('users.role')}><select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value as Role })}>{(['ADMIN', 'USER', 'READER'] as Role[]).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}</select></Field>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setInvite(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
+            <FormActions />
           </form>
         )}
       </Modal>
@@ -83,7 +83,7 @@ export default function Users() {
                 <option value="">—</option>{(members.data ?? []).map((m) => <option key={m.userId} value={m.userId}>{m.name}</option>)}
               </select>
             </Field>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setHolder(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
+            <FormActions />
           </form>
         )}
       </Modal>

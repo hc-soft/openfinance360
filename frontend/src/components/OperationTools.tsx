@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api, download } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Frequency, ImportAction, ImportPreview, Position, PreviewRow, RecurringTemplate } from '../api/types'
-import { ErrorBox, Field } from './Ui'
+import { ErrorBox, Field, FormActions } from './Ui'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS, today, tone } from '../lib/format'
 
@@ -323,6 +323,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
               ))}
             </tbody>
           </table>
+          <FormActions label={t('ops.importN', { count: kept })} busy={confirm.isPending} disabled={kept + linked === 0 && !(fillCategories && categorisable > 0)} onSave={() => confirm.mutate(undefined)} />
           <div className="form-actions">
             {linked > 0 && <span className="muted">{t('ops.linkN', { count: linked })}</span>}
             {categorisable > 0 && (
@@ -331,7 +332,6 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
                 {t('cat.fillExisting', { count: categorisable })}
               </label>
             )}
-            <button className="btn primary" disabled={(kept + linked === 0 && !(fillCategories && categorisable > 0)) || confirm.isPending} onClick={() => confirm.mutate(undefined)}>{t('ops.importN', { count: kept })}</button>
           </div>
         </>
       )}

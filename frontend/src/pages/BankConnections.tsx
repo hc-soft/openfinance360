@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, BankConnection, BankSyncStatus, ExternalAccount, Holder, Position, SyncResult, SyncRun, WoobField, WoobModule } from '../api/types'
 import { useBankIdentity } from '../components/Forms'
-import { Confirm, ErrorBox, Field, Loading, Modal, Money } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { historyFrom } from '../lib/format'
 
@@ -209,7 +209,7 @@ function ConnectForm({ connection, onDone }: { connection?: BankConnection; onDo
       )}
       {m?.fields.map((f) => <Field key={f.name} label={f.label}>{input(f)}</Field>)}
       <p className="small muted">{t('bank.credentialsHint')}</p>
-      <div className="form-actions"><button className="btn primary" disabled={!m || save.isPending}>{save.isPending ? t('bank.signingIn') : connection ? t('app.save') : t('bank.continue')}</button></div>
+      <FormActions busy={save.isPending} disabled={!m} label={save.isPending ? t('bank.signingIn') : connection ? undefined : t('bank.continue')} />
     </form>
   )
 }
@@ -276,7 +276,7 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
         </Field>
         {history === 'DATE' && <Field label={t('app.date')}><input type="date" required value={historyDate} onChange={(e) => setHistoryDate(e.target.value)} /></Field>}
       </div>
-      <div className="form-actions"><button className="btn primary" disabled={!holderId || create.isPending}>{t('bank.createAccount')}</button></div>
+      <FormActions busy={create.isPending} disabled={!holderId} label={t('bank.createAccount')} />
     </form>
   )
 }

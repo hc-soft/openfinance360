@@ -66,12 +66,10 @@
     "showAmounts": "Mostrar importes",
     "mainNav": "Navegación principal",
     "projections": "Proyecciones",
-    "assetTypes": "Tipos de activo",
     "version": "Versión {{version}}",
     "versionUi": "Interfaz",
     "versionServer": "Servidor",
     "versionBuilt": "compilada el {{date}}",
-    "categories": "Categorías",
     "realEstate": "Inmuebles y préstamos"
   },
   "role": {
@@ -451,6 +449,8 @@
   },
   "lists": {
     "title": "Listas",
+    "ASSET_TYPES": "Tipos de activo",
+    "OPERATION_CATEGORIES": "Categorías de operación",
     "ACCOUNT_TYPE": "Tipos de cuenta",
     "ASSET_CLASS": "Clases de activo",
     "OPERATION_TYPE": "Tipos de operación",
@@ -463,7 +463,7 @@
     "symbol": "Símbolo",
     "decimals": "Decimales",
     "new": "Nuevo valor",
-    "TAG_DIMENSION": "Categorías",
+    "TAG_DIMENSION": "Categorías de activo",
     "dimension": "Categoría",
     "EXPENSE_FAMILY": "Familias de gasto"
   },

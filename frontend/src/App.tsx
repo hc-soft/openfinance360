@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { api, refresh } from './api/client'
 import type { Me } from './api/types'
@@ -18,10 +18,8 @@ const AccountDetail = lazy(() => import('./pages/AccountDetail'))
 const PositionDetail = lazy(() => import('./pages/PositionDetail'))
 const Assets = lazy(() => import('./pages/Assets'))
 const AssetDetail = lazy(() => import('./pages/AssetDetail'))
-const AssetTypes = lazy(() => import('./pages/AssetTypes'))
 const RealEstate = lazy(() => import('./pages/RealEstate'))
 const Lists = lazy(() => import('./pages/Lists'))
-const Categories = lazy(() => import('./pages/Categories'))
 const Users = lazy(() => import('./pages/Users'))
 const BankConnections = lazy(() => import('./pages/BankConnections'))
 const Parameters = lazy(() => import('./pages/Parameters'))
@@ -40,6 +38,10 @@ function NoWorkspace() {
 function Home() {
   const app = useApp()
   return app.workspaceId == null ? <NoWorkspace /> : <Dashboard />
+}
+
+function MovedToLists({ tab }: { tab: string }) {
+  return <Navigate to={{ pathname: `/lists/${tab}`, search: useLocation().search }} replace />
 }
 
 export default function App() {
@@ -81,11 +83,12 @@ export default function App() {
                 <Route path="positions/:id" element={<PositionDetail />} />
                 <Route path="assets" element={<Assets />} />
                 <Route path="assets/:id" element={<AssetDetail />} />
-                <Route path="asset-types" element={<AssetTypes />} />
                 {/* Operations are managed from each account page. */}
                 <Route path="operations" element={<Navigate to="/accounts" replace />} />
-                <Route path="lists" element={<Lists />} />
-                <Route path="categories" element={<Categories />} />
+                <Route path="lists/:tab?" element={<Lists />} />
+                {/* Asset types and operation categories used to have their own pages. */}
+                <Route path="asset-types" element={<MovedToLists tab="asset-types" />} />
+                <Route path="categories" element={<MovedToLists tab="categories" />} />
                 <Route path="users" element={<Users />} />
                 <Route path="bank-connections" element={<BankConnections />} />
                 <Route path="parameters" element={<Parameters />} />
