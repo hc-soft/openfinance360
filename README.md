@@ -117,6 +117,10 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **DCA per year** per support, **one-off income and expenses**, DCA simulation with the amount per payment.
 - **Fees**: management fee on units of account of a contract and ongoing charges (TER) of a fund or ETF, taken from the projected value.
 
+**Interface**
+- **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
+- **Asset types and operation categories are tabs of Lists**, with the other reference lists.
+
 ### Roadmap
 
 | Version | Feature | Status |

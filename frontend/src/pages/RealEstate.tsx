@@ -5,7 +5,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import { LOAN_CHANGE_EFFECTS, LOAN_KINDS, PROPERTY_USAGES } from '../api/types'
 import type { Dec, Loan, LoanChangeEffect, LoanKind, Position, PrepaymentMode, Property, PropertyUsage, ScheduleRow } from '../api/types'
-import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 
@@ -116,7 +116,7 @@ function PropertyForm({ property, onDone }: { property?: Property; onDone: (p: P
         </fieldset>
       )}
       <Field label={t('app.comment')}><input value={f.comment} disabled={!canEdit} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-      {canEdit && <div className="form-actions"><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>}
+      {canEdit && <FormActions busy={save.isPending} saved={save.isSuccess} />}
     </form>
   )
 }
@@ -248,7 +248,7 @@ function LoanForm({ loan, properties, onDone }: { loan?: Loan; properties: Prope
       </div>
       {preview != null && <p className="small muted" style={{ margin: 0 }}>{t('loans.instalmentPreview', { amount: app.fmt.money(preview, undefined, 2) })}</p>}
       <Field label={t('app.comment')}><input value={f.comment} disabled={!canEdit} onChange={set('comment')} /></Field>
-      {canEdit && <div className="form-actions"><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>}
+      {canEdit && <FormActions busy={save.isPending} saved={save.isSuccess} />}
     </form>
   )
 }

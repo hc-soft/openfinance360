@@ -46,7 +46,7 @@ export default function Assets() {
                 <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
                   <td className="name"><Link to={`/assets/${a.assetId}`}>{a.name}</Link><span className="sub">{[a.code, a.isin].filter(Boolean).join(' · ')}</span></td>
                   <td className="left">{app.label(a.assetClassId)}<span className="sub">{t(`assets.${a.valuationMode}`)}</span></td>
-                  <td className="left">{a.assetTypeId ? <Link to={`/asset-types?open=${a.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{a.assetTypeName}</Link> : <span className="muted">—</span>}</td>
+                  <td className="left">{a.assetTypeId ? <Link to={`/lists/asset-types?open=${a.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{a.assetTypeName}</Link> : <span className="muted">—</span>}</td>
                   <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
                   <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
                   <td>{a.lastPrice != null ? `${app.fmt.number(a.lastPrice, 4)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>

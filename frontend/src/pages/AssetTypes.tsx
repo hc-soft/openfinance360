@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetType, ScenarioRates } from '../api/types'
 import { ProjectionSettings } from '../components/ProjectionSettings'
-import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { today } from '../lib/format'
 
@@ -15,14 +15,20 @@ function rateToday(t: AssetType) {
   return t.rates.filter((r) => r.effectiveDate <= d && (!r.endDate || r.endDate >= d)).sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))[0]
 }
 
-/** Name, class and the assets (supports) that follow the type. */
-function TypeForm({ type, onDone }: { type?: AssetType; onDone: (t: AssetType) => void }) {
+/** Name, class and the assets (supports) that follow the type; Save also saves the assumptions shown below it (`assumptions`). */
+function TypeForm({ type, assumptions, onDone }: { type?: AssetType; assumptions?: RefObject<(() => Promise<unknown>) | null>; onDone?: (t: AssetType) => void }) {
   const app = useApp()
   const { t } = useTranslation()
   const assets = useGet<Asset[]>('/assets')
   const types = useGet<AssetType[]>('/asset-types')
   const [f, setF] = useState({ name: type?.name ?? '', assetClassId: type?.assetClassId ?? app.lists.ASSET_CLASS?.[0]?.listValueId ?? 0, assetIds: type?.assets.map((a) => a.assetId) ?? [] })
-  const save = useWrite(() => type ? api<AssetType>('PUT', `/asset-types/${type.assetTypeId}`, f) : api<AssetType>('POST', '/asset-types', f), onDone)
+  const save = useWrite(async () => {
+    if (!type) return api<AssetType>('POST', '/asset-types', f)
+    const saveAssumptions = assumptions?.current
+    const saved = await api<AssetType>('PUT', `/asset-types/${type.assetTypeId}`, f)
+    await saveAssumptions?.()
+    return saved
+  }, onDone)
   const typeName = (id: number | null) => types.data?.find((x) => x.assetTypeId === id)?.name
   const candidates = (assets.data ?? []).filter((a) => a.assetClassId === f.assetClassId || f.assetIds.includes(a.assetId))
   const canEdit = app.permissions?.role !== 'READER'
@@ -54,7 +60,7 @@ function TypeForm({ type, onDone }: { type?: AssetType; onDone: (t: AssetType) =
         </div>
         <p className="small muted" style={{ margin: '6px 0 0' }}>{t('assetTypes.assetsHint')}</p>
       </fieldset>
-      {canEdit && <div className="form-actions"><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>}
+      {canEdit && <FormActions busy={save.isPending} saved={save.isSuccess} />}
     </form>
   )
 }
@@ -62,12 +68,14 @@ function TypeForm({ type, onDone }: { type?: AssetType; onDone: (t: AssetType) =
 /**
  * Asset types (Livret A, LDD, ETF World…): projection assumptions entered once and followed by every
  * asset of the type, in every account; an asset can still override a value on its own page.
+ * Shown as a tab of Lists.
  */
 export default function AssetTypes() {
   const app = useApp()
   const { t } = useTranslation()
   const [params, setParams] = useSearchParams()
   const [creating, setCreating] = useState(false)
+  const assumptions = useRef<(() => Promise<unknown>) | null>(null)
   const [deleting, setDeleting] = useState<AssetType | null>(null)
   const q = useGet<AssetType[]>('/asset-types')
   const del = useWrite((id: number) => api('DELETE', `/asset-types/${id}`), () => setDeleting(null))
@@ -78,16 +86,15 @@ export default function AssetTypes() {
   const central = (r: ScenarioRates) => r.central
   return (
     <>
-      <header className="page-head">
+      <div className="page-head sub">
         <div>
-          <p className="crumb"><Link to="/assets">{t('assets.title')}</Link></p>
-          <h1>{t('assetTypes.title')}</h1>
+          <h2>{t('assetTypes.title')}</h2>
           <p className="subtitle">{t('assetTypes.intro')}</p>
         </div>
         <div className="toolbar">
           {canEdit && <button className="btn primary" onClick={() => setCreating(true)}>{t('assetTypes.new')}</button>}
         </div>
-      </header>
+      </div>
       <ErrorBox error={q.error ?? del.error} />
       {!q.data ? <Loading /> : q.data.length === 0 ? <div className="card empty">{t('assetTypes.empty')}</div> : (
         <section className="card flush">
@@ -99,7 +106,7 @@ export default function AssetTypes() {
                 const g = central(x.growth), y = central(x.yield)
                 return (
                   <tr key={x.assetTypeId} className="clickable" onClick={() => setOpen(x.assetTypeId)}>
-                    <td className="name"><Link to={`/asset-types?open=${x.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{x.name}</Link>
+                    <td className="name"><Link to={`/lists/asset-types?open=${x.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{x.name}</Link>
                       <span className="sub">{t(x.kind === 'MARKET' ? 'projection.kindMarket' : 'projection.kindRate')}</span></td>
                     <td className="left">{app.label(x.assetClassId)}</td>
                     <td>
@@ -124,9 +131,9 @@ export default function AssetTypes() {
       <Modal title={open?.name ?? ''} open={!!open} onClose={() => setOpen(null)} wide>
         {open && (
           <div className="form">
-            <TypeForm key={open.assetTypeId} type={open} onDone={() => undefined} />
+            <TypeForm key={open.assetTypeId} type={open} assumptions={assumptions} />
             <h3 className="section-title" style={{ marginTop: 8 }}>{t('projection.settings')}</h3>
-            <ProjectionSettings key={`p-${open.assetTypeId}`} assetTypeId={open.assetTypeId} classCode={open.assetClassCode} embedded />
+            <ProjectionSettings key={`p-${open.assetTypeId}`} assetTypeId={open.assetTypeId} classCode={open.assetClassCode} embedded saveRef={assumptions} />
           </div>
         )}
       </Modal>
