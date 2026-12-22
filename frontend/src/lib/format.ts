@@ -58,6 +58,16 @@ export function label(v: ListValue | undefined, lang: string): string {
 export const isPlainBalance = (p: { valuationMode: string; interestMethod: string }) => p.valuationMode === 'BALANCE' && p.interestMethod === 'NONE'
 
 /**
+ * The position an account comes down to: its only open one, or the only one it ever had once closed. Its account's
+ * page then shows everything about it, without a list of one line. Null when there are several, or none.
+ */
+export function solePosition<T extends { closed: boolean }>(positions: T[]): T | null {
+  const open = positions.filter((p) => !p.closed)
+  if (open.length === 1) return open[0]
+  return open.length === 0 && positions.length === 1 ? positions[0] : null
+}
+
+/**
  * Balance once the operations dated after [day] are booked: [current] (the balance today) plus those operations;
  * a future statement (valuation) resets it. [ops] are in any order.
  */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, periodStart, pointsSince, tone, UNIT_PRICE_DIGITS } from './format'
+import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, periodStart, pointsSince, solePosition, tone, UNIT_PRICE_DIGITS } from './format'
 
 describe('makeFmt', () => {
   const en = makeFmt('en', 'EUR', false)
@@ -106,5 +106,21 @@ describe('pointsSince', () => {
   })
   it('keeps the last known point when nothing is newer', () => {
     expect(pointsSince(pts, '2026-06-01').map((p) => p.d)).toEqual(['2026-03-02'])
+  })
+})
+
+describe('solePosition', () => {
+  const open = { id: 1, closed: false }, open2 = { id: 2, closed: false }, closed = { id: 3, closed: true }, closed2 = { id: 4, closed: true }
+  it('is the only open position, closed ones aside', () => {
+    expect(solePosition([open])).toBe(open)
+    expect(solePosition([closed, open, closed2])).toBe(open)
+  })
+  it('is the only position of an account whose line is closed', () => {
+    expect(solePosition([closed])).toBe(closed)
+  })
+  it('is null with several candidates or none', () => {
+    expect(solePosition([])).toBeNull()
+    expect(solePosition([open, open2])).toBeNull()
+    expect(solePosition([closed, closed2])).toBeNull()
   })
 })
