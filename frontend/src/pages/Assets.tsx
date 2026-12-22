@@ -9,6 +9,7 @@ import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { periodStart, tone } from '../lib/format'
+import { Button } from '../components/Button'
 
 export default function Assets() {
   const app = useApp()
@@ -31,8 +32,8 @@ export default function Assets() {
         <PeriodBar>
           <input type="search" aria-label={t('app.search')} placeholder={t('app.search')} value={search} onChange={(e) => setSearch(e.target.value)}
             style={{ width: 160, minHeight: 38, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', background: 'var(--surface)' }} />
-          {app.permissions?.role === 'ADMIN' && <button className="btn" disabled={run.isPending} onClick={() => run.mutate(undefined)}>{t('assets.runPrices')}</button>}
-          {app.permissions?.role !== 'READER' && <button className="btn primary" onClick={() => setCreating(true)}>{t('assets.new')}</button>}
+          {app.permissions?.role === 'ADMIN' && <Button icon="refresh" disabled={run.isPending} onClick={() => run.mutate(undefined)}>{t('assets.runPrices')}</Button>}
+          {app.permissions?.role !== 'READER' && <Button icon="plus" primary onClick={() => setCreating(true)}>{t('assets.new')}</Button>}
         </PeriodBar>
       </header>
       <ErrorBox error={q.error ?? changes.error ?? run.error} />

@@ -5,6 +5,7 @@ import { useGet, useWrite } from '../api/hooks'
 import type { Holder, Member, Role } from '../api/types'
 import { ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { Button, IconButton } from '../components/Button'
 
 export default function Users() {
   const app = useApp()
@@ -21,7 +22,7 @@ export default function Users() {
     <>
       <header className="page-head">
         <h1>{t('users.title')}</h1>
-        <button className="btn primary" onClick={() => setInvite({ email: '', name: '', role: 'USER' })}>{t('users.invite')}</button>
+        <Button icon="userPlus" primary onClick={() => setInvite({ email: '', name: '', role: 'USER' })}>{t('users.invite')}</Button>
       </header>
       <ErrorBox error={update.error ?? delHolder.error} />
       <section className="card flush">
@@ -39,14 +40,14 @@ export default function Users() {
                   </select>
                 </td>
                 <td className="num muted">{m.lastLoginAt ? app.fmt.date(m.lastLoginAt.slice(0, 10), 'short') : t('users.never')}</td>
-                <td>{m.userId !== app.me.userId && <button className="btn ghost small" onClick={() => update.mutate({ userId: m.userId, role: m.role, active: !m.active })}>{m.active ? t('users.deactivate') : t('users.activate')}</button>}</td>
+                <td>{m.userId !== app.me.userId && <IconButton icon="power" label={m.active ? t('users.deactivate') : t('users.activate')} onClick={() => update.mutate({ userId: m.userId, role: m.role, active: !m.active })} />}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
       <section className="card flush">
-        <div className="card-head"><h2>{t('users.holders')}</h2><button className="btn small" onClick={() => setHolder({ name: '', userId: null })}>+ {t('users.newHolder')}</button></div>
+        <div className="card-head"><h2>{t('users.holders')}</h2><Button icon="plus" small onClick={() => setHolder({ name: '', userId: null })}>{t('users.newHolder')}</Button></div>
         <p className="small muted" style={{ margin: '0 20px 8px' }}>{t('users.holdersHint')}</p>
         <table className="data">
           <thead><tr><th>{t('app.name')}</th><th className="left">{t('users.linkedUser')}</th><th /></tr></thead>
@@ -55,8 +56,8 @@ export default function Users() {
               <tr key={h.holderId}>
                 <td className="name">{h.name}</td>
                 <td className="left">{members.data?.find((m) => m.userId === h.userId)?.name ?? '—'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}><button className="btn ghost small" onClick={() => setHolder(h)}>{t('app.edit')}</button>
-                  <button className="btn ghost small danger" onClick={() => delHolder.mutate(h.holderId)}>{t('app.delete')}</button></td>
+                <td style={{ whiteSpace: 'nowrap' }}><IconButton icon="edit" label={t('app.edit')} onClick={() => setHolder(h)} />
+                  <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delHolder.mutate(h.holderId)} /></td>
               </tr>
             ))}
           </tbody>

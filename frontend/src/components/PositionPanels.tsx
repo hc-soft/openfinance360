@@ -9,6 +9,7 @@ import { isPlainBalance, num, tone } from '../lib/format'
 import { Icon } from './Icons'
 import { DcaPlan } from './OperationTools'
 import { ErrorBox, Field } from './Ui'
+import { Button, IconButton } from './Button'
 
 /** One key figure of a position. */
 export function Figure({ k, v, sub }: { k: string; v: ReactNode; sub?: ReactNode }) {
@@ -99,7 +100,7 @@ function Rates({ positionId, rates, inherited, write }: { positionId: number; ra
         <div key={r.positionRateId} className="alloc-row">
           <span className="num" style={{ width: 70, fontWeight: 500 }}>{app.fmt.pct(r.annualRate, false)}</span>
           <span className="grow small">{app.fmt.date(r.effectiveDate)}{r.endDate ? ` → ${app.fmt.date(r.endDate)}` : ''}{r.comment ? ` · ${r.comment}` : ''}</span>
-          {write && <button className="btn ghost small danger" onClick={() => del.mutate(r.positionRateId)}>{t('app.delete')}</button>}
+          {write && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(r.positionRateId)} />}
         </div>
       ))}
       {write && (
@@ -110,7 +111,7 @@ function Rates({ positionId, rates, inherited, write }: { positionId: number; ra
             <Field label={t('positions.endDate')}><input type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
           </div>
           <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-          <div className="form-actions"><button className="btn">{t('positions.addRate')}</button></div>
+          <div className="form-actions"><Button icon="plus">{t('positions.addRate')}</Button></div>
         </form>
       )}
     </section>

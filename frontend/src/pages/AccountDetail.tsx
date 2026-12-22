@@ -9,7 +9,7 @@ import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
-import { operationText, OperationTable } from '../components/OperationList'
+import { OperationTable } from '../components/OperationList'
 import { OperationTypeIcon } from '../components/OperationTypeIcon'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
@@ -17,6 +17,7 @@ import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../
 import { useApp } from '../lib/app'
 import { useShortcut } from '../lib/shortcuts'
 import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
+import { Button, IconButton } from '../components/Button'
 
 type Tab = 'positions' | 'operations' | 'access'
 
@@ -84,7 +85,7 @@ export default function AccountDetail() {
         </table>
       )}
       <div className="toolbar" style={{ padding: '12px 20px' }}>
-        {write && !sole && <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>}
+        {write && !sole && <Button icon="plus" small onClick={() => setModal('position')}>{t('accounts.addPosition')}</Button>}
         <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('positions.showClosed')}</label>
       </div>
     </section>
@@ -95,7 +96,7 @@ export default function AccountDetail() {
         <span className="name">{a.name}</span>
         <span className="tail">
           <span className="num muted">{app.fmt.money(f.value, a.currency)}</span>
-          {write && <button className="btn small primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <Button icon="plus" small primary disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>}
         </span>
       </StickyTitle>
       <header className="page-head">
@@ -109,11 +110,11 @@ export default function AccountDetail() {
         </div>
         <div className="toolbar">
           <PrivacyToggle />
-          {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
-          {write && <button className="btn" onClick={() => setModal('rib')}>{t('rib.button')}</button>}
-          {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
-          {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <Button icon="edit" onClick={() => setModal('edit')}>{t('app.edit')}</Button>}
+          {write && <Button icon="bank" onClick={() => setModal('rib')}>{t('rib.button')}</Button>}
+          {write && <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>}
+          {write && sole && !plain && <Button icon="income" onClick={() => setModal('income')}>{t('positions.incomeAction')}</Button>}
+          {write && <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>}
         </div>
       </header>
       {plain ? (
@@ -162,9 +163,9 @@ export default function AccountDetail() {
         {detail.data && (
           <PositionPanels detail={detail.data} sources={writable} write={write} identity tools={write && (
             <div className="toolbar" style={{ marginTop: 14 }}>
-              <button className="btn small" onClick={() => setModal('editPosition')}>{t('positions.edit')}</button>
-              <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>
-              <button className="btn ghost small danger" onClick={() => setModal('deletePosition')}>{t('positions.delete')}</button>
+              <Button icon="edit" small onClick={() => setModal('editPosition')}>{t('positions.edit')}</Button>
+              <Button icon="plus" small onClick={() => setModal('position')}>{t('accounts.addPosition')}</Button>
+              <Button icon="trash" ghost small danger onClick={() => setModal('deletePosition')}>{t('positions.delete')}</Button>
             </div>
           )} />
         )}
@@ -174,11 +175,11 @@ export default function AccountDetail() {
         <div className="grid-2" style={{ alignItems: 'flex-start' }}>
           {positionList}
           <section className="card">
-            <div className="card-head"><h2>{t('accounts.latestOps')}</h2><button className="btn ghost small" onClick={() => setTab('operations')}>{t('app.seeAll')}</button></div>
+            <div className="card-head"><h2>{t('accounts.latestOps')}</h2><Button icon="arrowRight" ghost small onClick={() => setTab('operations')}>{t('app.seeAll')}</Button></div>
             {(ops.data ?? []).slice(0, 6).map((o) => (
               <div key={o.operationId} className="list-row">
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
-                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
+                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{o.payee && <p className="small">{o.payee}</p>}{o.comment && <p className="small muted">{o.comment}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>
@@ -192,16 +193,16 @@ export default function AccountDetail() {
         <DueTemplates positionIds={accountPositions.map((p) => p.positionId)} />
         {write && accountPositions.length > 0 && (
           <div className="toolbar">
-            <button className="btn" onClick={() => setModal('import')}>{t('app.import')}</button>
-            <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>
-            <button className="btn" onClick={() => setModal('recurring')}>{t('ops.recurring')}</button>
-            <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
+            <Button icon="upload" onClick={() => setModal('import')}>{t('app.import')}</Button>
+            <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>
+            <Button icon="repeat" onClick={() => setModal('recurring')}>{t('ops.recurring')}</Button>
+            <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>
           </div>
         )}
         <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={showPosition} /></section>
       </>}
       {shownTab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
-      {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('accounts.delete')}</button></div>}
+      {write && app.permissions?.role === 'ADMIN' && <div><Button icon="trash" danger onClick={() => setModal('delete')}>{t('accounts.delete')}</Button></div>}
 
       <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('rib.title')} open={modal === 'rib'} onClose={() => setModal(null)}><BankDetailsPanel account={a} /></Modal>
@@ -239,7 +240,7 @@ function AccessTab({ accountId, canManage }: { accountId: number; canManage: boo
               <option value="READ">{t('access.READ')}</option><option value="WRITE">{t('access.WRITE')}</option>
             </select>
           ) : <span>{t(`access.${p.accessLevel}`)}</span>}
-          {canManage && <button className="btn ghost small danger" onClick={() => remove.mutate(p.userId)}>{t('app.delete')}</button>}
+          {canManage && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => remove.mutate(p.userId)} />}
         </div>
       ))}
       {canManage && members.data && (
@@ -253,7 +254,7 @@ function AccessTab({ accountId, canManage }: { accountId: number; canManage: boo
           <Field label={t('accounts.level')}>
             <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="READ">{t('access.READ')}</option><option value="WRITE">{t('access.WRITE')}</option></select>
           </Field>
-          <button className="btn" style={{ flex: '0 0 auto' }}>{t('accounts.addPermission')}</button>
+          <Button icon="plus" style={{ flex: '0 0 auto' }}>{t('accounts.addPermission')}</Button>
         </form>
       )}
     </section>

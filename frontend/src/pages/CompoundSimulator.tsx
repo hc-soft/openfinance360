@@ -6,6 +6,7 @@ import { ExpandChart, colorAt } from '../components/Charts'
 import { Field } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { CONTRIBUTION_FREQUENCIES, simulateCompound, type CompoundPoint, type ContributionFrequency } from '../lib/compound'
+import { Button } from '../components/Button'
 
 const STORE = 'of360.compoundSimulation'
 const DEFAULTS = { initial: '10000', rate: '5', years: '20', contribution: '200', frequency: 'MONTHLY' as ContributionFrequency }
@@ -77,7 +78,7 @@ export default function CompoundSimulator() {
           <p className="crumb"><Link to="/projections">{t('projection.title')}</Link> › {t('compound.crumb')}</p>
           <h1>{t('compound.title')}</h1>
         </div>
-        <button type="button" className="btn" onClick={() => setF(DEFAULTS)}>{t('compound.reset')}</button>
+        <Button icon="reset" type="button" onClick={() => setF(DEFAULTS)}>{t('compound.reset')}</Button>
       </header>
       <div className="alert" role="note">{t('compound.intro')}</div>
 

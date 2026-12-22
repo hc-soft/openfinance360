@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Account, AccountBankDetails, BankDetails } from '../api/types'
 import { copyText, formatIban, frenchRib } from '../lib/iban'
+import { Button } from './Button'
 import { ErrorBox, Field, FormActions, Loading } from './Ui'
 
 /** Bank details (RIB) of an account, to copy; typed by hand when the bank does not give them. Shown in a dialog. */
@@ -20,7 +21,7 @@ export function BankDetailsPanel({ account }: { account: Account }) {
       {details.length === 0 && <p style={{ margin: 0 }}>{t('rib.none')}</p>}
       {details.map((d) => <Details key={d.iban} details={d} institution={account.institution} />)}
       {details.length > 0 && !q.data.bic && <p className="small muted" style={{ margin: 0 }}>{t('rib.bicMissing')}</p>}
-      <div><button type="button" className="btn" onClick={() => setEditing(true)}>{details.length ? t('rib.edit') : t('rib.enter')}</button></div>
+      <div><Button icon="edit" type="button" onClick={() => setEditing(true)}>{details.length ? t('rib.edit') : t('rib.enter')}</Button></div>
     </div>
   )
 }
@@ -32,7 +33,9 @@ function Details({ details: d, institution }: { details: BankDetails; institutio
   const rib = frenchRib(d.iban)
   const lines: [string, string | null][] = [[t('rib.holder'), d.holder], [t('rib.bank'), institution], ['IBAN', iban], ['BIC', d.bic]]
   const copy = async (what: string, text: string) => setCopied({ what, ok: await copyText(text) })
-  const label = (what: string, text: string) => (copied?.what === what && copied.ok ? t('rib.copied') : text)
+  const done = (what: string) => copied?.what === what && copied.ok
+  const label = (what: string, text: string) => (done(what) ? t('rib.copied') : text)
+  const icon = (what: string) => (done(what) ? 'check' : 'copy')
   return (
     <section className="rib" aria-label={d.label ?? t('rib.title')}>
       {d.label && <p className="small muted">{d.label}</p>}
@@ -42,7 +45,7 @@ function Details({ details: d, institution }: { details: BankDetails; institutio
             <dt>{k}</dt>
             <dd className={k === 'IBAN' ? 'num iban' : undefined}>{v}</dd>
             {(k === 'IBAN' || k === 'BIC') && (
-              <button type="button" className="btn small" aria-label={t('rib.copyItem', { item: k })} onClick={() => copy(k, k === 'IBAN' ? d.iban : v)}>{label(k, t('rib.copy'))}</button>
+              <Button icon={icon(k)} type="button" small aria-label={t('rib.copyItem', { item: k })} onClick={() => copy(k, k === 'IBAN' ? d.iban : v)}>{label(k, t('rib.copy'))}</Button>
             )}
           </div>
         ))}
@@ -54,7 +57,7 @@ function Details({ details: d, institution }: { details: BankDetails; institutio
         </table>
       )}
       <div className="toolbar">
-        <button type="button" className="btn primary" onClick={() => copy('all', lines.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n'))}>{label('all', t('rib.copyAll'))}</button>
+        <Button icon={icon('all')} type="button" primary onClick={() => copy('all', lines.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n'))}>{label('all', t('rib.copyAll'))}</Button>
         <span className="small muted">{t(`rib.source_${d.source}`)}</span>
       </div>
       <p role="status" className={copied && !copied.ok ? 'small loss' : 'sr-only'}>{copied && (copied.ok ? t('rib.copied') : t('rib.copyFailed'))}</p>

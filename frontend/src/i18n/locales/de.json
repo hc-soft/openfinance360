@@ -359,7 +359,6 @@
     "quantityColumn": "Mengenspalte",
     "typeColumn": "Artspalte",
     "payee": "Empfänger/Zahler",
-    "payeeOrComment": "Empfänger / Kommentar",
     "payeeColumn": "Spalte Empfänger/Zahler",
     "commentColumn": "Kommentarspalte",
     "decimal": "Dezimaltrennzeichen",

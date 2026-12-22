@@ -7,6 +7,7 @@ import { useBankIdentity } from '../components/Forms'
 import { Collapsible, Confirm, ErrorBox, Field, FormActions, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { historyFrom } from '../lib/format'
+import { Button } from '../components/Button'
 
 const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR: 'loss', PENDING: 'muted', DISABLED: 'muted' }
 
@@ -48,7 +49,7 @@ export default function BankConnections() {
     <>
       <header className="page-head">
         <h1>{t('bank.title')}</h1>
-        {configured && <button className="btn primary" onClick={() => setAdding(true)}>{t('bank.connect')}</button>}
+        {configured && <Button icon="link" primary onClick={() => setAdding(true)}>{t('bank.connect')}</Button>}
       </header>
       <p className="muted">{t('bank.intro')}</p>
       {status.data && !configured && <div className="alert warn">{t('bank.notConfigured')}</div>}
@@ -75,15 +76,15 @@ export default function BankConnections() {
             </div>
             <div className="card-tools">
               {unsynced > 0 && (
-                <button className="btn small ghost" aria-pressed={hideUnsynced} onClick={() => setHideUnsynced(!hideUnsynced)}>
+                <Button icon={hideUnsynced ? 'eye' : 'eyeOff'} small ghost aria-pressed={hideUnsynced} onClick={() => setHideUnsynced(!hideUnsynced)}>
                   {t(hideUnsynced ? 'bank.showUnsynced' : 'bank.hideUnsynced', { n: unsynced })}
-                </button>
+                </Button>
               )}
-              <button className="btn small" disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
+              <Button icon="refresh" small disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
                 {sync.isPending && sync.variables?.id === c.bankConnectionId ? t('bank.syncing') : t('bank.syncNow')}
-              </button>
-              <button className="btn small ghost" onClick={() => setEditing(c)}>{t('bank.credentials')}</button>
-              <button className="btn small ghost danger" onClick={() => setRemoving(c)}>{t('bank.delete')}</button>
+              </Button>
+              <Button icon="key" small ghost onClick={() => setEditing(c)}>{t('bank.credentials')}</Button>
+              <Button icon="trash" small ghost danger onClick={() => setRemoving(c)}>{t('bank.delete')}</Button>
             </div>
           </div>
           {c.status === 'PENDING' && c.prompt && (
@@ -103,7 +104,7 @@ export default function BankConnections() {
                       {a.positionId != null && Math.abs(gap(a)) >= 0.01 && (
                         <div className="small loss">
                           {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />{' '}
-                          <button className="btn small ghost" title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</button>
+                          <Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button>
                         </div>
                       )}
                     </td>
@@ -113,7 +114,7 @@ export default function BankConnections() {
                         <option value="">{t('bank.notLinked')}</option>
                         {openPositions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
                       </select>
-                      {a.positionId == null && !a.ignored && <button className="btn small ghost" onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</button>}
+                      {a.positionId == null && !a.ignored && <Button icon="plus" small ghost onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</Button>}
                     </td>
                     <td><input type="checkbox" aria-label={t('bank.ignore')} checked={a.ignored} onChange={(e) => link.mutate({ id: a.externalAccountId, positionId: a.positionId, ignored: e.target.checked })} /></td>
                   </tr>
@@ -166,7 +167,7 @@ function PromptForm({ prompt, pending, onAnswer }: { prompt: { kind: string; mes
     return (
       <div className="alert" style={{ margin: '0 1rem 1rem' }}>
         {prompt.message || t('bank.appValidation')}{' '}
-        <button className="btn small primary" disabled={pending} onClick={() => onAnswer({ resume: 'true' })}>{t('bank.validated')}</button>
+        <Button icon="check" small primary disabled={pending} onClick={() => onAnswer({ resume: 'true' })}>{t('bank.validated')}</Button>
       </div>
     )
   }
@@ -179,7 +180,7 @@ function PromptForm({ prompt, pending, onAnswer }: { prompt: { kind: string; mes
           </Field>
         ))}
       </div>
-      <div className="form-actions"><button className="btn primary" disabled={pending}>{t('bank.sendCode')}</button></div>
+      <div className="form-actions"><Button icon="send" primary disabled={pending}>{t('bank.sendCode')}</Button></div>
     </form>
   )
 }
