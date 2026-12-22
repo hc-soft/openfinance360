@@ -22,6 +22,7 @@
   --ice: #dcebfb;
   --gain: #13724a;
   --loss: #b4410f;
+  --overdrawn: #cc1524;
   --bar-deposit: #c9cbc5;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08);
   --radius: 12px;
@@ -45,6 +46,7 @@
   --navy: #dcebfb;
   --gain: #45c08a;
   --loss: #f2905f;
+  --overdrawn: #ff6673;
   --bar-deposit: #4a515b;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
@@ -67,6 +69,7 @@ button { cursor: pointer; }
 .num, table, .figure { font-variant-numeric: tabular-nums; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
+.overdrawn { color: var(--overdrawn); }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -150,13 +153,13 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
-/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
 /* Dashboard choice under the page title, and the lists of dashboards and widgets in its dialogs. */
 .dash-pick { margin-top: 10px; }
 .dash-pick .select-btn select { max-width: 240px; text-overflow: ellipsis; }
 .dash-items { list-style: none; margin: 0 0 14px; padding: 0; color: var(--text); }
 .dash-items li { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .dash-items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
 .select-btn { padding: 0 0 0 12px; }
 .select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .select-btn select option { background: var(--surface); color: var(--text); }
@@ -239,7 +242,31 @@ table.data tr.clickable:hover td { background: var(--bg); }
 table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+/* Operations: wide texts wrap, amounts stay on one line. */
+table.data td.op-text { min-width: 120px; max-width: 260px; overflow-wrap: anywhere; }
+table.data td.op-money { font-weight: 500; white-space: nowrap; }
 .op-type { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); vertical-align: middle; }
+/* Badge of an operation type. Round: money moved; square: purchases, sales, income and costs; dashed: corrections and statements. */
+.op-badge { --c: #5e636b; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: var(--c); }
+table.data .op-badge { margin: -3px 0; }
+.op-badge svg { width: 16px; height: 16px; }
+.op-badge:is([data-type='DEPOSIT'], [data-type='WITHDRAWAL'], [data-type='TRANSFER']) { border-radius: 50%; background: var(--c); color: var(--surface); }
+.op-badge:is([data-type='VALUATION'], [data-type='ADJUSTMENT']) { border: 1px dashed var(--c); background: none; }
+.op-badge[data-type='DEPOSIT'], .op-badge[data-type='CAPITAL_GAIN'] { --c: var(--gain); }
+.op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+.op-badge[data-type='TRANSFER'], .op-badge[data-type='BUY'] { --c: var(--accent); }
+.op-badge[data-type='SELL'] { --c: #a23b72; }
+.op-badge[data-type='INTEREST'] { --c: #0d7c86; }
+.op-badge[data-type='DIVIDEND'] { --c: #9a6a00; }
+.op-badge[data-type='TAX'] { --c: #8a4b2a; }
+[data-theme='dark'] .op-badge { --c: #9aa1aa; }
+[data-theme='dark'] .op-badge:is([data-type='DEPOSIT'], [data-type='CAPITAL_GAIN']) { --c: var(--gain); }
+[data-theme='dark'] .op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+[data-theme='dark'] .op-badge:is([data-type='TRANSFER'], [data-type='BUY']) { --c: var(--accent); }
+[data-theme='dark'] .op-badge[data-type='SELL'] { --c: #e58abb; }
+[data-theme='dark'] .op-badge[data-type='INTEREST'] { --c: #4fc3cd; }
+[data-theme='dark'] .op-badge[data-type='DIVIDEND'] { --c: #e0b04a; }
+[data-theme='dark'] .op-badge[data-type='TAX'] { --c: #d59a78; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
 .table-scroll { overflow-x: auto; }

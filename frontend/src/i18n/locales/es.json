@@ -363,7 +363,6 @@
     "quantityColumn": "Columna cantidad",
     "typeColumn": "Columna tipo",
     "payee": "Beneficiario/ordenante",
-    "payeeOrComment": "Beneficiario / comentario",
     "payeeColumn": "Columna beneficiario",
     "commentColumn": "Columna comentario",
     "decimal": "Separador decimal",

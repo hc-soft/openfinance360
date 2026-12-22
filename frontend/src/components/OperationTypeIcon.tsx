@@ -4,14 +4,14 @@ import type { Operation } from '../api/types'
 import { useApp } from '../lib/app'
 import { P, S } from './Icons'
 
-const arrowIn = <path {...P} d="M9 2.5v8M5.5 7.5 9 11l3.5-3.5M2.5 11.5v4h13v-4" />
-const arrowOut = <path {...P} d="M9 11V3M5.5 6 9 2.5 12.5 6M2.5 11.5v4h13v-4" />
+const arrowIn = <path {...P} strokeWidth={2.2} d="M9 3v11.5M4 9.5l5 5 5-5" />
+const arrowOut = <path {...P} strokeWidth={2.2} d="M9 15V3.5M4 8.5l5-5 5 5" />
 
-/** One drawing per system operation type (18 px, same line style as the other icons). */
+/** One drawing per system operation type (18 px); its badge's shape and colour are in styles.css (.op-badge). */
 const TYPE_ICONS: Record<string, ReactNode> = {
   DEPOSIT: arrowIn,
   WITHDRAWAL: arrowOut,
-  TRANSFER: <path {...P} d="M3 6h11l-3-3M15 12H4l3 3" />,
+  TRANSFER: <path {...P} strokeWidth={1.8} d="M3 6h11l-3-3M15 12H4l3 3" />,
   BUY: <><path {...P} d="M1.5 3h2l2 8.5h8l1.8-6H4.3" /><circle {...P} cx="6.5" cy="14.5" r="1.1" /><circle {...P} cx="12.5" cy="14.5" r="1.1" /></>,
   SELL: <><path {...P} d="M2.5 3.5h5l7.5 7.5-4.5 4.5L3 8V3.5z" /><circle cx="5.7" cy="6.2" r="1" fill="currentColor" /></>,
   INTEREST: <><path {...P} d="M14 4 4 14" /><circle {...P} cx="5" cy="5" r="2.2" /><circle {...P} cx="13" cy="13" r="2.2" /></>,
@@ -32,10 +32,11 @@ export function OperationTypeIcon({ op }: { op: Pick<Operation, 'operationTypeCo
   // A type added in Lists has no drawing of its own: the arrow of its direction, else a neutral one.
   const direction = type?.attributes?.direction
   const drawing = TYPE_ICONS[op.operationTypeCode] ?? (direction === 'IN' ? arrowIn : direction === 'OUT' ? arrowOut : other)
+  const color = TYPE_ICONS[op.operationTypeCode] ? op.operationTypeCode : direction === 'IN' ? 'DEPOSIT' : direction === 'OUT' ? 'WITHDRAWAL' : undefined
   const name = [type ? app.label(type) : op.operationTypeCode, op.transferId && t('ops.linked')].filter(Boolean).join(' · ')
   return (
     <span className="op-type" role="img" aria-label={name} title={name}>
-      <S>{drawing}</S>{op.transferId && op.operationTypeCode !== 'TRANSFER' && <span aria-hidden="true">↔</span>}
+      <span className="op-badge" data-type={color}><S>{drawing}</S></span>{op.transferId && op.operationTypeCode !== 'TRANSFER' && <span aria-hidden="true">↔</span>}
     </span>
   )
 }
