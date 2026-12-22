@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Save and Cancel at the top of dialogs**: the buttons sit in the dialog's header next to the close button, so they stay visible while a long form scrolls (on phones, on a second row of the header). Dialogs that stay open once saved (property, loan, asset type) say "Saved"; an asset type and its projection assumptions are saved together. [#59](https://github.com/hc-soft/openfinance360/pull/59)
+- **Asset types and operation categories in Lists**: they leave the side menu and become tabs of *Lists*, each with its own address; the former addresses redirect. The categories of assets are now labelled *Asset categories*. [#59](https://github.com/hc-soft/openfinance360/pull/59)
 - **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`. [#52](https://github.com/hc-soft/openfinance360/pull/52)
 
 ### Added
