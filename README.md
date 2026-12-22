@@ -81,7 +81,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Daily history** per position, recomputed from the date of any change. **Gain over a period = sum of stored daily gains.**
 - **Time-weighted return (TWR)** so that large deposits don't distort performance; simple return and XIRR on details.
 - Global dashboard with period selector (1D … YTD … All, or custom), key figures, gains table by period, value vs net deposits chart, gain by class, allocation, value and gain per position.
-- Detailed dashboard by asset or family, and custom dashboards.
+- Detailed dashboard by asset or family, and custom dashboards chosen from a dropdown on the dashboard.
 
 **Other**
 - **Multilingual**: English (default), French, Spanish, German, picked from the browser and overridable. Generic: a new language is only translation files. List values (account types, classes, operation types) are translated too.
@@ -114,6 +114,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 **Net worth**
 - **Real estate and loans** page: properties (main residence, second home, rental with rent, charges and yields), loans with their amortisation schedule, insurance and early repayments.
+- **Custom dashboards on the Dashboard page**: a dropdown switches between the default dashboard and your own; *Manage* adds, edits and deletes them.
 - **Dashboard in net worth, gross wealth or financial wealth**: properties added, capital still due on loans deducted.
 
 **Projections**

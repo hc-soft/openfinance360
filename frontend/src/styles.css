@@ -153,6 +153,12 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+/* Dashboard choice under the page title, and the lists of dashboards and widgets in its dialogs. */
+.dash-pick { margin-top: 10px; }
+.dash-pick .select-btn select { max-width: 240px; text-overflow: ellipsis; }
+.dash-items { list-style: none; margin: 0 0 14px; padding: 0; color: var(--text); }
+.dash-items li { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.dash-items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
 .select-btn { padding: 0 0 0 12px; }
 .select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }

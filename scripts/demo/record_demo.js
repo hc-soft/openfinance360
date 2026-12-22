@@ -193,14 +193,15 @@ const OUT = process.argv[2] || 'demo-video';
   await scroll(500); await wait(4000); await scroll(-500, 6);
 
   mark('custom');
-  await click(nav('Mes tableaux'), 1500);
+  await click(nav('Tableau de bord'), 1500);
   await cap('Mes tableaux', 'Composez vos propres tableaux de bord à partir de blocs');
+  await click(p.getByRole('button', { name: 'Gérer · Mes tableaux' }));
   await click(p.getByRole('button', { name: /Nouveau tableau/ }));
   await type(d.getByLabel('Nom'), 'Suivi mensuel');
-  await click(d.getByRole('button', { name: 'Enregistrer' }), 1500);
   for (const w of ['Chiffres clés', 'Répartition par compte', 'Lignes · gain']) {
-    await select(p.getByLabel('Ajouter un bloc'), w); await wait(1500);
+    await select(d.getByLabel('Ajouter un bloc'), w); await wait(1500);
   }
+  await click(d.getByRole('button', { name: 'Enregistrer' }), 1500);
   await scroll(500); await wait(3000); await scroll(-500, 6);
 
   // 9. Lists ------------------------------------------------------------------------------
