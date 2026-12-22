@@ -403,6 +403,9 @@
     "commentRequired": "Un ajuste manual requiere un comentario.",
     "SEMIANNUAL": "Semestral",
     "planned": "Prevista",
+    "saveAndNext": "Guardar e introducir la siguiente",
+    "recordedNext": "Operación registrada. Introduzca la siguiente.",
+    "newShortcut": "Nueva operación (tecla N)",
     "runningBalance": "Saldo"
   },
   "assets": {
@@ -878,6 +881,10 @@
     "historyAll": "Todo lo que da el banco",
     "historyFrom": "Desde una fecha…"
   },
+  "calc": {
+    "invalid": "Cálculo incompleto o incorrecto",
+    "negative": "El resultado no puede ser negativo"
+  },
   "cat": {
     "title": "Categorías",
     "intro": "Categorías de ingresos y gastos para cuentas corrientes y de ahorro (no seguros de vida, PEA ni cuentas de valores). Las categorías son opcionales; una operación puede repartirse entre varias categorías.",
@@ -893,6 +900,8 @@
     "addLine": "Línea",
     "remaining": "Pendiente de repartir: {{amount}}",
     "balanced": "Totalmente repartido",
+    "searchPlaceholder": "Escriba para buscar…",
+    "noMatch": "Ninguna categoría coincide",
     "splitN_one": "Dividida ({{count}})",
     "splitN": "Dividida ({{count}})",
     "new": "Nueva categoría",

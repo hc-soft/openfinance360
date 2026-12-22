@@ -9,10 +9,12 @@ import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { operationText, OperationTable } from '../components/OperationList'
+import { OperationTypeIcon } from '../components/OperationTypeIcon'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { useShortcut } from '../lib/shortcuts'
 import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
@@ -38,6 +40,7 @@ export default function AccountDetail() {
   const sole = solePosition(positions.data ?? [])
   const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
   const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  useShortcut('n', () => setModal('op'), acc.data?.account.access === 'WRITE' && (positions.data?.length ?? 0) > 0)
   if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
   if (!acc.data || !positions.data) return <Loading />
   const { account: a, figures: f } = acc.data
@@ -45,6 +48,8 @@ export default function AccountDetail() {
   const writable = (allPositions.data ?? []).filter((p) => app.canWrite(p.accountId))
   const accountPositions = positions.data
   const lineById = new Map((lines.data ?? []).map((l) => [l.positionId, l]))
+  // The operations list names the position only if there are several; a closed one counts when it has operations listed.
+  const showPosition = !sole || (ops.data ?? []).some((o) => o.positionId !== sole.positionId)
   const visiblePositions = accountPositions.filter((p) => p !== sole && (showClosed || !p.closed))
   // Current account: every open line is a balance without interest. Value = balance, net deposits and gains say nothing.
   const openPositions = accountPositions.filter((p) => !p.closed)
@@ -106,7 +111,7 @@ export default function AccountDetail() {
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
           {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
       {plain ? (
@@ -171,7 +176,7 @@ export default function AccountDetail() {
             {(ops.data ?? []).slice(0, 6).map((o) => (
               <div key={o.operationId} className="list-row">
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
-                <div style={{ minWidth: 0 }}><p><span style={{ fontWeight: 500 }}>{app.label(app.byCode('OPERATION_TYPE', o.operationTypeCode))}</span> · {o.assetCode}</p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
+                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>
@@ -190,7 +195,7 @@ export default function AccountDetail() {
             <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
           </div>
         )}
-        <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={accountPositions.length > 1} /></section>
+        <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={showPosition} /></section>
       </>}
       {shownTab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
       {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('accounts.delete')}</button></div>}

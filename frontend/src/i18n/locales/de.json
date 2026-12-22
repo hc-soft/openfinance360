@@ -403,6 +403,9 @@
     "commentRequired": "Eine manuelle Korrektur erfordert einen Kommentar.",
     "SEMIANNUAL": "Halbjährlich",
     "planned": "Geplant",
+    "saveAndNext": "Speichern und nächste erfassen",
+    "recordedNext": "Buchung gespeichert. Erfassen Sie die nächste.",
+    "newShortcut": "Neue Buchung (Taste N)",
     "runningBalance": "Saldo"
   },
   "assets": {
@@ -878,6 +881,10 @@
     "historyAll": "Alles, was die Bank liefert",
     "historyFrom": "Ab einem Datum…"
   },
+  "calc": {
+    "invalid": "Unvollständige oder ungültige Rechnung",
+    "negative": "Das Ergebnis darf nicht negativ sein"
+  },
   "cat": {
     "title": "Kategorien",
     "intro": "Einnahmen- und Ausgabenkategorien für Giro- und Sparkonten (nicht für Lebensversicherung, PEA oder Depot). Kategorien sind optional; eine Buchung kann auf mehrere Kategorien aufgeteilt werden.",
@@ -893,6 +900,8 @@
     "addLine": "Zeile",
     "remaining": "Noch aufzuteilen: {{amount}}",
     "balanced": "Vollständig aufgeteilt",
+    "searchPlaceholder": "Zum Suchen tippen…",
+    "noMatch": "Keine passende Kategorie",
     "splitN_one": "Aufgeteilt ({{count}})",
     "splitN": "Aufgeteilt ({{count}})",
     "new": "Neue Kategorie",

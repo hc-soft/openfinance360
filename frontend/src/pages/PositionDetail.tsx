@@ -10,6 +10,7 @@ import { OperationTable } from '../components/OperationList'
 import { Figure, PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { useShortcut } from '../lib/shortcuts'
 import { forecastBalance, isPlainBalance, num, solePosition, today, tone } from '../lib/format'
 
 export default function PositionDetail() {
@@ -23,6 +24,7 @@ export default function PositionDetail() {
   const all = useGet<Position[]>('/positions')
   const asset = useGet<Asset>(q.data ? `/assets/${q.data.position.assetId}` : null)
   const del = useWrite(() => api('DELETE', `/positions/${id}`), () => nav(`/accounts/${q.data?.position.accountId}`))
+  useShortcut('n', () => setModal('op'), q.data != null && all.data != null && app.canWrite(q.data.position.accountId))
   if (q.error) return <ErrorBox error={q.error} />
   if (all.error) return <ErrorBox error={all.error} />
   if (!q.data || !all.data) return <Loading />
@@ -48,7 +50,7 @@ export default function PositionDetail() {
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
           {write && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
       {plain ? (

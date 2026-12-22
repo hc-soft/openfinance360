@@ -403,6 +403,9 @@
     "commentRequired": "Un commentaire est obligatoire pour un ajustement manuel.",
     "SEMIANNUAL": "Semestrielle",
     "planned": "Prévue",
+    "saveAndNext": "Enregistrer et saisir la suivante",
+    "recordedNext": "Opération enregistrée. Saisissez la suivante.",
+    "newShortcut": "Nouvelle opération (touche N)",
     "runningBalance": "Solde"
   },
   "assets": {
@@ -878,6 +881,10 @@
     "historyAll": "Tout ce que la banque fournit",
     "historyFrom": "Depuis une date…"
   },
+  "calc": {
+    "invalid": "Calcul incomplet ou incorrect",
+    "negative": "Le résultat ne peut pas être négatif"
+  },
   "cat": {
     "title": "Catégories",
     "intro": "Catégories de revenus et de dépenses pour les comptes courants et l'épargne (pas l'assurance vie, le PEA ni le compte-titres). Les catégories sont facultatives ; une opération peut être ventilée sur plusieurs catégories.",
@@ -893,6 +900,8 @@
     "addLine": "Ligne",
     "remaining": "Reste à ventiler : {{amount}}",
     "balanced": "Entièrement ventilé",
+    "searchPlaceholder": "Taper pour chercher…",
+    "noMatch": "Aucune catégorie ne correspond",
     "splitN_one": "Ventilée ({{count}})",
     "splitN": "Ventilée ({{count}})",
     "new": "Nouvelle catégorie",
