@@ -430,6 +430,7 @@
     "YEAR_END": "Am 31. Dezember",
     "ANNIVERSARY": "Am Jahrestag",
     "lastPrice": "Letzter Kurs",
+    "priceChange": "Kursentwicklung",
     "fetchFailed": "Letzte Aktualisierung fehlgeschlagen",
     "prices": "Kursverlauf",
     "addPrice": "Kurs hinzufügen",

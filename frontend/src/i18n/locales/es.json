@@ -430,6 +430,7 @@
     "YEAR_END": "El 31 de diciembre",
     "ANNIVERSARY": "En el aniversario",
     "lastPrice": "Último precio",
+    "priceChange": "Evolución del precio",
     "fetchFailed": "La última actualización falló",
     "prices": "Historial de precios",
     "addPrice": "Añadir un precio",

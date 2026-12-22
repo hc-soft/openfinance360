@@ -102,6 +102,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
 
 **Prices**
+- The asset list shows each asset's **price change over the display period**, chosen as on the dashboard.
 - An asset's **price history follows the display period** chosen on the dashboard (1D to All, or since a date), with the change over the period.
 - A **trend line** (moving average over a tenth of the period shown) can be drawn over an asset's prices and over the dashboard and account value charts, to see the evolution without the day-to-day moves.
 

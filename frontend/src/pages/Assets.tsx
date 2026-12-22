@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Asset, AssetPrice } from '../api/types'
+import type { Asset, AssetPrice, PriceChange } from '../api/types'
 import { AssetForm } from '../components/Forms'
+import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ErrorBox, Field, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { periodStart, tone } from '../lib/format'
 
 export default function Assets() {
   const app = useApp()
@@ -15,25 +17,30 @@ export default function Assets() {
   const [creating, setCreating] = useState(false)
   const [search, setSearch] = useState('')
   const q = useGet<Asset[]>('/assets')
+  const periodLabel = usePeriodLabel()
+  // Same display period as the dashboard and the asset page.
+  const from = periodStart(app.period, app.customFrom)
+  const changes = useGet<PriceChange[]>(`/assets/price-changes${from ? `?from=${from}` : ''}`)
+  const changeOf = new Map((changes.data ?? []).map((c) => [c.assetId, c]))
   const run = useWrite(() => api<{ updated: number; failed: string[] }>('POST', '/admin/prices/run'))
   const rows = (q.data ?? []).filter((a) => !search || `${a.name} ${a.code} ${a.isin ?? ''} ${a.priceKey ?? ''}`.toLowerCase().includes(search.toLowerCase()))
   return (
     <>
       <header className="page-head">
         <h1>{t('assets.title')}</h1>
-        <div className="toolbar">
+        <PeriodBar>
           <input type="search" aria-label={t('app.search')} placeholder={t('app.search')} value={search} onChange={(e) => setSearch(e.target.value)}
-            style={{ minHeight: 38, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', background: 'var(--surface)' }} />
+            style={{ width: 160, minHeight: 38, border: '1px solid var(--line)', borderRadius: 8, padding: '0 10px', background: 'var(--surface)' }} />
           {app.permissions?.role === 'ADMIN' && <button className="btn" disabled={run.isPending} onClick={() => run.mutate(undefined)}>{t('assets.runPrices')}</button>}
           {app.permissions?.role !== 'READER' && <button className="btn primary" onClick={() => setCreating(true)}>{t('assets.new')}</button>}
-        </div>
+        </PeriodBar>
       </header>
-      <ErrorBox error={q.error ?? run.error} />
+      <ErrorBox error={q.error ?? changes.error ?? run.error} />
       {run.data && <div className="alert" role="status">{run.data.updated} ✓{run.data.failed.length ? ` · ${t('assets.fetchFailed')}: ${run.data.failed.join(', ')}` : ''}</div>}
       {!q.data ? <Loading /> : (
         <section className="card flush">
           <table className="data num">
-            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assetTypes.type')}</th><th className="left">{t('assets.categories')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('accounts.positions')}</th></tr></thead>
+            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assetTypes.type')}</th><th className="left">{t('assets.categories')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('assets.priceChange')}<span className="sub">{periodLabel}</span></th><th>{t('accounts.positions')}</th></tr></thead>
             <tbody>
               {rows.map((a) => (
                 <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
@@ -43,6 +50,7 @@ export default function Assets() {
                   <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
                   <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
                   <td>{a.lastPrice != null ? `${app.fmt.number(a.lastPrice, 4)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
+                  <PriceChangeCell change={changeOf.get(a.assetId)} />
                   <td className="muted">{a.positionCount}</td>
                 </tr>
               ))}
@@ -54,6 +62,13 @@ export default function Assets() {
       <Modal title={t('assets.new')} open={creating} onClose={() => setCreating(false)} wide><AssetForm onDone={() => setCreating(false)} /></Modal>
     </>
   )
+}
+
+/** Price change over the display period, with the price it starts from. */
+function PriceChangeCell({ change: c }: { change?: PriceChange }) {
+  const app = useApp()
+  if (c?.change == null) return <td className="muted">—</td>
+  return <td className={tone(c.change)}>{app.fmt.pct(c.change)}<span className="sub">{app.fmt.number(c.startPrice, 4)} · {app.fmt.date(c.startDate, 'short')}</span></td>
 }
 
 /** All prices with filters (asset, ISIN, key, source, dates). */
