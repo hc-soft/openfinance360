@@ -4,11 +4,15 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, BankConnection, BankSyncStatus, ExternalAccount, Holder, Position, SyncResult, SyncRun, WoobField, WoobModule } from '../api/types'
 import { useBankIdentity } from '../components/Forms'
-import { Confirm, ErrorBox, Field, Loading, Modal, Money } from '../components/Ui'
+import { Collapsible, Confirm, ErrorBox, Field, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { historyFrom } from '../lib/format'
 
 const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR: 'loss', PENDING: 'muted', DISABLED: 'muted' }
+
+/** Remembers in the browser that the bank accounts not synchronised are hidden. */
+const HIDE_KEY = 'of360.bankHideUnsynced'
+const isSynced = (a: ExternalAccount) => a.positionId != null && !a.ignored
 
 /** Bank connections through Woob: login, codes asked by the bank, account to position links, sync and the import log. */
 export default function BankConnections() {
@@ -22,6 +26,8 @@ export default function BankConnections() {
   const [editing, setEditing] = useState<BankConnection | null>(null)
   const [removing, setRemoving] = useState<BankConnection | null>(null)
   const [creating, setCreating] = useState<{ c: BankConnection; a: ExternalAccount } | null>(null)
+  const [hideUnsynced, setHideUnsyncedState] = useState(() => localStorage.getItem(HIDE_KEY) === '1')
+  const setHideUnsynced = (v: boolean) => { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); setHideUnsyncedState(v) }
   const [result, setResult] = useState<SyncResult | null>(null)
   const sync = useWrite((v: { id: number; answers?: Record<string, string> }) => api<SyncResult>('POST', `/bank-sync/connections/${v.id}/sync`, { answers: v.answers ?? {} }),
     (r) => setResult(r.prompt ? null : r))
@@ -49,11 +55,14 @@ export default function BankConnections() {
       <ErrorBox error={sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
       {result && (
         <div className={`alert${result.errors.length ? ' warn' : ''}`} role="status" onClick={() => setResult(null)}>
-          {t('bank.syncResult', { created: result.created, linked: result.linked })}{result.errors.length > 0 && ` · ${result.errors.join(' · ')}`}
+          {t('bank.syncResult', { read: result.read, created: result.created, linked: result.linked })}{result.errors.length > 0 && ` · ${result.errors.join(' · ')}`}
         </div>
       )}
       {connections.data?.length === 0 && configured && <p className="muted">{t('bank.none')}</p>}
-      {connections.data?.map((c) => (
+      {connections.data?.map((c) => {
+        const unsynced = c.accounts.filter((a) => !isSynced(a)).length
+        const shown = hideUnsynced ? c.accounts.filter(isSynced) : c.accounts
+        return (
         <section key={c.bankConnectionId} className="card flush">
           <div className="card-head">
             <div>
@@ -64,7 +73,12 @@ export default function BankConnections() {
               </div>
               {c.lastError && <div className="small loss">{c.lastError}</div>}
             </div>
-            <div style={{ whiteSpace: 'nowrap' }}>
+            <div className="card-tools">
+              {unsynced > 0 && (
+                <button className="btn small ghost" aria-pressed={hideUnsynced} onClick={() => setHideUnsynced(!hideUnsynced)}>
+                  {t(hideUnsynced ? 'bank.showUnsynced' : 'bank.hideUnsynced', { n: unsynced })}
+                </button>
+              )}
               <button className="btn small" disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
                 {sync.isPending && sync.variables?.id === c.bankConnectionId ? t('bank.syncing') : t('bank.syncNow')}
               </button>
@@ -76,11 +90,11 @@ export default function BankConnections() {
             <PromptForm key={c.prompt.message} prompt={c.prompt} pending={sync.isPending} onAnswer={(answers) => sync.mutate({ id: c.bankConnectionId, answers })} />
           )}
           {c.status === 'TO_RENEW' && <div className="alert warn" style={{ margin: '0 1rem 1rem' }}>{t('bank.needsYou')}</div>}
-          {c.accounts.length > 0 && (
+          {shown.length > 0 && (
             <table className="data">
               <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('bank.kind')}</th><th>{t('bank.bankBalance')}</th><th className="left">{t('bank.position')}</th><th>{t('bank.ignore')}</th></tr></thead>
               <tbody>
-                {c.accounts.map((a) => (
+                {shown.map((a) => (
                   <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
                     <td className="name">{a.label}{identity(a.identity).length > 0 && <span className="sub">{identity(a.identity).join(' · ')}</span>}</td>
                     <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
@@ -108,10 +122,11 @@ export default function BankConnections() {
             </table>
           )}
         </section>
-      ))}
+        )
+      })}
       {(runs.data?.length ?? 0) > 0 && (
-        <section className="card flush">
-          <div className="card-head"><h2>{t('bank.runs')}</h2></div>
+        <Collapsible id="bank-runs" storageKey="of360.bankRunsOpen" title={t('bank.runs')} defaultOpen>
+          <div style={{ overflowX: 'auto' }}>
           <table className="data num">
             <thead><tr><th>{t('app.date')}</th><th className="left">{t('bank.kind')}</th><th className="left">{t('bank.position')}</th><th>{t('bank.read')}</th><th>{t('bank.created')}</th><th>{t('bank.linked')}</th><th>{t('bank.skipped')}</th><th className="left" /></tr></thead>
             <tbody>
@@ -126,7 +141,8 @@ export default function BankConnections() {
               ))}
             </tbody>
           </table>
-        </section>
+          </div>
+        </Collapsible>
       )}
       <Modal title={t('bank.connect')} open={adding} onClose={() => setAdding(false)}>
         {adding && <ConnectForm onDone={() => setAdding(false)} />}

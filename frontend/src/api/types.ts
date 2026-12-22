@@ -298,4 +298,4 @@ export interface SyncRun {
   syncRunId: number; bankConnectionId: number | null; positionId: number | null; kind: 'FILE' | 'SYNC'; fileName: string | null; startedAt: string
   readCount: number; createdCount: number; linkedCount: number; skippedCount: number; success: boolean; message: string | null
 }
-export interface SyncResult { accounts: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null }
+export interface SyncResult { accounts: number; read: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null }
