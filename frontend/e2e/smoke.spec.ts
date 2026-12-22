@@ -40,6 +40,13 @@ test('sign in, create an account, record a deposit and see it on the dashboard',
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('main').getByText('€1,500').first()).toBeVisible({ timeout: 20_000 })
 
+  // A single position: its operations and its functions are on the account page, without a list of one line
+  await expect(page.getByRole('tab', { name: 'Operations' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tab', { name: 'Positions' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Asset' }).click()
+  await expect(page.getByRole('heading', { name: 'DCA plan' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit position' })).toBeVisible()
+
   // The dashboard shows the account in the allocation
   await page.getByRole('navigation').getByRole('link', { name: 'Dashboard', exact: true }).click()
   await expect(page.getByText(account).first()).toBeVisible({ timeout: 20_000 })

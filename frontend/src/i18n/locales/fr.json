@@ -230,6 +230,7 @@
   "accounts": {
     "title": "Comptes",
     "new": "Nouveau compte",
+    "delete": "Supprimer le compte",
     "edit": "Modifier le compte",
     "empty": "Aucun compte pour l'instant.",
     "onlyAdmin": "Seul un administrateur de l'espace peut créer des comptes.",
@@ -275,6 +276,8 @@
     "balanceEvolution": "Évolution du solde"
   },
   "positions": {
+    "edit": "Modifier la ligne",
+    "delete": "Supprimer la ligne",
     "support": "Support",
     "qtyPrice": "Quantité · cours",
     "value": "Valeur",
