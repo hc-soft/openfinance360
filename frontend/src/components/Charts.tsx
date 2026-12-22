@@ -5,6 +5,7 @@ import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint,
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { movingAverage } from '../lib/trend'
+import { RIGHT_MARGIN, Y_AXIS_WIDTH, ZoomArea, useChartZoom } from './ChartZoom'
 import { Icon } from './Icons'
 import { Modal } from './Ui'
 
@@ -154,28 +155,31 @@ export function ValueChart({ points, height = CHART_HEIGHT, balanceOnly = false 
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
   const showTrend = useShowTrend()
-  const data = withTrend(points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) })), showTrend)
+  const zoom = useChartZoom(points.map((p) => ({ d: p.date, v: num(p.value), n: num(p.netDeposits), g: num(p.cumulativeGain) })))
+  const data = withTrend(zoom.rows, showTrend)
   const first = data[0], last = data[data.length - 1]
   return (
     <div role="img" aria-label={first && last ? `${t('dash.value')}: ${fmt.money(first.v)} → ${fmt.money(last.v)}; ${t('dash.netDeposits')}: ${fmt.money(first.n)} → ${fmt.money(last.n)}` : t('dash.value')}>
-      <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
-          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} />
-          <Tooltip content={({ active, payload }) => active && payload?.length ? (
-            <div className="chart-tip num">
-              <p>{fmt.date(String(payload[0].payload.d))}</p>
-              <p>{balanceOnly ? t('accounts.balance') : t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
-              {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(payload[0].payload.m)}</p>}
-              {!balanceOnly && <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>}
-              {!balanceOnly && <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>}
-            </div>) : null} />
-          <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
-          {!balanceOnly && <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
-          {showTrend && <TrendLine />}
-        </AreaChart>
-      </ResponsiveContainer>
+      <ZoomArea zoom={zoom}>
+        <ResponsiveContainer width="100%" height={height}>
+          <AreaChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+            <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+            <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} domain={yDomain(fromZero)} />
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p>{fmt.date(String(payload[0].payload.d))}</p>
+                <p>{balanceOnly ? t('accounts.balance') : t('dash.value')}: {fmt.money(payload[0].payload.v)}</p>
+                {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(payload[0].payload.m)}</p>}
+                {!balanceOnly && <p className="muted">{t('dash.netDeposits')}: {fmt.money(payload[0].payload.n)}</p>}
+                {!balanceOnly && <p className={tone(payload[0].payload.g)}>{t('dash.cumulativeGain')}: {fmt.signedMoney(payload[0].payload.g)}</p>}
+              </div>) : null} />
+            <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
+            {!balanceOnly && <Area type="stepAfter" dataKey="n" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />}
+            {showTrend && <TrendLine />}
+          </AreaChart>
+        </ResponsiveContainer>
+      </ZoomArea>
     </div>
   )
 }
@@ -198,38 +202,41 @@ export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points:
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
   const showTrend = useShowTrend()
-  const data = withTrend(points.map((p) => {
+  const zoom = useChartZoom(points.map((p) => {
     const f = num(p.financial), r = num(p.realEstate), debt = num(p.debt)
     return { d: p.date, f, r, debt, v: f + r - (view === 'NET' ? debt : 0) }
-  }), showTrend)
+  }))
+  const data = withTrend(zoom.rows, showTrend)
   const first = data[0], last = data[data.length - 1]
   const label = t(`dash.views.${view}`)
   return (
     <div role="img" aria-label={first && last ? `${label}: ${fmt.money(first.v)} → ${fmt.money(last.v)}` : label}>
-      <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
-          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} />
-          <Tooltip content={({ active, payload }) => {
-            if (!active || !payload?.length) return null
-            const r = payload[0].payload as (typeof data)[number]
-            return (
-              <div className="chart-tip num">
-                <p>{fmt.date(String(r.d))}</p>
-                <p style={{ fontWeight: 600 }}>{label}: {fmt.money(r.v)}</p>
-                {showTrend && r.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(r.m)}</p>}
-                <p className="muted">{t('dash.financial')}: {fmt.money(r.f)}</p>
-                <p className="muted">{t('dash.realEstate')}: {fmt.money(r.r)}</p>
-                {view === 'NET' && <p className="muted">{t('dash.debt')}: {fmt.money(-r.debt)}</p>}
-              </div>
-            )
-          }} />
-          <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
-          <Area type="monotone" dataKey="f" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
-          {showTrend && <TrendLine />}
-        </AreaChart>
-      </ResponsiveContainer>
+      <ZoomArea zoom={zoom}>
+        <ResponsiveContainer width="100%" height={height}>
+          <AreaChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+            <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+            <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} domain={yDomain(fromZero)} />
+            <Tooltip content={({ active, payload }) => {
+              if (!active || !payload?.length) return null
+              const r = payload[0].payload as (typeof data)[number]
+              return (
+                <div className="chart-tip num">
+                  <p>{fmt.date(String(r.d))}</p>
+                  <p style={{ fontWeight: 600 }}>{label}: {fmt.money(r.v)}</p>
+                  {showTrend && r.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.money(r.m)}</p>}
+                  <p className="muted">{t('dash.financial')}: {fmt.money(r.f)}</p>
+                  <p className="muted">{t('dash.realEstate')}: {fmt.money(r.r)}</p>
+                  {view === 'NET' && <p className="muted">{t('dash.debt')}: {fmt.money(-r.debt)}</p>}
+                </div>
+              )
+            }} />
+            <Area type="monotone" dataKey="v" stroke="var(--accent)" strokeWidth={2} fill="var(--accent)" fillOpacity={0.07} isAnimationActive={false} />
+            <Area type="monotone" dataKey="f" stroke="var(--faint)" strokeWidth={1.5} strokeDasharray="5 4" fill="none" isAnimationActive={false} />
+            {showTrend && <TrendLine />}
+          </AreaChart>
+        </ResponsiveContainer>
+      </ZoomArea>
     </div>
   )
 }
@@ -242,40 +249,44 @@ export function NetWorthChart({ points, view, height = CHART_HEIGHT }: { points:
 export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
   const { t } = useTranslation()
   const { fmt, xAxis } = useAxis()
-  const byDate = new Map<string, Record<string, number | string>>()
+  const byDate = new Map<string, { d: string; [key: string]: number | string }>()
   series.forEach((s) => s.points.forEach((p) => {
     const row = byDate.get(p.first) ?? { d: p.first }
     row[s.key] = num(p.second)
     byDate.set(p.first, row)
   }))
-  const data = [...byDate.values()].sort((a, b) => String(a.d).localeCompare(String(b.d)))
+  const all = [...byDate.values()].sort((a, b) => a.d.localeCompare(b.d))
   // Series are downsampled independently: carry each one forward so stacks stay aligned.
   const last: Record<string, number> = {}
-  data.forEach((row) => series.forEach((s) => {
+  all.forEach((row) => series.forEach((s) => {
     if (row[s.key] === undefined) row[s.key] = last[s.key] ?? 0
     else last[s.key] = row[s.key] as number
   }))
+  const zoom = useChartZoom(all)
+  const data = zoom.rows
   return (
     <>
       <div className="legend" style={{ marginBottom: 12 }}>
         {series.map((s, i) => <span key={s.key}><span className="swatch" style={{ background: colorAt(i) }} />{labelOf(s.key)}</span>)}
       </div>
-      <ResponsiveContainer width="100%" height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} stackOffset={stacked ? 'sign' : undefined}>
-          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
-          <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={56} />
-          <Tooltip content={({ active, payload }) => active && payload?.length ? (
-            <div className="chart-tip num">
-              <p>{fmt.date(String(payload[0].payload.d))}</p>
-              {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
-              {stacked && payload.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
-            </div>) : null} />
-          {series.map((s, i) => (
-            <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
-          ))}
-        </AreaChart>
-      </ResponsiveContainer>
+      <ZoomArea zoom={zoom}>
+        <ResponsiveContainer width="100%" height={height}>
+          <AreaChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }} stackOffset={stacked ? 'sign' : undefined}>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+            <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
+            <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} />
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p>{fmt.date(String(payload[0].payload.d))}</p>
+                {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
+                {stacked && payload.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
+              </div>) : null} />
+            {series.map((s, i) => (
+              <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
+            ))}
+          </AreaChart>
+        </ResponsiveContainer>
+      </ZoomArea>
     </>
   )
 }
@@ -286,8 +297,10 @@ export function PriceChart({ points, height = 220 }: { points: { d: string; p: n
   const { fmt, xAxis } = useAxis()
   const fromZero = useYFromZero()
   const showTrend = useShowTrend()
-  const avg = showTrend ? movingAverage(points.map((r) => r.d), points.map((r) => r.p)) : []
-  const data = points.map((r, i) => ({ ...r, m: avg[i] ?? null }))
+  const zoom = useChartZoom(points)
+  const shown = zoom.rows
+  const avg = showTrend ? movingAverage(shown.map((r) => r.d), shown.map((r) => r.p)) : []
+  const data = shown.map((r, i) => ({ ...r, m: avg[i] ?? null }))
   return (
     <>
       {showTrend && (
@@ -295,21 +308,23 @@ export function PriceChart({ points, height = 220 }: { points: { d: string; p: n
           <span><span style={{ width: 14, height: 2, background: 'var(--accent)', display: 'inline-block' }} />{t('assets.price')}</span>
           <TrendLegendItem />
         </div>)}
-      <ResponsiveContainer width="100%" height={height}>
-        <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--line-soft)" />
-          <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(points.map((r) => r.d))} />
-          <YAxis tickLine={false} axisLine={false} width={56} domain={yDomain(fromZero)} tickFormatter={(v) => fmt.number(v, 2)} />
-          <Tooltip content={({ active, payload }) => active && payload?.length ? (
-            <div className="chart-tip num">
-              <p>{fmt.date(String(payload[0].payload.d))}</p>
-              <p>{t('assets.price')}: {fmt.number(payload[0].payload.p, 4)}</p>
-              {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.number(payload[0].payload.m, 4)}</p>}
-            </div>) : null} />
-          <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
-          {showTrend && <TrendLine />}
-        </LineChart>
-      </ResponsiveContainer>
+      <ZoomArea zoom={zoom}>
+        <ResponsiveContainer width="100%" height={height}>
+          <LineChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" />
+            <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(shown.map((r) => r.d))} />
+            <YAxis tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} domain={yDomain(fromZero)} tickFormatter={(v) => fmt.number(v, 2)} />
+            <Tooltip content={({ active, payload }) => active && payload?.length ? (
+              <div className="chart-tip num">
+                <p>{fmt.date(String(payload[0].payload.d))}</p>
+                <p>{t('assets.price')}: {fmt.number(payload[0].payload.p, 4)}</p>
+                {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.number(payload[0].payload.m, 4)}</p>}
+              </div>) : null} />
+            <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
+            {showTrend && <TrendLine />}
+          </LineChart>
+        </ResponsiveContainer>
+      </ZoomArea>
     </>
   )
 }

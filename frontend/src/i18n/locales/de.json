@@ -16,6 +16,7 @@
     "showTrend": "Trend anzeigen",
     "showTrendHint": "Trendlinie: gleitender Durchschnitt über ein Zehntel des angezeigten Zeitraums, um die Entwicklung ohne die täglichen Schwankungen zu sehen",
     "trend": "Trend",
+    "resetZoom": "Zoom zurücksetzen",
     "confirmDelete": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
     "yes": "Ja",
     "no": "Nein",

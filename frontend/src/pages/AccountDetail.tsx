@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
 import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
+import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
@@ -129,18 +130,20 @@ export default function AccountDetail() {
       </section>
       )}
       {series.data && series.data.length > 1 && (
-        <section className="card">
-          <div className="card-head">
-            <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
-            <div className="card-tools">
-              <ValueLegend balanceOnly={plain} />
-              <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trendToggle>
-                {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
-              </ExpandChart>
+        <ChartZoom>
+          <section className="card">
+            <div className="card-head">
+              <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
+              <div className="card-tools">
+                <ValueLegend balanceOnly={plain} />
+                <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trendToggle>
+                  {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
+                </ExpandChart>
+              </div>
             </div>
-          </div>
-          <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
-        </section>
+            <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
+          </section>
+        </ChartZoom>
       )}
       <Tabs<Tab> label={a.name} value={shownTab} onChange={setTab} tabs={sole ? [
         { id: 'operations', label: t('accounts.operations') }, { id: 'positions', label: t('positions.support') }, { id: 'access', label: t('accounts.access') },

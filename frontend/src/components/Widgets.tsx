@@ -6,6 +6,7 @@ import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
 import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
+import { ChartZoom } from './ChartZoom'
 
 export const WEALTH_VIEWS: WealthView[] = ['NET', 'GROSS', 'FINANCIAL']
 
@@ -100,33 +101,37 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
   if (v !== 'FINANCIAL' && d.netWorth) {
     const pts = d.netWorth.series
     return (
+      <ChartZoom>
+        <section className="card">
+          <div className="card-head">
+            <h2>{t('dash.evolution')}</h2>
+            <div className="card-tools">
+              <NetWorthLegend view={v} />
+              <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
+                {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
+              </ExpandChart>
+            </div>
+          </div>
+          <NetWorthChart points={pts} view={v} />
+        </section>
+      </ChartZoom>
+    )
+  }
+  return (
+    <ChartZoom>
       <section className="card">
         <div className="card-head">
           <h2>{t('dash.evolution')}</h2>
           <div className="card-tools">
-            <NetWorthLegend view={v} />
+            <ValueLegend />
             <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
-              {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
+              {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
             </ExpandChart>
           </div>
         </div>
-        <NetWorthChart points={pts} view={v} />
+        <ValueChart points={d.series} />
       </section>
-    )
-  }
-  return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{t('dash.evolution')}</h2>
-        <div className="card-tools">
-          <ValueLegend />
-          <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
-            {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
-          </ExpandChart>
-        </div>
-      </div>
-      <ValueChart points={d.series} />
-    </section>
+    </ChartZoom>
   )
 }
 
@@ -157,16 +162,18 @@ export function GainByClassCard({ d }: { d: GlobalDashboard }) {
   const period = usePeriodLabel()
   const labelOf = (k: string) => app.label(app.byCode('ASSET_CLASS', k)) || k
   return (
-    <section className="card">
-      <div className="card-head">
-        <h2>{t('dash.gainByClass')}</h2>
-        <div className="card-tools">
-          <span className="small muted">{period}</span>
-          <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} labelOf={labelOf} height={h} />}</ExpandChart>
+    <ChartZoom>
+      <section className="card">
+        <div className="card-head">
+          <h2>{t('dash.gainByClass')}</h2>
+          <div className="card-tools">
+            <span className="small muted">{period}</span>
+            <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} labelOf={labelOf} height={h} />}</ExpandChart>
+          </div>
         </div>
-      </div>
-      <StackedChart series={d.gainByClass} labelOf={labelOf} />
-    </section>
+        <StackedChart series={d.gainByClass} labelOf={labelOf} />
+      </section>
+    </ChartZoom>
   )
 }
 
