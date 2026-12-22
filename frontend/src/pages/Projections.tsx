@@ -12,7 +12,7 @@ import { DcaPerYear, OneOffEvents } from '../components/ProjectionPlan'
 import { Collapsible, ErrorBox, Field, Loading } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num } from '../lib/format'
-import { groupFlows, paymentsPerYear, readSims } from '../lib/projection'
+import { groupFlows, paymentsPerYear, readSims, yearFlows } from '../lib/projection'
 import { CategoryFilter, SelectionFilter } from './Dashboard'
 
 const YEARS = [5, 10, 15, 20, 30]
@@ -383,12 +383,16 @@ function TodaySplit({ p, currency }: { p?: ProjectionPoint; currency?: string })
   )
 }
 
-/** Year by year, for one scenario: wealth without real estate, real estate, loans, gross and net, paid in. */
+/** Year by year, for one scenario: wealth without real estate, real estate, loans, gross and net, then what makes the year's change: paid in and gains. */
 function YearTable({ r, scenario, onScenario, realEstate }: { r: ProjectionResult; scenario: Scenario; onScenario: (s: Scenario) => void; realEstate: boolean }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
   const pts = r.scenarios.find((s) => s.scenario === scenario)?.points ?? []
   const cur = r.currency
+  const flows = yearFlows(pts, realEstate)
+  const anyPaidIn = pts.some((p) => num(p.contributions) !== 0)
+  const signed = (v: number) => Math.round(v) === 0 ? '—' : fmt.signedMoney(v, cur, 0, false)
+  const tone = (v: number) => Math.round(v) === 0 ? 'muted' : v > 0 ? 'gain' : 'loss'
   return (
     <section className="card flush" aria-labelledby="year-table">
       <div className="card-head" style={{ padding: '18px 22px 0' }}>
@@ -407,14 +411,14 @@ function YearTable({ r, scenario, onScenario, realEstate }: { r: ProjectionResul
               <th>{realEstate ? t('projection.views.GROSS') : t('dash.value')}</th>
               {realEstate && <th>{t('projection.debt')}</th>}
               {realEstate && <th>{t('projection.views.NET')}</th>}
-              <th>{t('projection.paidIn')}</th>
-              <th>{t('projection.change')}</th>
+              <th title={t('projection.yearPaidInHint')}>{t('projection.yearPaidIn')}</th>
+              <th title={t('projection.yearGainsHint')}>{t('projection.yearGains')}</th>
+              <th title={t('projection.yearChangeHint')}>{t('projection.change')}</th>
             </tr>
           </thead>
           <tbody>
             {pts.map((p, i) => {
-              const prev = pts[i - 1]
-              const ch = prev ? num(realEstate ? p.net : p.total) - num(realEstate ? prev.net : prev.total) : null
+              const y = flows[i]
               return (
                 <tr key={p.date}>
                   <td className="left">{p.date.slice(0, 4)}<span className="sub">{i === 0 ? t('projection.today') : t('projection.inYears', { count: i })}</span></td>
@@ -423,14 +427,19 @@ function YearTable({ r, scenario, onScenario, realEstate }: { r: ProjectionResul
                   <td style={{ fontWeight: realEstate ? 400 : 500 }}>{fmt.money(p.total, cur)}</td>
                   {realEstate && <td className={num(p.debt) > 0 ? 'loss' : 'muted'}>{num(p.debt) > 0 ? `−${fmt.money(p.debt, cur)}` : '—'}</td>}
                   {realEstate && <td style={{ fontWeight: 500 }}>{fmt.money(p.net, cur)}</td>}
-                  <td className="muted">{fmt.money(p.contributions, cur)}</td>
-                  <td className={ch == null ? 'muted' : ch >= 0 ? 'gain' : 'loss'}>{ch == null ? '—' : fmt.signedMoney(ch, cur, 0, false)}</td>
+                  <td className="muted">
+                    {y ? signed(y.paidIn) : '—'}
+                    {y && anyPaidIn && <span className="sub">{t('projection.cumulative', { amount: fmt.signedMoney(p.contributions, cur, 0, false) })}</span>}
+                  </td>
+                  <td className={y ? tone(y.gains) : 'muted'}>{y ? signed(y.gains) : '—'}</td>
+                  <td className={y ? tone(y.change) : 'muted'}>{y ? signed(y.change) : '—'}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
+      <p className="small muted" style={{ margin: 0, padding: '12px 22px 18px' }}>{t(realEstate ? 'projection.yearHintRealEstate' : 'projection.yearHint')}</p>
     </section>
   )
 }
