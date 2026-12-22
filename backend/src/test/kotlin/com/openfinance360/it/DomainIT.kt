@@ -109,6 +109,36 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `price change of the assets over a period`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "PEA", "PEA")
+        fun asset(code: String) = get(admin, "/api/v1/positions/${position(admin, acc, code, "ETF_EQUITY")}")["position"]["assetId"].asLong()
+        val world = asset("WORLD")
+        val single = asset("SINGLE")
+        val none = asset("NONE")
+        fun price(id: Long, date: String, price: String) = post(admin, "/api/v1/prices", mapOf("assetId" to id, "priceDate" to date, "price" to price), 201)
+        price(world, "2026-01-05", "100"); price(world, "2026-02-02", "80"); price(world, "2026-03-02", "120")
+        price(single, "2026-03-02", "50")
+        fun changes(from: String?, c: Caller = admin) =
+            get(c, "/api/v1/assets/price-changes" + (from?.let { "?from=$it" } ?: "")).associateBy { it["assetId"].asLong() }
+
+        // Since the beginning: from the first price. An asset without prices is left out, one price gives no change.
+        val all = changes(null)
+        assertEquals(dec(all.getValue(world)["change"]), BigDecimal("0.2"))
+        assertTrue(all.getValue(single)["change"] == null)
+        assertTrue(none !in all)
+        // Starts from the last price on or before the baseline date.
+        val feb = changes("2026-02-15").getValue(world)
+        assertEquals("2026-02-02", feb["startDate"].asString())
+        assertEquals(BigDecimal("0.5"), dec(feb["change"]))
+        // A period older than the first price starts from it; one after the last price has no change.
+        assertEquals("2026-01-05", changes("2025-12-31").getValue(world)["startDate"].asString())
+        assertTrue(changes("2026-03-02").getValue(world)["change"] == null)
+        // Another workspace sees nothing of it.
+        assertTrue(changes(null, newWorkspace()).isEmpty())
+    }
+
+    @Test
     fun `confirming a recurring deposit on an ETF records the units`() {
         val admin = newWorkspace()
         val acc = account(admin, "PEA", "PEA")

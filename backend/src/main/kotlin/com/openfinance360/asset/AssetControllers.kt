@@ -28,6 +28,11 @@ class AssetController(private val assets: AssetService, private val prices: Pric
     @GetMapping("/sources")
     fun sources() = PRICE_SOURCES
 
+    /** Price change of every asset since [from] (the period's baseline date; none = since the first price). */
+    @GetMapping("/price-changes")
+    fun priceChanges(ws: Ws, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) from: LocalDate?) =
+        prices.changes(ws.workspaceId, from)
+
     @GetMapping("/{id}")
     fun get(ws: Ws, @PathVariable id: Long) = assets.get(ws.workspaceId, id)
 
