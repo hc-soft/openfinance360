@@ -5,9 +5,10 @@ import type { GlobalDashboard, Position, WealthView } from '../api/types'
 import { PeriodBar } from '../components/Layout'
 import { DashboardPicker, useDashboardChoice } from '../components/DashboardPicker'
 import { DueTemplates } from '../components/OperationTools'
+import { DEFAULT_BLOCKS, HidingPicker, HidingProvider, useDashboardBlocks, useDashboardHiding } from '../components/DashboardHiding'
 import { ErrorBox, Loading, MultiSelect } from '../components/Ui'
 import { useCategories } from '../components/Forms'
-import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, RealEstateCard, ValueCard, VIEW_WIDGETS, WEALTH_VIEWS, WIDGETS, WealthViewPicker } from '../components/Widgets'
+import { AllocationCard, CategoryAllocationCard, GainByClassCard, GainsStrip, KeyFigures, Notices, PositionsGainCard, PositionsValueCard, RealEstateCard, shownView, ValueCard, VIEW_WIDGETS, WEALTH_VIEWS, WIDGETS, WealthViewPicker } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
 
 export function SelectionFilter({ accounts, positions, onChange }: { accounts: number[]; positions: number[]; onChange: (a: number[], p: number[]) => void }) {
@@ -51,6 +52,9 @@ export default function Dashboard() {
   const d = q.data
   const choice = useDashboardChoice()
   const custom = choice.current
+  const hiding = useDashboardHiding(app.workspaceId, custom?.customDashboardId ?? null)
+  const blocks = useDashboardBlocks(d, d ? shownView(d, view) : view, custom ? custom.layout.map((w) => w.type).filter((x) => x in WIDGETS) : DEFAULT_BLOCKS)
+  const on = (...ids: string[]) => ids.some((id) => !hiding.hidden.has(id))
   const now = new Intl.DateTimeFormat(app.lang, { dateStyle: 'full' }).format(new Date())
   return (
     <>
@@ -58,7 +62,9 @@ export default function Dashboard() {
         <div>
           <p className="crumb">{now.replace(/^./, (c) => c.toUpperCase())}</p>
           <h1>{t('dash.title')}</h1>
-          <DashboardPicker dashboards={choice.dashboards} current={custom} onSelect={choice.select} />
+          <DashboardPicker dashboards={choice.dashboards} current={custom} onSelect={choice.select}>
+            <HidingPicker blocks={blocks} hiding={hiding} />
+          </DashboardPicker>
         </div>
         <PeriodBar>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
@@ -67,6 +73,7 @@ export default function Dashboard() {
       </header>
       <DueTemplates />
       <ErrorBox error={q.error ?? choice.error} />
+      <HidingProvider value={hiding}>
       {!d || choice.pending ? <Loading /> : d.positions.length === 0 && d.series.length === 0 ? (
         <div className="card empty">{t('dash.empty')}</div>
       ) : custom ? (
@@ -76,29 +83,35 @@ export default function Dashboard() {
           {custom.layout.length === 0 && <div className="card empty">{t('custom.empty')}</div>}
           {custom.layout.map((w, i) => {
             const W = WIDGETS[w.type]
-            return W && <W key={i} d={d} view={view} />
+            return W && on(w.type) && <W key={i} d={d} view={view} />
           })}
         </>
       ) : (
         <>
           <Notices d={d} />
           <WealthViewPicker d={d} view={view} onChange={setView} />
-          <KeyFigures d={d} view={view} />
-          <ValueCard d={d} view={view} />
-          <GainByClassCard d={d} />
-          <GainsStrip d={d} />
-          <div className="grid-2">
-            <AllocationCard d={d} by="class" view={view} />
-            <PositionsValueCard d={d} />
-          </div>
-          {view !== 'FINANCIAL' && <RealEstateCard d={d} />}
-          <div className="grid-2">
-            <AllocationCard d={d} by="account" />
-            <CategoryAllocationCard d={d} />
-          </div>
-          <PositionsGainCard d={d} />
+          {on('keyFigures') && <KeyFigures d={d} view={view} />}
+          {on('valueChart') && <ValueCard d={d} view={view} />}
+          {on('gainByClass') && <GainByClassCard d={d} />}
+          {on('gainsTable') && <GainsStrip d={d} />}
+          {on('allocationClass', 'positionsValue') && (
+            <div className="grid-2">
+              {on('allocationClass') && <AllocationCard d={d} by="class" view={view} />}
+              {on('positionsValue') && <PositionsValueCard d={d} />}
+            </div>
+          )}
+          {view !== 'FINANCIAL' && on('realEstate') && <RealEstateCard d={d} />}
+          {on('allocationAccount', 'allocationCategory') && (
+            <div className="grid-2">
+              {on('allocationAccount') && <AllocationCard d={d} by="account" />}
+              {on('allocationCategory') && <CategoryAllocationCard d={d} />}
+            </div>
+          )}
+          {on('positionsGain') && <PositionsGainCard d={d} />}
         </>
       )}
+      {d && blocks.length > 0 && !blocks.some((b) => on(b.id)) && <div className="card empty">{t('hiding.allHidden')}</div>}
+      </HidingProvider>
     </>
   )
 }

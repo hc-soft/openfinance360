@@ -157,6 +157,21 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .dash-items { list-style: none; margin: 0 0 14px; padding: 0; color: var(--text); }
 .dash-items li { display: flex; align-items: center; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
 .dash-items .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Dashboard: hiding blocks and rows. The row button sits in the card's margin and shows on hover or focus; touch screens use the Display button. */
+.alloc-row, .pos-bar, .figures > div, .gains-strip > div { position: relative; }
+.hide-row { position: absolute; top: 50%; right: -22px; transform: translateY(-50%); opacity: 0; }
+.hide-row .icon-btn.sm { padding: 0; width: 20px; height: 24px; background: transparent; }
+.hide-row svg { width: 15px; height: 15px; }
+.figures .hide-row, .gains-strip .hide-row { top: 4px; right: 4px; transform: none; background: var(--surface); border-radius: 8px; }
+:is(.alloc-row, .pos-bar, .figures > div, .gains-strip > div):hover > .hide-row, .hide-row:focus-within { opacity: 1; }
+@media (hover: none) { .hide-row { display: none; } }
+.hidden-rows { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 10px 0 0; }
+.figures > .hidden-rows { flex: 1 1 100%; margin: 0; padding: 6px 22px; background: var(--surface); }
+.card.flush .hidden-rows { margin: 0; padding: 6px 16px; border-top: 1px solid var(--line-soft); }
+.dash-items.hiding-list li { display: block; }
+.hiding-block { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
+.hiding-block > .check { flex: 1; min-width: 0; }
+.hiding-rows { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 8px 26px; }
 .select-btn { padding: 0 0 0 12px; }
 .select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .select-btn select option { background: var(--surface); color: var(--text); }

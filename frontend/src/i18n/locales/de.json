@@ -206,6 +206,20 @@
     "manage": "Verwalten",
     "realEstateNet": "Immobilien abzüglich Kredite"
   },
+  "hiding": {
+    "button": "Anzeige",
+    "buttonCount_one": "Anzeige ({{count}} ausgeblendet)",
+    "buttonCount": "Anzeige ({{count}} ausgeblendet)",
+    "title": "Anzeige des Dashboards",
+    "hint": "Block oder Zeile abwählen, um sie auszublenden. Die Summen ändern sich nicht.",
+    "hide": "Ausblenden · {{name}}",
+    "rows_one": "{{count}} Element ausgeblendet",
+    "rows": "{{count}} Elemente ausgeblendet",
+    "showRows": "Wieder anzeigen",
+    "rowsOf": "Zeilen von {{name}} ({{shown}}/{{total}})",
+    "showAll": "Alles anzeigen",
+    "allHidden": "Alle Blöcke sind ausgeblendet. Über die Schaltfläche Anzeige wieder einblenden."
+  },
   "custom": {
     "title": "Meine Übersichten",
     "new": "Neue Übersicht",

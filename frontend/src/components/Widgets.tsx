@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { PERIODS, type Dec, type GlobalDashboard, type WealthView } from '../api/types'
@@ -8,6 +8,7 @@ import { usePeriodLabel } from './Layout'
 import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
 import { ChartZoom } from './ChartZoom'
 import { Button } from './Button'
+import { HiddenRows, HideButton, rowKey, useHiding } from './DashboardHiding'
 
 export const WEALTH_VIEWS: WealthView[] = ['NET', 'GROSS', 'FINANCIAL']
 
@@ -33,6 +34,13 @@ export function WealthViewPicker({ d, view, onChange }: { d: GlobalDashboard; vi
   )
 }
 
+/** One key figure, that can be hidden. */
+function Figure({ id, label, children }: { id: string; label: string; children: ReactNode }) {
+  const key = rowKey('keyFigures', id)
+  if (useHiding()?.hidden.has(key)) return null
+  return <div><p className="k">{label}</p>{children}<HideButton row id={key} label={label} /></div>
+}
+
 export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
@@ -40,46 +48,43 @@ export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView 
   const s = d.summary
   const v = shownView(d, view)
   const nw = d.netWorth
+  const figures = ['value', ...(v !== 'FINANCIAL' && nw ? ['financial'] : []), 'netDeposits', 'periodGain', 'twr', 'totalGain', ...(num(s.estimatedInterest) > 0 ? ['interest'] : [])]
   return (
     <section aria-label={t('dash.totalValue')} className="figures">
       {v === 'FINANCIAL' || !nw ? (
-        <div><p className="k">{t('dash.totalValue')}</p><p className="v big num">{fmt.money(s.value, s.currency)}</p></div>
+        <Figure id="value" label={t('dash.totalValue')}><p className="v big num">{fmt.money(s.value, s.currency)}</p></Figure>
       ) : (
         <>
-          <div>
-            <p className="k">{t(`dash.views.${v}`)}</p>
+          <Figure id="value" label={t(`dash.views.${v}`)}>
             <p className="v big num">{fmt.money(v === 'NET' ? nw.net : nw.gross, s.currency)}</p>
             <p className="s muted num">
               {t('dash.realEstateShort', { amount: fmt.money(nw.realEstate, s.currency) })}
               {v === 'NET' && num(nw.debt) > 0 ? ` · ${t('dash.debtShort', { amount: fmt.money(nw.debt, s.currency) })}` : ''}
             </p>
-          </div>
-          <div><p className="k">{t('dash.financialWealth')}</p><p className="v num">{fmt.money(nw.financial, s.currency)}</p></div>
+          </Figure>
+          <Figure id="financial" label={t('dash.financialWealth')}><p className="v num">{fmt.money(nw.financial, s.currency)}</p></Figure>
         </>
       )}
-      <div><p className="k">{t('dash.netDeposits')}</p><p className="v num">{fmt.money(s.netDeposits, s.currency)}</p></div>
-      <div>
-        <p className="k">{t('dash.gainPeriod', { period })}</p>
+      <Figure id="netDeposits" label={t('dash.netDeposits')}><p className="v num">{fmt.money(s.netDeposits, s.currency)}</p></Figure>
+      <Figure id="periodGain" label={t('dash.gainPeriod', { period })}>
         <p className={`v num ${tone(s.periodGain.gain)}`}>{fmt.signedMoney(s.periodGain.gain, s.currency)}</p>
         <p className={`s num ${tone(s.periodGain.pct)}`}>{fmt.pct(s.periodGain.pct)}</p>
-      </div>
-      <div>
-        <p className="k">{t('dash.twr', { period })}</p>
+      </Figure>
+      <Figure id="twr" label={t('dash.twr', { period })}>
         <p className={`v num ${tone(s.periodGain.twr)}`}>{fmt.pct(s.periodGain.twr)}</p>
         <p className="s muted">{t('dash.twrHint')}</p>
-      </div>
-      <div>
-        <p className="k">{t('dash.totalGain')}</p>
+      </Figure>
+      <Figure id="totalGain" label={t('dash.totalGain')}>
         <p className={`v num ${tone(s.totalGain)}`}>{fmt.signedMoney(s.totalGain, s.currency)}</p>
         <p className={`s num ${tone(s.totalGainPct)}`}>{fmt.pct(s.totalGainPct)}</p>
-      </div>
+      </Figure>
       {num(s.estimatedInterest) > 0 && (
-        <div>
-          <p className="k">{t('dash.interest')}</p>
+        <Figure id="interest" label={t('dash.interest')}>
           <p className="v num">{fmt.money(s.estimatedInterest, s.currency)}</p>
           <p className="s muted num">{t('dash.interestNet', { amount: fmt.money(s.estimatedInterestNet, s.currency) })}</p>
-        </div>
+        </Figure>
       )}
+      <HiddenRows keys={figures.map((id) => rowKey('keyFigures', id))} />
     </section>
   )
 }
@@ -111,6 +116,7 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
               <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
                 {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
               </ExpandChart>
+              <HideButton id="valueChart" label={t('dash.evolution')} />
             </div>
           </div>
           <NetWorthChart points={pts} view={v} />
@@ -128,6 +134,7 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
             <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
               {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
             </ExpandChart>
+            <HideButton id="valueChart" label={t('dash.evolution')} />
           </div>
         </div>
         <ValueChart points={d.series} />
@@ -139,20 +146,26 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
 export function GainsStrip({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
+  const hiding = useHiding()
   return (
     <section aria-label={t('dash.gainsByPeriod')} className="card flush">
       <div className="gains-strip">
         {PERIODS.map((p) => {
+          const key = rowKey('gainsTable', p)
+          if (hiding?.hidden.has(key)) return null
           const g = d.summary.gainsByPeriod[p]
+          const label = t(`period.long.${p}`).replace(/^./, (c) => c.toUpperCase())
           return (
             <div key={p}>
-              <p className="k">{t(`period.long.${p}`).replace(/^./, (c) => c.toUpperCase())}</p>
+              <p className="k">{label}</p>
               <p className={`v num ${tone(g?.gain)}`}>{fmt.signedMoney(g?.gain)}</p>
               <p className={`small num ${tone(g?.twr)}`}>{fmt.pct(g?.twr)}</p>
+              <HideButton row id={key} label={label} />
             </div>
           )
         })}
       </div>
+      <HiddenRows keys={PERIODS.map((p) => rowKey('gainsTable', p))} />
     </section>
   )
 }
@@ -170,6 +183,7 @@ export function GainByClassCard({ d }: { d: GlobalDashboard }) {
           <div className="card-tools">
             <span className="small muted">{period}</span>
             <ExpandChart title={`${t('dash.gainByClass')} · ${period}`}>{(h) => <StackedChart series={d.gainByClass} labelOf={labelOf} height={h} />}</ExpandChart>
+            <HideButton id="gainByClass" label={t('dash.gainByClass')} />
           </div>
         </div>
         <StackedChart series={d.gainByClass} labelOf={labelOf} />
@@ -184,13 +198,16 @@ export function AllocationCard({ d, by, view }: { d: GlobalDashboard; by: 'class
   const v = shownView(d, view)
   const withRealEstate = by === 'class' && v !== 'FINANCIAL' && !!d.netWorth
   const items = by === 'class' ? (withRealEstate ? d.netWorth!.allocationByClass : d.allocationByClass) : d.allocationByAccount
+  const block = by === 'class' ? 'allocationClass' : 'allocationAccount'
+  const title = by === 'class' ? t('dash.byClass') : t('dash.byAccount')
   const debt = d.netWorth ? num(d.netWorth.debt) : 0
   return (
     <section className="card">
-      <h2 style={{ marginBottom: 18 }}>{by === 'class' ? t('dash.byClass') : t('dash.byAccount')}</h2>
+      <div className="card-head"><h2>{title}</h2><HideButton id={block} label={title} /></div>
       {by === 'class'
-        ? <AllocationDonut items={items} labelOf={(a) => (a.key === 'PROPERTIES' ? t('dash.properties') : app.label(a.id) || a.key)} />
-        : <AllocationList items={items} labelOf={(a) => a.key} />}
+        ? <AllocationDonut block={block} items={items} labelOf={(a) => (a.key === 'PROPERTIES' ? t('dash.properties') : app.label(a.id) || a.key)} />
+        : <AllocationList block={block} items={items} labelOf={(a) => a.key} />}
+      <HiddenRows keys={items.map((a) => rowKey(block, a.key))} />
       {withRealEstate && v === 'NET' && debt > 0 && (
         <p className="small muted num" style={{ margin: '14px 0 0' }}>
           {t('dash.allocationNet', { debt: app.fmt.money(d.netWorth!.debt), net: app.fmt.money(d.netWorth!.net) })}
@@ -205,19 +222,24 @@ export function RealEstateCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
   const nav = useNavigate()
+  const hiding = useHiding()
   const nw = d.netWorth
   if (!nw?.included || (nw.properties.length === 0 && nw.loans.length === 0)) return null
-  const row = (key: string, label: string, kind: string, value: Dec, negative = false) => (
+  const row = (key: string, label: string, kind: string, value: Dec, negative = false) => !hiding?.hidden.has(rowKey('realEstate', key)) && (
     <div key={key} className="alloc-row">
       <span className="grow">{label} <span className="small muted">· {kind}</span></span>
       <span className={`num${negative ? ' loss' : ''}`} style={{ fontWeight: 500 }}>{negative ? fmt.money(-num(value)) : fmt.money(value)}</span>
+      <HideButton row id={rowKey('realEstate', key)} label={label} />
     </div>
   )
   return (
     <section className="card">
       <div className="card-head">
         <h2>{t('dash.realEstateAndLoans')}</h2>
-        <Button icon="arrowRight" ghost small type="button" onClick={() => nav('/real-estate')}>{t('dash.manage')}</Button>
+        <div className="card-tools">
+          <Button icon="arrowRight" ghost small type="button" onClick={() => nav('/real-estate')}>{t('dash.manage')}</Button>
+          <HideButton id="realEstate" label={t('dash.realEstateAndLoans')} />
+        </div>
       </div>
       {nw.properties.map((p) => row(`p${p.id}`, p.name, t(`realEstate.usages.${p.kind}`, { defaultValue: p.kind }), p.value))}
       {nw.loans.map((l) => row(`l${l.id}`, l.name, t(`loans.kinds.${l.kind}`, { defaultValue: l.kind }), l.value, true))}
@@ -225,6 +247,7 @@ export function RealEstateCard({ d }: { d: GlobalDashboard }) {
         <span className="grow" style={{ fontWeight: 600 }}>{t('dash.realEstateNet')}</span>
         <span className="num" style={{ fontWeight: 600 }}>{fmt.money(num(nw.realEstate) - num(nw.debt))}</span>
       </div>
+      <HiddenRows keys={[...nw.properties.map((p) => rowKey('realEstate', `p${p.id}`)), ...nw.loans.map((l) => rowKey('realEstate', `l${l.id}`))]} />
     </section>
   )
 }
@@ -238,23 +261,28 @@ export function CategoryAllocationCard({ d }: { d: GlobalDashboard }) {
   const [picked, setPicked] = useState<string>('')
   const current = available.find((x) => String(x.listValueId) === picked) ?? available[0]
   const items = d.allocationByCategory?.find((c) => c.dimensionId === current?.listValueId)?.items ?? []
+  const block = rowKey('allocationCategory', current?.listValueId ?? '')
   const allUntagged = items.every((a) => a.id == null)
   return (
     <section className="card">
       <div className="card-head">
         <h2>{t('dash.byCategory')}</h2>
-        {available.length > 1 && (
-          <div role="group" className="segmented" aria-label={t('filter.categories')}>
-            {available.map((x) => (
-              <button key={x.listValueId} type="button" aria-pressed={x === current} onClick={() => setPicked(String(x.listValueId))}>{app.label(x)}</button>
-            ))}
-          </div>
-        )}
+        <div className="card-tools">
+          {available.length > 1 && (
+            <div role="group" className="segmented" aria-label={t('filter.categories')}>
+              {available.map((x) => (
+                <button key={x.listValueId} type="button" aria-pressed={x === current} onClick={() => setPicked(String(x.listValueId))}>{app.label(x)}</button>
+              ))}
+            </div>
+          )}
+          <HideButton id="allocationCategory" label={t('dash.byCategory')} />
+        </div>
       </div>
       {!current || allUntagged ? <p className="muted small">{t('dash.noCategories')}</p> : (
         <>
           {available.length === 1 && <p className="small muted" style={{ margin: '0 0 12px' }}>{app.label(current)}</p>}
-          <AllocationList items={items} labelOf={(a) => (a.id != null ? app.label(a.id) : t('dash.untagged'))} />
+          <AllocationList block={block} items={items} labelOf={(a) => (a.id != null ? app.label(a.id) : t('dash.untagged'))} />
+          <HiddenRows keys={items.map((a) => rowKey(block, a.key))} />
         </>
       )}
     </section>
@@ -266,8 +294,9 @@ export function PositionsValueCard({ d }: { d: GlobalDashboard }) {
   const nav = useNavigate()
   return (
     <section className="card wide">
-      <div className="card-head"><h2>{t('dash.positionsTitle')}</h2><span className="small muted">{t('dash.current')}</span></div>
-      <PositionBars lines={d.positions} onOpen={(id) => nav(`/positions/${id}`)} />
+      <div className="card-head"><h2>{t('dash.positionsTitle')}</h2><div className="card-tools"><span className="small muted">{t('dash.current')}</span><HideButton id="positionsValue" label={t('dash.positionsTitle')} /></div></div>
+      <PositionBars block="positionsValue" lines={d.positions} onOpen={(id) => nav(`/positions/${id}`)} />
+      <HiddenRows keys={d.positions.map((p) => rowKey('positionsValue', p.positionId))} />
       <p className="small muted" style={{ margin: '14px 0 0' }}>{t('dash.barsHint')}</p>
     </section>
   )
@@ -277,8 +306,9 @@ export function PositionsGainCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   return (
     <section className="card wide">
-      <div className="card-head"><h2>{t('dash.gainTitle')}</h2><span className="small muted">{t('dash.current')}</span></div>
-      <GainBars lines={d.positions} />
+      <div className="card-head"><h2>{t('dash.gainTitle')}</h2><div className="card-tools"><span className="small muted">{t('dash.current')}</span><HideButton id="positionsGain" label={t('dash.gainTitle')} /></div></div>
+      <GainBars block="positionsGain" lines={d.positions} />
+      <HiddenRows keys={d.positions.map((p) => rowKey('positionsGain', p.positionId))} />
     </section>
   )
 }

@@ -206,6 +206,20 @@
     "manage": "Gérer",
     "realEstateNet": "Immobilier net des prêts"
   },
+  "hiding": {
+    "button": "Affichage",
+    "buttonCount_one": "Affichage ({{count}} masqué)",
+    "buttonCount": "Affichage ({{count}} masqués)",
+    "title": "Affichage du tableau",
+    "hint": "Décochez un bloc ou une ligne pour le masquer. Les totaux ne changent pas.",
+    "hide": "Masquer · {{name}}",
+    "rows_one": "{{count}} élément masqué",
+    "rows": "{{count}} éléments masqués",
+    "showRows": "Réafficher",
+    "rowsOf": "Lignes de {{name}} ({{shown}}/{{total}})",
+    "showAll": "Tout réafficher",
+    "allHidden": "Tous les blocs sont masqués. Réaffichez-les avec le bouton Affichage."
+  },
   "custom": {
     "title": "Mes tableaux",
     "new": "Nouveau tableau",

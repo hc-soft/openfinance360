@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
@@ -32,8 +32,9 @@ export function useDashboardChoice() {
 }
 
 /** Dropdown of the dashboards (default one first) and the "Manage" button. */
-export function DashboardPicker({ dashboards, current, onSelect }: {
+export function DashboardPicker({ dashboards, current, onSelect, children }: {
   dashboards: CustomDashboard[]; current: CustomDashboard | null; onSelect: (id: number | null) => void
+  /** More buttons, after "Manage". */ children?: ReactNode
 }) {
   const { t } = useTranslation()
   const [managing, setManaging] = useState(false)
@@ -47,6 +48,7 @@ export function DashboardPicker({ dashboards, current, onSelect }: {
         </select>
       </span>
       <Button icon="settings" title={t('custom.title')} aria-label={`${t('custom.manage')} · ${t('custom.title')}`} onClick={() => setManaging(true)}>{t('custom.manage')}</Button>
+      {children}
       {managing && <ManageDashboards dashboards={dashboards} current={current} onSelect={onSelect} onClose={() => setManaging(false)} />}
     </div>
   )

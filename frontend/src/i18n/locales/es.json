@@ -206,6 +206,20 @@
     "manage": "Gestionar",
     "realEstateNet": "Inmuebles netos de préstamos"
   },
+  "hiding": {
+    "button": "Visualización",
+    "buttonCount_one": "Visualización ({{count}} oculto)",
+    "buttonCount": "Visualización ({{count}} ocultos)",
+    "title": "Visualización del panel",
+    "hint": "Desmarque un bloque o una línea para ocultarlo. Los totales no cambian.",
+    "hide": "Ocultar · {{name}}",
+    "rows_one": "{{count}} elemento oculto",
+    "rows": "{{count}} elementos ocultos",
+    "showRows": "Volver a mostrar",
+    "rowsOf": "Líneas de {{name}} ({{shown}}/{{total}})",
+    "showAll": "Mostrar todo",
+    "allHidden": "Todos los bloques están ocultos. Vuelva a mostrarlos con el botón Visualización."
+  },
   "custom": {
     "title": "Mis paneles",
     "new": "Nuevo panel",

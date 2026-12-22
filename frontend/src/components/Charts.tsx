@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint, WealthView } from '../api/types'
+import { HideButton, rowKey, useHiding } from './DashboardHiding'
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { movingAverage } from '../lib/trend'
@@ -341,19 +342,21 @@ function TrendLine() {
 }
 
 /** Allocation: one segmented bar plus a list (no pie: easier to compare). */
-export function AllocationList({ items, labelOf }: { items: Allocation[]; labelOf: (a: Allocation) => string }) {
+export function AllocationList({ items, labelOf, block }: { items: Allocation[]; labelOf: (a: Allocation) => string; /** Dashboard block its rows are hidden from. */ block: string }) {
   const { fmt } = useApp()
+  const hiding = useHiding()
   return (
     <>
       <div className="alloc-bar" aria-hidden="true">
         {items.map((a, i) => <span key={a.key} style={{ width: `${num(a.weight) * 100}%`, background: colorAt(i) }} />)}
       </div>
-      {items.map((a, i) => (
+      {items.map((a, i) => !hiding?.hidden.has(rowKey(block, a.key)) && (
         <div key={a.key} className="alloc-row">
           <span className="swatch" style={{ background: colorAt(i) }} />
           <span className="grow">{labelOf(a)}</span>
           <span className="num muted" style={{ width: 64, textAlign: 'right' }}>{fmt.pct(a.weight, false)}</span>
           <span className="num" style={{ width: 104, textAlign: 'right', fontWeight: 500 }}>{fmt.money(a.value)}</span>
+          <HideButton row id={rowKey(block, a.key)} label={labelOf(a)} />
         </div>
       ))}
     </>
@@ -361,9 +364,10 @@ export function AllocationList({ items, labelOf }: { items: Allocation[]; labelO
 }
 
 /** Allocation as a donut, total in the middle, with the same list beside it. */
-export function AllocationDonut({ items, labelOf }: { items: Allocation[]; labelOf: (a: Allocation) => string }) {
+export function AllocationDonut({ items, labelOf, block }: { items: Allocation[]; labelOf: (a: Allocation) => string; /** Dashboard block its rows are hidden from. */ block: string }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
+  const hiding = useHiding()
   const data = items.filter((a) => num(a.value) > 0).map((a) => ({ key: a.key, value: num(a.value), color: colorAt(items.indexOf(a)), item: a }))
   const total = items.reduce((s, a) => s + num(a.value), 0)
   return (
@@ -387,12 +391,13 @@ export function AllocationDonut({ items, labelOf }: { items: Allocation[]; label
         </div>
       </div>
       <div className="grow">
-        {items.map((a, i) => (
+        {items.map((a, i) => !hiding?.hidden.has(rowKey(block, a.key)) && (
           <div key={a.key} className="alloc-row">
             <span className="swatch" style={{ background: colorAt(i) }} />
             <span className="grow">{labelOf(a)}</span>
             <span className="num muted" style={{ width: 56, textAlign: 'right' }}>{fmt.pct(a.weight, false)}</span>
             <span className="num" style={{ width: 96, textAlign: 'right', fontWeight: 500 }}>{fmt.money(a.value)}</span>
+            <HideButton row id={rowKey(block, a.key)} label={labelOf(a)} />
           </div>
         ))}
       </div>
@@ -401,8 +406,10 @@ export function AllocationDonut({ items, labelOf }: { items: Allocation[]; label
 }
 
 /** Horizontal bars: value (thick) and net deposits (thin) per position. */
-export function PositionBars({ lines, onOpen }: { lines: PositionLine[]; onOpen?: (id: number) => void }) {
+export function PositionBars({ lines: all, onOpen, block }: { lines: PositionLine[]; onOpen?: (id: number) => void; /** Dashboard block its rows are hidden from. */ block: string }) {
   const { fmt } = useApp()
+  const hiding = useHiding()
+  const lines = all.filter((l) => !hiding?.hidden.has(rowKey(block, l.positionId)))
   const max = Math.max(1, ...lines.map((l) => Math.max(num(l.value), num(l.netDeposits))))
   return (
     <div className="pos-bars">
@@ -417,6 +424,7 @@ export function PositionBars({ lines, onOpen }: { lines: PositionLine[]; onOpen?
             <p style={{ fontWeight: 500 }}>{fmt.money(l.value)}</p>
             <p className={`small ${tone(l.totalGain)}`}>{fmt.signedMoney(l.totalGain)}</p>
           </div>
+          <HideButton row id={rowKey(block, l.positionId)} label={`${l.accountName} › ${l.assetName}`} />
         </div>
       ))}
     </div>
@@ -424,9 +432,10 @@ export function PositionBars({ lines, onOpen }: { lines: PositionLine[]; onOpen?
 }
 
 /** Horizontal bars centred on zero: total gain per position. */
-export function GainBars({ lines }: { lines: PositionLine[] }) {
+export function GainBars({ lines, block }: { lines: PositionLine[]; /** Dashboard block its rows are hidden from. */ block: string }) {
   const { fmt } = useApp()
-  const sorted = [...lines].sort((a, b) => num(b.totalGain) - num(a.totalGain))
+  const hiding = useHiding()
+  const sorted = lines.filter((l) => !hiding?.hidden.has(rowKey(block, l.positionId))).sort((a, b) => num(b.totalGain) - num(a.totalGain))
   const max = Math.max(1, ...sorted.map((l) => Math.abs(num(l.totalGain))))
   return (
     <div className="pos-bars">
@@ -441,6 +450,7 @@ export function GainBars({ lines }: { lines: PositionLine[] }) {
               <span style={{ left: g >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: g >= 0 ? 'var(--gain)' : 'var(--loss)' }} />
             </div>
             <div className={`num ${tone(g)}`} style={{ textAlign: 'right', fontWeight: 500 }}>{fmt.signedMoney(g)}</div>
+            <HideButton row id={rowKey(block, l.positionId)} label={`${l.accountName} › ${l.assetName}`} />
           </div>
         )
       })}
