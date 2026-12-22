@@ -10,6 +10,9 @@ import { OperationCategoryLabel } from './CategorySplits'
 import { OperationTypeIcon } from './OperationTypeIcon'
 import { Confirm, Modal } from './Ui'
 
+/** Text of an operation in lists: its payee, or its comment when it has none. */
+export const operationText = (o: Pick<Operation, 'payee' | 'comment'>) => o.payee || o.comment
+
 /**
  * Operations table with edit / delete (linked operations follow). The balance after each operation is shown
  * when the API gives it (current and savings accounts); operations dated after today are marked as planned.
@@ -33,7 +36,7 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
         <thead>
           <tr>
             <th>{t('app.date')}</th><th className="left">{t('ops.type')}</th>{showAccount && <th className="left">{t('ops.position')}</th>}
-            <th>{t('ops.amount')}</th>{showBalance && <th>{t('ops.runningBalance')}</th>}{showQuantity && <th>{t('ops.quantity')}</th>}{showCategory && <th className="left">{t('cat.category')}</th>}<th className="left">{t('app.comment')}</th><th><span className="sr-only">{t('app.actions')}</span></th>
+            <th>{t('ops.amount')}</th>{showBalance && <th>{t('ops.runningBalance')}</th>}{showQuantity && <th>{t('ops.quantity')}</th>}{showCategory && <th className="left">{t('cat.category')}</th>}<th className="left">{t(ops.some((o) => o.payee) ? 'ops.payeeOrComment' : 'app.comment')}</th><th><span className="sr-only">{t('app.actions')}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -50,7 +53,7 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
                 {showBalance && <td className={num(o.balance) < 0 ? 'loss' : 'muted'}>{o.balance != null ? app.fmt.money(o.balance, undefined, OP_DIGITS) : ''}</td>}
                 {showQuantity && <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity, 8) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, UNIT_PRICE_DIGITS)}</span>}</td>}
                 {showCategory && <td className="left"><OperationCategoryLabel op={o} /></td>}
-                <td className="left muted" style={{ maxWidth: 260 }}>{o.comment}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
+                <td className="left muted" style={{ maxWidth: 260 }} title={o.payee && o.comment ? o.comment : undefined}>{operationText(o)}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {write && <button className="btn ghost small" onClick={() => setEditing(o)}>{t('app.edit')}</button>}
                   {write && <button className="btn ghost small danger" onClick={() => setDeleting(o)}>{t('app.delete')}</button>}

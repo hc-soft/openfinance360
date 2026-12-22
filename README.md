@@ -98,6 +98,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 **Current accounts and budget**
 - Current accounts show the **balance**, a **forecast balance** and a **running balance** in the operations list.
+- Operations have a **payee** apart from the comment, filled by file imports and bank synchronisation.
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
 - **Operation entry by keyboard**: calculations in the amount fields (`45.90+12*2`), categories found by typing their first letters, `N` for a new operation, Enter to save and Ctrl+Enter to save and enter the next one.
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.

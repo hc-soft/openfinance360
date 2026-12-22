@@ -184,7 +184,7 @@ export function RecurringEditor({ positions, destinations = positions }: { posit
   )
 }
 
-interface Mapping { delimiter: string; skipRows: number; dateColumn: string; dateFormat: string; amountColumn: string; debitColumn: string; quantityColumn: string; typeColumn: string; commentColumn: string; idColumn: string; decimalSeparator: string }
+interface Mapping { delimiter: string; skipRows: number; dateColumn: string; dateFormat: string; amountColumn: string; debitColumn: string; quantityColumn: string; typeColumn: string; payeeColumn: string; commentColumn: string; idColumn: string; decimalSeparator: string }
 
 /**
  * What to do by default with a previewed line: a line already imported (same id or fingerprint) is skipped;
@@ -206,7 +206,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
   const [file, setFile] = useState<File | null>(null)
   const [dateOrder, setDateOrder] = useState('AUTO')
   const [institution, setInstitution] = useState('')
-  const [m, setM] = useState<Mapping>({ delimiter: ';', skipRows: 1, dateColumn: '0', dateFormat: 'dd/MM/yyyy', amountColumn: '1', debitColumn: '', quantityColumn: '', typeColumn: '', commentColumn: '2', idColumn: '', decimalSeparator: ',' })
+  const [m, setM] = useState<Mapping>({ delimiter: ';', skipRows: 1, dateColumn: '0', dateFormat: 'dd/MM/yyyy', amountColumn: '1', debitColumn: '', quantityColumn: '', typeColumn: '', payeeColumn: '2', commentColumn: '', idColumn: '', decimalSeparator: ',' })
   const [rows, setRows] = useState<(PreviewRow & { action: ImportAction })[] | null>(null)
   const [fileName, setFileName] = useState('')
   const [accountRef, setAccountRef] = useState<string | null>(null)
@@ -267,7 +267,8 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
               <input list="inst" value={institution} onChange={(e) => {
                 setInstitution(e.target.value)
                 const s = saved.data?.find((x) => x.institution === e.target.value)
-                if (s) setM({ ...m, ...Object.fromEntries(Object.entries(s.mapping).map(([k, v]) => [k, v ?? ''])) } as Mapping)
+                // A mapping saved before the payee column existed leaves it empty.
+                if (s) setM({ ...m, payeeColumn: '', ...Object.fromEntries(Object.entries(s.mapping).map(([k, v]) => [k, v ?? ''])) } as Mapping)
               }} />
               <datalist id="inst">{saved.data?.map((s) => <option key={s.institution} value={s.institution} />)}</datalist>
             </Field>
@@ -284,6 +285,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
           <div className="row">
             <Field label={t('ops.quantityColumn')}><input value={m.quantityColumn} onChange={set('quantityColumn')} /></Field>
             <Field label={t('ops.typeColumn')}><input value={m.typeColumn} onChange={set('typeColumn')} /></Field>
+            <Field label={t('ops.payeeColumn')}><input value={m.payeeColumn} onChange={set('payeeColumn')} /></Field>
             <Field label={t('ops.commentColumn')}><input value={m.commentColumn} onChange={set('commentColumn')} /></Field>
             <Field label={t('ops.idColumn')}><input value={m.idColumn} onChange={set('idColumn')} /></Field>
           </div>
@@ -297,12 +299,12 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
           )}
           {rows.some((r) => r.matchedOperationId != null) && <p className="muted">{t('ops.linkHint')}</p>}
           <table className="data num">
-            <thead><tr><th className="left">{t('ops.action')}</th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th>{rows.some((r) => r.category || r.splits?.length) && <th className="left">{t('cat.category')}</th>}<th className="left">{t('app.comment')}</th></tr></thead>
+            <thead><tr><th className="left">{t('ops.action')}</th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th>{rows.some((r) => r.category || r.splits?.length) && <th className="left">{t('cat.category')}</th>}{rows.some((r) => r.payee) && <th className="left">{t('ops.payee')}</th>}<th className="left">{t('app.comment')}</th></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i} style={{ opacity: r.action === 'SKIP' ? 0.5 : 1 }}>
                   <td className="left">
-                    <select value={r.action} aria-label={`${t('ops.action')} ${r.comment ?? r.date}`}
+                    <select value={r.action} aria-label={`${t('ops.action')} ${r.payee ?? r.comment ?? r.date}`}
                       onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, action: e.target.value as ImportAction } : x)))}>
                       <option value="IMPORT">{t('ops.actionIMPORT')}</option>
                       {r.matchedOperationId != null && <option value="LINK">{t('ops.actionLINK')}</option>}
@@ -318,6 +320,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
                       {r.splits?.length ? t('cat.splitN', { count: r.splits.length }) : r.category?.replace(':', ' › ')}
                     </td>
                   )}
+                  {rows.some((x) => x.payee) && <td className="left">{r.payee}</td>}
                   <td className="left muted">{r.comment}</td>
                 </tr>
               ))}

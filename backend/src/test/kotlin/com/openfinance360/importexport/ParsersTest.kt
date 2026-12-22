@@ -43,7 +43,10 @@ class ParsersTest {
         val row = Parsers.qif("!Type:Bank\nD31/12/2025\nT1234.56\nNINTEREST\nPBank\nMYear 2025\n^\n").single()
         assertEquals(BigDecimal("1234.56"), row.amount)
         assertEquals("INTEREST", row.typeCode)
-        assertEquals("Bank · Year 2025", row.comment)
+        assertEquals("Bank", row.payee)
+        assertEquals("Year 2025", row.comment)
+        // Fingerprints of lines imported before payees existed were computed on this text.
+        assertEquals("Bank · Year 2025", row.label)
     }
 
     @Test
