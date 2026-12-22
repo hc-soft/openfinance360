@@ -155,6 +155,7 @@
     "twr": "Performance pondérée (TWR) · {{period}}",
     "twrHint": "Hors effet des versements",
     "totalGain": "Gain total",
+    "totalGainPctHint": "Gain total ÷ versements nets (versements − retraits)",
     "evolution": "Évolution de la valeur",
     "value": "Valeur",
     "cumulativeGain": "Gain cumulé",

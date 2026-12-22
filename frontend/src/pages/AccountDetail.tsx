@@ -15,7 +15,7 @@ import { PositionExtraFigures, PositionPanels } from '../components/PositionPane
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { useShortcut } from '../lib/shortcuts'
-import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
+import { forecastBalance, gainPct, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
 
@@ -67,7 +67,7 @@ export default function AccountDetail() {
           <tbody>
             {visiblePositions.map((p) => {
               const l = lineById.get(p.positionId)
-              const pct = l && num(l.netDeposits) > 0 ? num(l.totalGain) / num(l.netDeposits) : null
+              const pct = gainPct(l?.totalGain, l?.netDeposits)
               return (
                 <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
                   <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>

@@ -3,7 +3,7 @@ import { Area, AreaChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart, R
 import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint, WealthView } from '../api/types'
 import { useApp } from '../lib/app'
-import { num, tone } from '../lib/format'
+import { gainPct, num, tone } from '../lib/format'
 import { movingAverage } from '../lib/trend'
 import { RIGHT_MARGIN, Y_AXIS_WIDTH, ZoomArea, useChartZoom } from './ChartZoom'
 import { Icon } from './Icons'
@@ -423,8 +423,9 @@ export function PositionBars({ lines, onOpen }: { lines: PositionLine[]; onOpen?
   )
 }
 
-/** Horizontal bars centred on zero: total gain per position. */
+/** Horizontal bars centred on zero: total gain per position, in currency and as a share of its net deposits. */
 export function GainBars({ lines }: { lines: PositionLine[] }) {
+  const { t } = useTranslation()
   const { fmt } = useApp()
   const sorted = [...lines].sort((a, b) => num(b.totalGain) - num(a.totalGain))
   const max = Math.max(1, ...sorted.map((l) => Math.abs(num(l.totalGain))))
@@ -440,7 +441,10 @@ export function GainBars({ lines }: { lines: PositionLine[] }) {
               <span className="axis" />
               <span style={{ left: g >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: g >= 0 ? 'var(--gain)' : 'var(--loss)' }} />
             </div>
-            <div className={`num ${tone(g)}`} style={{ textAlign: 'right', fontWeight: 500 }}>{fmt.signedMoney(g)}</div>
+            <div className={`num ${tone(g)}`} style={{ textAlign: 'right' }}>
+              <p style={{ fontWeight: 500 }}>{fmt.signedMoney(g)}</p>
+              <p className="small" title={t('dash.totalGainPctHint')}>{fmt.pct(gainPct(l.totalGain, l.netDeposits))}</p>
+            </div>
           </div>
         )
       })}

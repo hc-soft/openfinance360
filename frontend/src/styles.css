@@ -234,7 +234,7 @@ table.data.perf-table th { white-space: normal; vertical-align: bottom; }
 table.data.perf-table td { white-space: nowrap; }
 table.data.perf-table td.name { white-space: normal; min-width: 220px; }
 table.data.perf-table .period { font-size: 13px; }
-table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
+table.data.perf-table .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
 .group-row td { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -260,6 +260,7 @@ table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size:
 .pos-bars { display: flex; flex-direction: column; gap: 2px; }
 .pos-bar { display: grid; grid-template-columns: minmax(140px, 1.3fr) minmax(100px, 2fr) 96px; align-items: center; gap: 16px; padding: 8px 0; }
 .pos-bar p { margin: 0; }
+@media (max-width: 600px) { .pos-bar { grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) 96px; gap: 10px; } }
 .pos-bar .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pos-bar .bars { display: flex; flex-direction: column; gap: 3px; }
 .pos-bar .bars span { display: block; border-radius: 4px; }
