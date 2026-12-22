@@ -80,6 +80,7 @@ data class ProjectedFlow(
     val paidIn: Boolean = true, val skipYears: Set<Int> = emptySet(), val prorata: Boolean = false,
 )
 
+/** [contributions]: net amount paid in (deposits less withdrawals) since the start of the projection, not over the year. */
 data class YearPoint(val date: LocalDate, val total: Double, val contributions: Double, val byGroup: Map<String, Double>, val byPosition: Map<Long, Double>)
 
 /**
@@ -101,7 +102,9 @@ object ProjectionEngine {
 
         fun add(id: Long?, amount: Double) {
             if (id == null || id !in value) return
-            value[id] = max(0.0, value.getValue(id) + amount)
+            val v = value.getValue(id)
+            // Taking money out never creates an overdraft; a line already overdrawn keeps its balance.
+            value[id] = if (amount < 0) max(minOf(v, 0.0), v + amount) else v + amount
         }
 
         var prev = start
@@ -112,17 +115,18 @@ object ProjectionEngine {
                 while (!nextFlow[i].isAfter(date)) {
                     val due = nextFlow[i].isAfter(prev) && (f.until == null || !nextFlow[i].isAfter(f.until)) && nextFlow[i].year !in f.skipYears
                     if (due && f.prorata) {
-                        val total = value.values.sum()
+                        // Overdrawn lines hold nothing to share: they are left as they are.
+                        val total = value.values.sumOf { max(0.0, it) }
                         val amount = if (f.amount < 0) max(f.amount, -total) else f.amount
                         val ids = value.keys.toList()
                         for (id in ids) {
-                            val share = if (total > 0) value.getValue(id) / total else 1.0 / ids.size
-                            value[id] = max(0.0, value.getValue(id) + amount * share)
+                            val share = if (total > 0) max(0.0, value.getValue(id)) / total else 1.0 / ids.size
+                            add(id, amount * share)
                         }
                         if (f.paidIn) contributions += if (ids.isEmpty()) 0.0 else amount
                     } else if (due) {
                         // An outflow cannot take more than the source holds.
-                        val available = f.fromPositionId?.let { value[it] } ?: Double.MAX_VALUE
+                        val available = f.fromPositionId?.let { value[it] }?.let { max(0.0, it) } ?: Double.MAX_VALUE
                         val amount = if (f.amount > 0) minOf(f.amount, available) else f.amount
                         add(f.fromPositionId, -amount)
                         add(f.positionId, amount)

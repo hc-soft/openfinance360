@@ -35,4 +35,34 @@ class ProjectionPlanEngineTest {
         val gift = car.copy(amount = 10_000.0)
         near(82_500.0, ProjectionEngine.run(start, 5, Scenario.CENTRAL, listOf(cash(1, 75_000.0), cash(2, 25_000.0)), listOf(gift)).last().byPosition.getValue(1))
     }
+
+    @Test
+    fun `one-off expenses lower the capital the year they are paid, contributions are cumulative`() {
+        fun expense(amount: Double, date: LocalDate, from: Long?) =
+            if (from == null) ProjectedFlow(null, null, -amount, 12, date, date, prorata = true) else ProjectedFlow(null, from, amount, 12, date, date)
+        for (from in listOf(null, 1L)) {
+            val flows = listOf(expense(16_000.0, LocalDate.of(2027, 1, 1), from), expense(15_000.0, LocalDate.of(2029, 1, 1), from))
+            val pts = ProjectionEngine.run(start, 4, Scenario.CENTRAL, listOf(cash(1, 100_000.0)), flows)
+            listOf(100_000.0, 84_000.0, 84_000.0, 69_000.0, 69_000.0).forEachIndexed { i, v -> near(v, pts[i].total) }
+            listOf(0.0, -16_000.0, -16_000.0, -31_000.0, -31_000.0).forEachIndexed { i, v -> near(v, pts[i].contributions) }
+        }
+    }
+
+    @Test
+    fun `an overdrawn line neither pays an expense nor is reset by it`() {
+        val day = LocalDate.of(2027, 3, 1)
+        val lines = listOf(cash(1, 50_000.0), cash(2, -1_000.0))
+        // Spread over the wealth: all of it comes out of the line that holds money.
+        val spread = ProjectionEngine.run(start, 1, Scenario.CENTRAL, lines, listOf(ProjectedFlow(null, null, -16_000.0, 12, day, day, prorata = true))).last()
+        near(34_000.0, spread.byPosition.getValue(1))
+        near(-1_000.0, spread.byPosition.getValue(2))
+        near(-16_000.0, spread.contributions)
+        // Out of the overdrawn line: nothing to take.
+        val direct = ProjectionEngine.run(start, 1, Scenario.CENTRAL, lines, listOf(ProjectedFlow(null, 2, 16_000.0, 12, day, day))).last()
+        near(49_000.0, direct.total)
+        near(0.0, direct.contributions)
+        // A deposit reduces the overdraft.
+        val deposit = ProjectionEngine.run(start, 1, Scenario.CENTRAL, lines, listOf(ProjectedFlow(2, null, 300.0, 12, day, day))).last()
+        near(-700.0, deposit.byPosition.getValue(2))
+    }
 }

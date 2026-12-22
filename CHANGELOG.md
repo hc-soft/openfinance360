@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Yearly amounts paid in, in Projections**: the year-by-year table showed the running total since today under *Paid in*, so an expense of 16,000 then one of 15,000 read -16,000, -16,000, -31,000. It now shows what is paid in each year (negative for an expense), with the total below it, and a new *Gains* column: *Change* = *Paid in this year* + *Gains*. The capital already took the expenses into account. Overdrawn lines are also left as they are by one-off income and expenses, instead of going back to 0.
+
 ### Changed
 
 - **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`. [#52](https://github.com/hc-soft/openfinance360/pull/52)
