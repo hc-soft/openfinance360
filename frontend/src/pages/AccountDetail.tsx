@@ -8,7 +8,7 @@ import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
-import { operationText, OperationTable } from '../components/OperationList'
+import { OperationTable } from '../components/OperationList'
 import { OperationTypeIcon } from '../components/OperationTypeIcon'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
@@ -177,7 +177,7 @@ export default function AccountDetail() {
             {(ops.data ?? []).slice(0, 6).map((o) => (
               <div key={o.operationId} className="list-row">
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
-                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
+                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{o.payee && <p className="small">{o.payee}</p>}{o.comment && <p className="small muted">{o.comment}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>

@@ -473,9 +473,14 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
         {!isValuation && <InOut sign={sign} onChange={(s) => { setDirection(s); setF(unsigned) }} />}
       </div>
-      {pos?.categoriesEnabled && !isValuation && (
-        <Field label={t('ops.payee')}><input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></Field>
-      )}
+      <div className="row">
+        {pos?.categoriesEnabled && !isValuation && (
+          <Field label={t('ops.payee')}><input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></Field>
+        )}
+        <Field label={t('app.comment')} error={code === 'ADJUSTMENT' && !f.comment ? t('ops.commentRequired') : undefined}>
+          <input value={f.comment} required={code === 'ADJUSTMENT'} onChange={(e) => setF({ ...f, comment: e.target.value })} />
+        </Field>
+      </div>
       <div className="row">
         <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>
           <AmountInput data-autofocus={operation ? true : undefined} allowNegative={!isValuation} value={f.amount} placeholder={computed.amount} onChange={(v) => setF({ ...f, amount: v })}
@@ -499,9 +504,6 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       <div className="row">
         <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
         <Field label={t('ops.fees')}><AmountInput value={f.fees} onChange={(v) => setF({ ...f, fees: v })} /></Field>
-        <Field label={t('app.comment')} error={code === 'ADJUSTMENT' && !f.comment ? t('ops.commentRequired') : undefined}>
-          <input value={f.comment} required={code === 'ADJUSTMENT'} onChange={(e) => setF({ ...f, comment: e.target.value })} />
-        </Field>
       </div>
       {!operation && (
         <div className="next-operation">
