@@ -111,7 +111,9 @@ export default function AccountDetail() {
           <PrivacyToggle />
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('rib')}>{t('rib.button')}</button>}
+          {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
           {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
+          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
       {plain ? (
