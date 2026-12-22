@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { api } from '../api/client'
@@ -51,7 +51,10 @@ function ScenarioRow({ label, hint, value, defaults, onChange, disabled, inherit
  * (livrets, euro funds); yearly price change and distribution for market assets (ETF, SCPI). An asset
  * follows its type for every value it leaves empty, and the type follows the class defaults.
  */
-export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: { asset?: Asset; assetTypeId?: number; classCode?: string; embedded?: boolean }) {
+export function ProjectionSettings({ asset, assetTypeId, classCode, embedded, saveRef }: {
+  asset?: Asset; assetTypeId?: number; classCode?: string; embedded?: boolean
+  /** Receives the save of the assumptions, for a dialog whose own Save button covers them (no Save button here then). */ saveRef?: RefObject<(() => Promise<unknown>) | null>
+}) {
   const app = useApp()
   const { t } = useTranslation()
   const canEdit = app.permissions?.role !== 'READER'
@@ -70,9 +73,11 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: 
     setYld(draftOf(p.yield, p.defaultYield))
     setComment(p.comment ?? '')
   }, [p])
-  const save = useWrite(() => api('PUT', base, {
+  const put = () => api('PUT', base, {
     growth: fromDraft(growth!, p!.defaultGrowth), yield: fromDraft(yld!, p!.defaultYield), comment: comment || null,
-  }))
+  })
+  const save = useWrite(put)
+  useEffect(() => { if (saveRef) saveRef.current = p && growth && yld ? put : null })
   const addRate = useWrite(() => api('POST', `${base}/rates`, {
     annualRate: Number(rate.annualRate) / 100, effectiveDate: rate.effectiveDate, endDate: rate.endDate || null, comment: rate.comment || null,
   }), () => setRate({ annualRate: '', effectiveDate: '', endDate: '', comment: '' }))
@@ -93,7 +98,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: 
       )}
       {typed ? (
         <div className="alert" role="note" style={{ marginTop: 0 }}>
-          {t('assetTypes.follows', { name: p.assetTypeName })} <Link to={`/asset-types?open=${p.assetTypeId}`} style={{ color: 'var(--accent)' }}>{t('assetTypes.editType')}</Link>
+          {t('assetTypes.follows', { name: p.assetTypeName })} <Link to={`/lists/asset-types?open=${p.assetTypeId}`} style={{ color: 'var(--accent)' }}>{t('assetTypes.editType')}</Link>
         </div>
       ) : (
         <p className="small muted" style={{ marginTop: 0 }}>{t(asset ? (market ? 'projection.marketIntro' : 'projection.rateIntro') : (market ? 'assetTypes.marketIntro' : 'assetTypes.rateIntro'))}
@@ -134,7 +139,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: 
         </div>
       )}
 
-      <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); if (!saveRef) save.mutate(undefined) }}>
         <ScenarioRow label={t(market ? 'projection.growth' : 'projection.longTermRate')} hint={t(market ? 'projection.growthHint' : 'projection.longTermHint')}
           value={growth} defaults={p.defaultGrowth} onChange={setGrowth} disabled={!canEdit} inherited={!!typed} />
         {market && (showYield ? (
@@ -161,7 +166,7 @@ export function ProjectionSettings({ asset, assetTypeId, classCode, embedded }: 
         {canEdit && (
           <div className="form-actions">
             <button type="button" className="btn" onClick={reset}>{t('projection.resetDefaults')}</button>
-            <button className="btn primary" disabled={save.isPending}>{t('app.save')}</button>
+            {!saveRef && <button className="btn primary" disabled={save.isPending}>{t('app.save')}</button>}
           </div>
         )}
         {save.isSuccess && <p className="small muted" role="status">{t('projection.saved')}</p>}

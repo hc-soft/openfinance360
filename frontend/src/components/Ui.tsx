@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../api/client'
 import type { Dec } from '../api/types'
@@ -16,6 +17,9 @@ export function Pct({ v }: { v: Dec | null | undefined }) {
   return <span className={`num ${tone(v)}`}>{fmt.pct(v)}</span>
 }
 
+/** The open dialog around a form: where its header shows the form's buttons (null until mounted), and how to close it. */
+const ModalContext = createContext<{ slot: HTMLElement | null; close: () => void } | null>(null)
+
 export function Modal({ title, open, onClose, children, wide, className, actions, dialogRef }: {
   title: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean
   /** Extra class on the dialog (e.g. `chart-full`). */ className?: string
@@ -24,6 +28,7 @@ export function Modal({ title, open, onClose, children, wide, className, actions
 }) {
   const ownRef = useRef<HTMLDialogElement>(null)
   const ref = dialogRef ?? ownRef
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   const { t } = useTranslation()
   useEffect(() => {
     const d = ref.current
@@ -39,13 +44,61 @@ export function Modal({ title, open, onClose, children, wide, className, actions
     <dialog ref={ref} className={`modal${wide ? ' wide' : ''}${className ? ` ${className}` : ''}`} onClose={onClose} onCancel={onClose} aria-label={title}>
       <div className="modal-head">
         <h2>{title}</h2>
+        <div className="modal-form-actions" ref={setSlot} />
         <div className="modal-actions">
           {actions}
           <button className="icon-btn" onClick={onClose} aria-label={t('app.close')}><Icon.close /></button>
         </div>
       </div>
-      <div className="modal-body">{children}</div>
+      <div className="modal-body"><ModalContext value={{ slot, close: onClose }}>{children}</ModalContext></div>
     </dialog>
+  )
+}
+
+/**
+ * Cancel and Save of a dialog's form, shown in the dialog's header so they stay visible while the form scrolls.
+ * Placed inside the form, it submits it (validation and Enter key included); with `onSave` it runs that instead.
+ */
+export function FormActions({ label, busy, disabled, saved, onSave }: {
+  /** Text of the main button, "Save" by default. */ label?: string
+  busy?: boolean
+  disabled?: boolean
+  /** For a dialog that stays open once saved: says "Saved" until something is changed again. */ saved?: boolean
+  onSave?: () => void
+}) {
+  const modal = useContext(ModalContext)
+  const { t } = useTranslation()
+  const marker = useRef<HTMLSpanElement>(null)
+  const ownId = useId()
+  const [formId, setFormId] = useState<string>()
+  const [changed, setChanged] = useState(false)
+  // The header is outside the form: its button is tied to the form by id.
+  useLayoutEffect(() => {
+    const form = marker.current?.closest('form')
+    if (!form) return
+    if (!form.id) form.id = ownId
+    setFormId(form.id)
+  }, [ownId])
+  useEffect(() => {
+    if (!saved) return
+    setChanged(false)
+    const root = marker.current?.closest('dialog')
+    const onInput = () => setChanged(true)
+    root?.addEventListener('input', onInput)
+    return () => root?.removeEventListener('input', onInput)
+  }, [saved])
+  const buttons = (
+    <>
+      {saved && !changed && <span className="small muted" role="status">{t('app.saved')}</span>}
+      {modal && <button type="button" className="btn" onClick={modal.close}>{t('app.cancel')}</button>}
+      <button type={onSave ? 'button' : 'submit'} form={onSave ? undefined : formId} className="btn primary" disabled={busy || disabled} onClick={onSave}>{label ?? t('app.save')}</button>
+    </>
+  )
+  return (
+    <>
+      <span ref={marker} hidden />
+      {!modal ? <div className="form-actions">{buttons}</div> : modal.slot && createPortal(buttons, modal.slot)}
+    </>
   )
 }
 
@@ -62,9 +115,13 @@ export function Field({ label, children, hint, error }: { label: string; childre
 
 export function ErrorBox({ error }: { error: unknown }) {
   const { t } = useTranslation()
+  const inModal = useContext(ModalContext) != null
+  const ref = useRef<HTMLDivElement>(null)
+  // Save sits in the dialog's header: bring the message into view when the form is scrolled down.
+  useEffect(() => { if (error && inModal) ref.current?.scrollIntoView?.({ block: 'nearest' }) }, [error, inModal])
   if (!error) return null
   const msg = error instanceof ApiError ? error.message : t('app.error')
-  return <div className="alert warn" role="alert">{msg}</div>
+  return <div ref={ref} className="alert warn" role="alert">{msg}</div>
 }
 
 export function Loading() {
@@ -73,8 +130,11 @@ export function Loading() {
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string }[]; value: T; onChange: (v: T) => void; label: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // The row scrolls sideways on a phone: keep the chosen tab in view.
+  useEffect(() => { ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) }, [value])
   return (
-    <div role="tablist" aria-label={label} className="tabs">
+    <div role="tablist" aria-label={label} className="tabs" ref={ref}>
       {tabs.map((tb) => (
         <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)}>{tb.label}</button>
       ))}

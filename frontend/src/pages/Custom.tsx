@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { CustomDashboard, GlobalDashboard, Widget } from '../api/types'
 import { PeriodBar } from '../components/Layout'
-import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { WIDGETS } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
 
@@ -75,7 +75,7 @@ export default function Custom() {
         {naming && (
           <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate({ id: naming.id, name: naming.name, layout: naming.id ? layout : [{ type: 'keyFigures' }, { type: 'valueChart' }] }); setNaming(null) }}>
             <Field label={t('app.name')}><input required value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} /></Field>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setNaming(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
+            <FormActions />
           </form>
         )}
       </Modal>

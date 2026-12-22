@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '../i18n'
 import { useRef, useState } from 'react'
-import { Collapsible, ColumnPicker, InOut, MultiSelect, StickyTitle, useHiddenColumns } from './Ui'
+import { Collapsible, ColumnPicker, FormActions, InOut, Modal, MultiSelect, StickyTitle, useHiddenColumns } from './Ui'
 
 describe('InOut', () => {
   it('shows the direction with a pressed state and reports changes', async () => {
@@ -113,5 +113,33 @@ describe('StickyTitle', () => {
     act(() => cb([{ isIntersecting: false, boundingClientRect: { top: 900 } } as unknown as IntersectionObserverEntry], {} as IntersectionObserver))
     expect(bar).toHaveAttribute('data-shown', 'false')
     vi.unstubAllGlobals()
+  })
+})
+
+describe('FormActions', () => {
+  it('puts Cancel and Save in the dialog header and submits the form from there', async () => {
+    const onSubmit = vi.fn()
+    const onClose = vi.fn()
+    const form = (saved: boolean) => (
+      <Modal title="Edit" open onClose={onClose}>
+        <form onSubmit={(e) => { e.preventDefault(); onSubmit() }}><input aria-label="Name" required /><FormActions saved={saved} /></form>
+      </Modal>
+    )
+    const { rerender } = render(form(false))
+    const save = screen.getByRole('button', { name: 'Save' })
+    expect(save.closest('.modal-head')).not.toBeNull()
+    expect(save.closest('form')).toBeNull()
+    await userEvent.click(save)
+    expect(onSubmit).not.toHaveBeenCalled()
+    await userEvent.type(screen.getByLabelText('Name'), 'x{Enter}')
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await userEvent.click(save)
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    rerender(form(true))
+    expect(screen.getByRole('status')).toHaveTextContent('Saved')
+    await userEvent.type(screen.getByLabelText('Name'), 'y')
+    expect(screen.queryByRole('status')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

@@ -109,6 +109,7 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 @media (min-width: 1600px) { main.content { max-width: 1680px; } }
 .page-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .page-head h1 { margin: 0; font-family: 'Inter Tight Variable', Inter, sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.page-head.sub h2 { margin: 0; font-size: 18px; font-weight: 600; }
 .crumb { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .crumb a { color: var(--muted); }
 .subtitle { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
@@ -237,6 +238,8 @@ table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size:
 .group-row td { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+/* Many tabs (Lists): on a computer they wrap so none is hidden; on a phone the row scrolls. */
+@media (min-width: 861px) { .tabs { flex-wrap: wrap; row-gap: 0; } }
 .tabs button { min-height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); white-space: nowrap; }
 .tabs button[aria-selected='true'] { border-bottom-color: var(--text); color: var(--text); font-weight: 600; }
 
@@ -274,7 +277,15 @@ dialog.modal::backdrop { background: rgba(15, 18, 22, 0.35); }
 .modal-head { flex: 0 0 auto; display: flex; gap: 12px; justify-content: space-between; align-items: center; padding: 18px 22px; border-bottom: 1px solid var(--line); }
 .modal-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .modal-body { flex: 1 1 auto; min-height: 0; padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain; }
-.modal-actions { display: flex; gap: 8px; }
+.modal-head h2 { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.modal-form-actions, .modal-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.modal-form-actions:empty { display: none; }
+/* Narrow screens: the form's buttons take a second row of the header, still out of the scrolling body. */
+@media (max-width: 640px) {
+  .modal-head { flex-wrap: wrap; padding: 12px 16px; }
+  .modal-head h2 { flex: 1 1 0; }
+  .modal-form-actions { order: 1; flex: 1 0 100%; justify-content: flex-end; }
+}
 /* Enlarged chart: nearly the whole window, or the whole screen once in full screen. */
 dialog.modal.chart-full { width: calc(100vw - 32px); max-width: none; height: calc(100vh - 32px); max-height: none; }
 dialog.modal.chart-full:fullscreen { width: 100vw; height: 100vh; border: 0; border-radius: 0; }
