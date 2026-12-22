@@ -4,18 +4,19 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
-import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
+import { BankDetailsPanel } from '../components/BankDetails'
+import { ExpandChart, useTrendMode, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
-import { operationText, OperationTable } from '../components/OperationList'
+import { OperationTable } from '../components/OperationList'
 import { OperationTypeIcon } from '../components/OperationTypeIcon'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { useShortcut } from '../lib/shortcuts'
-import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
+import { forecastBalance, gainPct, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 import { Button, IconButton } from '../components/Button'
 
 type Tab = 'positions' | 'operations' | 'access'
@@ -26,7 +27,7 @@ export default function AccountDetail() {
   const { t } = useTranslation()
   const nav = useNavigate()
   const [tab, setTab] = useState<Tab | null>(null)
-  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | 'income' | 'editPosition' | 'deletePosition' | null>(null)
+  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | 'income' | 'editPosition' | 'deletePosition' | 'rib' | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
@@ -41,6 +42,7 @@ export default function AccountDetail() {
   const sole = solePosition(positions.data ?? [])
   const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
   const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  const trend = useTrendMode(acc.data?.account.trendMode)
   useShortcut('n', () => setModal('op'), acc.data?.account.access === 'WRITE' && (positions.data?.length ?? 0) > 0)
   if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
   if (!acc.data || !positions.data) return <Loading />
@@ -68,7 +70,7 @@ export default function AccountDetail() {
           <tbody>
             {visiblePositions.map((p) => {
               const l = lineById.get(p.positionId)
-              const pct = l && num(l.netDeposits) > 0 ? num(l.totalGain) / num(l.netDeposits) : null
+              const pct = gainPct(l?.totalGain, l?.netDeposits)
               return (
                 <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
                   <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
@@ -110,6 +112,7 @@ export default function AccountDetail() {
         <div className="toolbar">
           <PrivacyToggle />
           {write && <Button icon="edit" onClick={() => setModal('edit')}>{t('app.edit')}</Button>}
+          {write && <Button icon="bank" onClick={() => setModal('rib')}>{t('rib.button')}</Button>}
           {write && <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>}
           {write && sole && !plain && <Button icon="income" onClick={() => setModal('income')}>{t('positions.incomeAction')}</Button>}
           {write && <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>}
@@ -141,13 +144,13 @@ export default function AccountDetail() {
             <div className="card-head">
               <h2>{plain ? t('accounts.balanceEvolution') : t('dash.evolution')}</h2>
               <div className="card-tools">
-                <ValueLegend balanceOnly={plain} />
-                <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trendToggle>
-                  {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} height={h} balanceOnly={plain} /></>}
+                <ValueLegend trend={trend} balanceOnly={plain} />
+                <ExpandChart title={`${a.name} · ${t('dash.evolution')}`} zeroToggle trend={trend}>
+                  {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend trend={trend} balanceOnly={plain} /></div><ValueChart points={series.data as unknown as SeriesPoint[]} trend={trend} height={h} balanceOnly={plain} /></>}
                 </ExpandChart>
               </div>
             </div>
-            <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
+            <ValueChart points={series.data as unknown as SeriesPoint[]} trend={trend} height={200} balanceOnly={plain} />
           </section>
         </ChartZoom>
       )}
@@ -177,7 +180,7 @@ export default function AccountDetail() {
             {(ops.data ?? []).slice(0, 6).map((o) => (
               <div key={o.operationId} className="list-row">
                 <span className="num small muted">{app.fmt.date(o.operationDate, 'short')}</span>
-                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{operationText(o) && <p className="small muted">{operationText(o)}</p>}</div>
+                <div style={{ minWidth: 0 }}><p style={{ display: 'flex', alignItems: 'center', gap: 8 }}><OperationTypeIcon op={o} /><span style={{ fontWeight: 500 }}>{o.assetCode}</span></p>{o.payee && <p className="small">{o.payee}</p>}{o.comment && <p className="small muted">{o.comment}</p>}</div>
                 <span className={`num ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`} style={{ fontWeight: 500 }}>
                   {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, a.currency, OP_DIGITS) : app.fmt.signedMoney(o.amount, a.currency, OP_DIGITS)}
                 </span>
@@ -192,8 +195,9 @@ export default function AccountDetail() {
         {write && accountPositions.length > 0 && (
           <div className="toolbar">
             <Button icon="upload" onClick={() => setModal('import')}>{t('app.import')}</Button>
+            <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>
             <Button icon="repeat" onClick={() => setModal('recurring')}>{t('ops.recurring')}</Button>
-            <Button icon="plus" primary onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>
+            <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>
           </div>
         )}
         <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={showPosition} /></section>
@@ -202,6 +206,7 @@ export default function AccountDetail() {
       {write && app.permissions?.role === 'ADMIN' && <div><Button icon="trash" danger onClick={() => setModal('delete')}>{t('accounts.delete')}</Button></div>}
 
       <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('rib.title')} open={modal === 'rib'} onClose={() => setModal(null)}><BankDetailsPanel account={a} /></Modal>
       <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={usable.concat(writable.filter((p) => p.accountId !== id))} positionId={usable[0]?.positionId} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={(sole ?? accountPositions[0])?.positionId} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.importTitle')} open={modal === 'import'} onClose={() => setModal(null)} wide><ImportForm positions={usable} onDone={() => setModal(null)} /></Modal>

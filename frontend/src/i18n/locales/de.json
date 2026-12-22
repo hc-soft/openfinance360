@@ -14,7 +14,6 @@
     "exitFullscreen": "Vollbild beenden",
     "yAxisFromZero": "Achse bei null beginnen",
     "showTrend": "Trend anzeigen",
-    "showTrendHint": "Trendlinie: gleitender Durchschnitt über ein Zehntel des angezeigten Zeitraums, um die Entwicklung ohne die täglichen Schwankungen zu sehen",
     "trend": "Trend",
     "resetZoom": "Zoom zurücksetzen",
     "confirmDelete": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
@@ -154,6 +153,7 @@
     "twr": "Zeitgewichtete Rendite · {{period}}",
     "twrHint": "Ohne Effekt der Einzahlungen",
     "totalGain": "Gesamtgewinn",
+    "totalGainPctHint": "Gesamtgewinn ÷ Nettoeinzahlungen (Einzahlungen − Auszahlungen)",
     "evolution": "Wertentwicklung",
     "value": "Wert",
     "cumulativeGain": "Kumulierter Gewinn",
@@ -377,7 +377,6 @@
     "quantityColumn": "Mengenspalte",
     "typeColumn": "Artspalte",
     "payee": "Empfänger/Zahler",
-    "payeeOrComment": "Empfänger / Kommentar",
     "payeeColumn": "Spalte Empfänger/Zahler",
     "commentColumn": "Kommentarspalte",
     "decimal": "Dezimaltrennzeichen",
@@ -511,6 +510,26 @@
     "newHolder": "Neuer Inhaber",
     "editHolder": "Inhaber bearbeiten",
     "linkedUser": "Verknüpfter Benutzer"
+  },
+  "trend": {
+    "label": "Trendlinie der Diagramme",
+    "inherited": "Wie der Bereich ({{mode}})",
+    "workspaceHint": "Mehr oder weniger nah an der Kurve. Jedes Konto und jede Anlage kann eine eigene Einstellung haben.",
+    "accountHint": "Im Wertdiagramm dieses Kontos.",
+    "assetHint": "Im Kursdiagramm dieser Anlage.",
+    "modes": {
+      "SHORT": "Kurzfristig (ein Zehntel des Zeitraums)",
+      "MEDIUM": "Mittelfristig (ein Viertel des Zeitraums)",
+      "LONG": "Langfristig (die Hälfte des Zeitraums)",
+      "LINEAR": "Gerade Linie",
+      "OFF": "Kein Trend"
+    },
+    "hints": {
+      "SHORT": "Kurzfristiger Trend, geglättet über ein Zehntel des angezeigten Zeitraums",
+      "MEDIUM": "Mittelfristiger Trend, geglättet über ein Viertel des angezeigten Zeitraums",
+      "LONG": "Langfristiger Trend, geglättet über die Hälfte des angezeigten Zeitraums",
+      "LINEAR": "Trend als gerade Linie über den ganzen angezeigten Zeitraum"
+    }
   },
   "params": {
     "title": "Einstellungen",
@@ -1139,5 +1158,6 @@
     "eventsSummary_one": "{{count}} Ereignis",
     "eventsSummary_other": "{{count}} Ereignisse",
     "none": "Keine"
-  }
+  },
+  "rib": { "button": "Bankverbindung", "title": "Bankverbindung", "none": "Noch keine IBAN für dieses Konto: Die Bank übermittelt sie nicht an die Synchronisierung, oder das Konto ist mit keiner Bank verknüpft. Sie können sie eingeben.", "enter": "IBAN eingeben", "edit": "IBAN und BIC bearbeiten", "bicMissing": "Die Bank übermittelt den BIC nicht; Sie können ihn ergänzen.", "holder": "Inhaber", "bank": "Bank", "bankCode": "Bankcode", "branchCode": "Filialcode", "accountNumber": "Kontonummer", "key": "Prüfziffer", "copy": "Kopieren", "copyItem": "{{item}} kopieren", "copied": "Kopiert", "copyAll": "Alles kopieren", "copyFailed": "Kopieren fehlgeschlagen: Bitte den Text markieren", "source_MANUAL": "IBAN von Hand eingegeben", "source_BANK": "IBAN von der Bank übermittelt", "ibanFromBankHint": "Leer lassen, um die IBAN der Bank zu behalten.", "invalidIban": "Diese IBAN ist ungültig: Bitte die Zeichen prüfen.", "invalidBic": "Ein BIC hat 8 oder 11 Zeichen." }
 }

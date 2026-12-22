@@ -5,7 +5,7 @@ import { PERIODS, type Dec, type GlobalDashboard, type WealthView } from '../api
 import { useApp } from '../lib/app'
 import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
-import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, ValueChart, ValueLegend } from './Charts'
+import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, useTrendMode, ValueChart, ValueLegend } from './Charts'
 import { ChartZoom } from './ChartZoom'
 import { Button } from './Button'
 import { HiddenRows, HideButton, rowKey, useHiding } from './DashboardHiding'
@@ -76,7 +76,7 @@ export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView 
       </Figure>
       <Figure id="totalGain" label={t('dash.totalGain')}>
         <p className={`v num ${tone(s.totalGain)}`}>{fmt.signedMoney(s.totalGain, s.currency)}</p>
-        <p className={`s num ${tone(s.totalGainPct)}`}>{fmt.pct(s.totalGainPct)}</p>
+        <p className={`s num ${tone(s.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{fmt.pct(s.totalGainPct)}</p>
       </Figure>
       {num(s.estimatedInterest) > 0 && (
         <Figure id="interest" label={t('dash.interest')}>
@@ -103,6 +103,7 @@ export function Notices({ d }: { d: GlobalDashboard }) {
 
 export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }) {
   const { t } = useTranslation()
+  const trend = useTrendMode()
   const v = shownView(d, view)
   if (v !== 'FINANCIAL' && d.netWorth) {
     const pts = d.netWorth.series
@@ -112,14 +113,14 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
           <div className="card-head">
             <h2>{t('dash.evolution')}</h2>
             <div className="card-tools">
-              <NetWorthLegend view={v} />
-              <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
-                {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} /></div><NetWorthChart points={pts} view={v} height={h} /></>}
+              <NetWorthLegend view={v} trend={trend} />
+              <ExpandChart title={t('dash.evolution')} zeroToggle trend={trend}>
+                {(h) => <><div style={{ marginBottom: 12 }}><NetWorthLegend view={v} trend={trend} /></div><NetWorthChart points={pts} view={v} trend={trend} height={h} /></>}
               </ExpandChart>
               <HideButton id="valueChart" label={t('dash.evolution')} />
             </div>
           </div>
-          <NetWorthChart points={pts} view={v} />
+          <NetWorthChart points={pts} view={v} trend={trend} />
         </section>
       </ChartZoom>
     )
@@ -130,14 +131,14 @@ export function ValueCard({ d, view }: { d: GlobalDashboard; view?: WealthView }
         <div className="card-head">
           <h2>{t('dash.evolution')}</h2>
           <div className="card-tools">
-            <ValueLegend />
-            <ExpandChart title={t('dash.evolution')} zeroToggle trendToggle>
-              {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend /></div><ValueChart points={d.series} height={h} /></>}
+            <ValueLegend trend={trend} />
+            <ExpandChart title={t('dash.evolution')} zeroToggle trend={trend}>
+              {(h) => <><div style={{ marginBottom: 12 }}><ValueLegend trend={trend} /></div><ValueChart points={d.series} trend={trend} height={h} /></>}
             </ExpandChart>
             <HideButton id="valueChart" label={t('dash.evolution')} />
           </div>
         </div>
-        <ValueChart points={d.series} />
+        <ValueChart points={d.series} trend={trend} />
       </section>
     </ChartZoom>
   )

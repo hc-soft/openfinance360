@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { EmailSettings, Member, Workspace } from '../api/types'
-import { CurrencySelect } from '../components/Forms'
+import { CurrencySelect, TrendSelect } from '../components/Forms'
 import { ErrorBox, Field } from '../components/Ui'
 import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
@@ -45,6 +45,7 @@ function WorkspaceSettings() {
           <Field label={t('params.socialCharges')} hint={t('params.socialChargesHint')}><input type="number" step="any" value={+(num(f.socialChargesRate) * 100).toFixed(4)} onChange={(e) => setF({ ...f, socialChargesRate: Number(e.target.value) / 100 })} /></Field>
           <Field label={t('params.threshold')}><input type="number" step="any" value={f.closedPositionThreshold} onChange={(e) => setF({ ...f, closedPositionThreshold: e.target.value })} /></Field>
         </div>
+        <TrendSelect value={f.trendMode} onChange={(m) => setF({ ...f, trendMode: m ?? f.trendMode })} hint={t('trend.workspaceHint')} />
         <label className="check"><input type="checkbox" checked={f.enabledPriceConnectors.includes('YAHOO')} onChange={(e) => setF({ ...f, enabledPriceConnectors: e.target.checked ? ['YAHOO'] : [] })} />{t('params.connectors')}: Yahoo Finance</label>
         <div className="form-actions">{save.isSuccess && <span className="small muted">{t('app.saved')}</span>}<Button icon="check" primary>{t('app.save')}</Button></div>
       </form>

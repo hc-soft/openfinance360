@@ -8,7 +8,7 @@ import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ColumnPicker, ErrorBox, Loading, MultiSelect, useHiddenColumns } from '../components/Ui'
 import { scopeQuery, useApp } from '../lib/app'
 import { CategoryFilter } from './Dashboard'
-import { tone } from '../lib/format'
+import { gainPct, tone } from '../lib/format'
 
 /** Periods shown in the per-asset table ("ALL" duplicates the total gain column). */
 const TABLE_PERIODS = PERIODS.filter((p) => p !== 'ALL')
@@ -100,7 +100,12 @@ export default function Detailed() {
                           </td>
                         )
                       })}
-                      {show('totalGain') && <td className={tone(r.totalGain)}>{app.fmt.signedMoney(r.totalGain, undefined, 0, false)}</td>}
+                      {show('totalGain') && (
+                        <td className={tone(r.totalGain)}>
+                          {app.fmt.signedMoney(r.totalGain, undefined, 0, false)}
+                          <span className="pct" title={t('dash.totalGainPctHint')}>{app.fmt.pct(gainPct(r.totalGain, r.netDeposits))}</span>
+                        </td>
+                      )}
                       {show('perf') && <td className={tone(r.twr)}>{app.fmt.pct(r.twr)}</td>}
                     </tr>
                   ))}

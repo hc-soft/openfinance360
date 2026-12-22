@@ -22,6 +22,7 @@
   --ice: #dcebfb;
   --gain: #13724a;
   --loss: #b4410f;
+  --overdrawn: #cc1524;
   --bar-deposit: #c9cbc5;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08);
   --radius: 12px;
@@ -45,6 +46,7 @@
   --navy: #dcebfb;
   --gain: #45c08a;
   --loss: #f2905f;
+  --overdrawn: #ff6673;
   --bar-deposit: #4a515b;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
@@ -67,6 +69,7 @@ button { cursor: pointer; }
 .num, table, .figure { font-variant-numeric: tabular-nums; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
+.overdrawn { color: var(--overdrawn); }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -150,7 +153,6 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
 .btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
-/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
 /* Dashboard choice under the page title, and the lists of dashboards and widgets in its dialogs. */
 .dash-pick { margin-top: 10px; }
 .dash-pick .select-btn select { max-width: 240px; text-overflow: ellipsis; }
@@ -172,6 +174,7 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .hiding-block { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 .hiding-block > .check { flex: 1; min-width: 0; }
 .hiding-rows { display: flex; flex-direction: column; gap: 10px; padding: 6px 0 8px 26px; }
+/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
 .select-btn { padding: 0 0 0 12px; }
 .select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .select-btn select option { background: var(--surface); color: var(--text); }
@@ -254,7 +257,31 @@ table.data tr.clickable:hover td { background: var(--bg); }
 table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+/* Operations: wide texts wrap, amounts stay on one line. */
+table.data td.op-text { min-width: 120px; max-width: 260px; overflow-wrap: anywhere; }
+table.data td.op-money { font-weight: 500; white-space: nowrap; }
 .op-type { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); vertical-align: middle; }
+/* Badge of an operation type. Round: money moved; square: purchases, sales, income and costs; dashed: corrections and statements. */
+.op-badge { --c: #5e636b; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: var(--c); }
+table.data .op-badge { margin: -3px 0; }
+.op-badge svg { width: 16px; height: 16px; }
+.op-badge:is([data-type='DEPOSIT'], [data-type='WITHDRAWAL'], [data-type='TRANSFER']) { border-radius: 50%; background: var(--c); color: var(--surface); }
+.op-badge:is([data-type='VALUATION'], [data-type='ADJUSTMENT']) { border: 1px dashed var(--c); background: none; }
+.op-badge[data-type='DEPOSIT'], .op-badge[data-type='CAPITAL_GAIN'] { --c: var(--gain); }
+.op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+.op-badge[data-type='TRANSFER'], .op-badge[data-type='BUY'] { --c: var(--accent); }
+.op-badge[data-type='SELL'] { --c: #a23b72; }
+.op-badge[data-type='INTEREST'] { --c: #0d7c86; }
+.op-badge[data-type='DIVIDEND'] { --c: #9a6a00; }
+.op-badge[data-type='TAX'] { --c: #8a4b2a; }
+[data-theme='dark'] .op-badge { --c: #9aa1aa; }
+[data-theme='dark'] .op-badge:is([data-type='DEPOSIT'], [data-type='CAPITAL_GAIN']) { --c: var(--gain); }
+[data-theme='dark'] .op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+[data-theme='dark'] .op-badge:is([data-type='TRANSFER'], [data-type='BUY']) { --c: var(--accent); }
+[data-theme='dark'] .op-badge[data-type='SELL'] { --c: #e58abb; }
+[data-theme='dark'] .op-badge[data-type='INTEREST'] { --c: #4fc3cd; }
+[data-theme='dark'] .op-badge[data-type='DIVIDEND'] { --c: #e0b04a; }
+[data-theme='dark'] .op-badge[data-type='TAX'] { --c: #d59a78; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
 .table-scroll { overflow-x: auto; }
@@ -265,7 +292,7 @@ table.data.perf-table th { white-space: normal; vertical-align: bottom; }
 table.data.perf-table td { white-space: nowrap; }
 table.data.perf-table td.name { white-space: normal; min-width: 220px; }
 table.data.perf-table .period { font-size: 13px; }
-table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
+table.data.perf-table .pct { display: block; margin-top: 2px; font-size: 11.5px; opacity: .85; }
 .group-row td { background: var(--bg); font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
 
 .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
@@ -291,6 +318,7 @@ table.data.perf-table .period .pct { display: block; margin-top: 2px; font-size:
 .pos-bars { display: flex; flex-direction: column; gap: 2px; }
 .pos-bar { display: grid; grid-template-columns: minmax(140px, 1.3fr) minmax(100px, 2fr) 96px; align-items: center; gap: 16px; padding: 8px 0; }
 .pos-bar p { margin: 0; }
+@media (max-width: 600px) { .pos-bar { grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) 96px; gap: 10px; } }
 .pos-bar .nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pos-bar .bars { display: flex; flex-direction: column; gap: 3px; }
 .pos-bar .bars span { display: block; border-radius: 4px; }
@@ -364,6 +392,17 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .compound-controls .field { flex: 0 1 190px; }
 
 /* Read-only details (bank account identity in the account form). */
+.rib { border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px; }
+.rib > p { margin: 0 0 8px; }
+.rib dl { margin: 0; }
+.rib dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; }
+.rib dt { font-size: 13px; color: var(--muted); }
+.rib dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rib dd.iban { word-spacing: 2px; user-select: all; }
+.rib table { width: 100%; margin: 10px 0 0; border-collapse: collapse; }
+.rib th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; padding: 0 8px 4px 0; }
+.rib td { padding: 0 8px 0 0; }
+.rib .toolbar { margin-top: 14px; }
 fieldset.readonly { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
 fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, inherit); }
 
