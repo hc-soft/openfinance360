@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
+import { BankDetailsPanel } from '../components/BankDetails'
 import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
 import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
@@ -25,7 +26,7 @@ export default function AccountDetail() {
   const { t } = useTranslation()
   const nav = useNavigate()
   const [tab, setTab] = useState<Tab | null>(null)
-  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | 'income' | 'editPosition' | 'deletePosition' | null>(null)
+  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | 'income' | 'editPosition' | 'deletePosition' | 'rib' | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
@@ -109,9 +110,8 @@ export default function AccountDetail() {
         <div className="toolbar">
           <PrivacyToggle />
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
-          {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
+          {write && <button className="btn" onClick={() => setModal('rib')}>{t('rib.button')}</button>}
           {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
       {plain ? (
@@ -191,8 +191,9 @@ export default function AccountDetail() {
         {write && accountPositions.length > 0 && (
           <div className="toolbar">
             <button className="btn" onClick={() => setModal('import')}>{t('app.import')}</button>
+            <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>
             <button className="btn" onClick={() => setModal('recurring')}>{t('ops.recurring')}</button>
-            <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
+            <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
           </div>
         )}
         <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={showPosition} /></section>
@@ -201,6 +202,7 @@ export default function AccountDetail() {
       {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('accounts.delete')}</button></div>}
 
       <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('rib.title')} open={modal === 'rib'} onClose={() => setModal(null)}><BankDetailsPanel account={a} /></Modal>
       <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={usable.concat(writable.filter((p) => p.accountId !== id))} positionId={usable[0]?.positionId} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={(sole ?? accountPositions[0])?.positionId} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.importTitle')} open={modal === 'import'} onClose={() => setModal(null)} wide><ImportForm positions={usable} onDone={() => setModal(null)} /></Modal>

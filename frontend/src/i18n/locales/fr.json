@@ -1121,5 +1121,6 @@
     "eventsSummary_one": "{{count}} événement",
     "eventsSummary_other": "{{count}} événements",
     "none": "Aucun"
-  }
+  },
+  "rib": { "button": "RIB", "title": "RIB du compte", "none": "Pas encore d'IBAN pour ce compte : la banque ne le transmet pas à la synchronisation, ou le compte n'est pas relié à une banque. Vous pouvez le saisir.", "enter": "Saisir l'IBAN", "edit": "Modifier l'IBAN et le BIC", "bicMissing": "La banque ne transmet pas le BIC ; vous pouvez l'ajouter.", "holder": "Titulaire", "bank": "Banque", "bankCode": "Code banque", "branchCode": "Code guichet", "accountNumber": "N° de compte", "key": "Clé", "copy": "Copier", "copyItem": "Copier : {{item}}", "copied": "Copié", "copyAll": "Tout copier", "copyFailed": "La copie a échoué : sélectionnez le texte", "source_MANUAL": "IBAN saisi à la main", "source_BANK": "IBAN transmis par la banque", "ibanFromBankHint": "Laissez vide pour garder l'IBAN transmis par la banque.", "invalidIban": "Cet IBAN n'est pas valide : vérifiez les caractères.", "invalidBic": "Un BIC a 8 ou 11 caractères." }
 }
