@@ -6,12 +6,14 @@ import type { Frequency, ImportAction, ImportPreview, Position, PreviewRow, Recu
 import { ErrorBox, Field, FormActions } from './Ui'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS, today, tone } from '../lib/format'
+import { Button, IconButton } from './Button'
+import { Icon } from './Icons'
 
 /** Export menu: operations / accounts / positions CSV and the whole workspace as JSON. */
 export function ExportMenu() {
   const { t } = useTranslation()
   return (
-    <select className="btn" aria-label={t('app.export')} value="" onChange={(e) => {
+    <span className="btn select-btn"><Icon.download /><select aria-label={t('app.export')} value="" onChange={(e) => {
       const v = e.target.value
       if (v) download(`/export/${v}`, v.replace('.json', '') === 'workspace' ? 'openfinance360-export.json' : `openfinance360-${v}`)
     }}>
@@ -20,7 +22,7 @@ export function ExportMenu() {
       <option value="accounts.csv">{t('ops.exportAccounts')}</option>
       <option value="positions.csv">{t('ops.exportPositions')}</option>
       <option value="workspace.json">{t('ops.exportJson')}</option>
-    </select>
+    </select></span>
   )
 }
 
@@ -52,8 +54,8 @@ export function DueTemplates({ positionIds }: { positionIds?: number[] }) {
             <span className="grow">{app.label(r.operationTypeId)} · {name(r.positionId)?.accountName} › {name(r.positionId)?.assetCode}{r.destinationPositionId ? ` → ${name(r.destinationPositionId)?.assetCode}` : ''}</span>
             <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
             {isMarket(r) && open !== r.recurringTemplateId
-              ? <button className="btn small primary" onClick={() => { setOpen(r.recurringTemplateId); setUnits({ quantity: '', unitPrice: '' }) }}>{t('ops.confirm')}</button>
-              : open !== r.recurringTemplateId && <button className="btn small primary" disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</button>}
+              ? <Button icon="check" small primary onClick={() => { setOpen(r.recurringTemplateId); setUnits({ quantity: '', unitPrice: '' }) }}>{t('ops.confirm')}</Button>
+              : open !== r.recurringTemplateId && <Button icon="check" small primary disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</Button>}
           </div>
           {open === r.recurringTemplateId && (
             <form className="form" onSubmit={(e) => { e.preventDefault(); confirm.mutate(r.recurringTemplateId) }}>
@@ -63,8 +65,8 @@ export function DueTemplates({ positionIds }: { positionIds?: number[] }) {
                 <Field label={t('ops.unitPrice')}><input type="number" step="any" min="0" value={units.unitPrice} onChange={(e) => setUnits({ ...units, unitPrice: e.target.value })} /></Field>
               </div>
               <div className="form-actions">
-                <button type="button" className="btn ghost" onClick={() => setOpen(null)}>{t('app.cancel')}</button>
-                <button className="btn primary" disabled={confirm.isPending}>{t('ops.confirm')}</button>
+                <Button icon="close" ghost type="button" onClick={() => setOpen(null)}>{t('app.cancel')}</Button>
+                <Button icon="check" primary disabled={confirm.isPending}>{t('ops.confirm')}</Button>
               </div>
             </form>
           )}
@@ -116,8 +118,8 @@ export function DcaPlan({ position, sources, write }: { position: Position; sour
             <span className="muted"> · {t('dca.next', { date: app.fmt.date(r.nextDate, 'short') })}{r.endDate ? ` · ${t('dca.until', { date: app.fmt.date(r.endDate, 'short') })}` : ''}{r.active ? '' : ` · ${t('dca.paused')}`}</span>
           </span>
           {write && <>
-            <button className="btn ghost small" onClick={() => toggle.mutate(r)}>{t(r.active ? 'dca.pause' : 'dca.resume')}</button>
-            <button className="btn ghost small danger" onClick={() => del.mutate(r.recurringTemplateId)}>{t('app.delete')}</button>
+            <IconButton icon={r.active ? 'pause' : 'play'} label={t(r.active ? 'dca.pause' : 'dca.resume')} onClick={() => toggle.mutate(r)} />
+            <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(r.recurringTemplateId)} />
           </>}
         </div>
       ))}
@@ -137,7 +139,7 @@ export function DcaPlan({ position, sources, write }: { position: Position; sour
             <Field label={t('dca.firstDate')}><input type="date" required value={f.nextDate} onChange={(e) => setF({ ...f, nextDate: e.target.value })} /></Field>
             <Field label={t('dca.endDate')} hint={t('dca.endDateHint')}><input type="date" min={f.nextDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
           </div>
-          <div className="form-actions"><button className="btn primary" disabled={add.isPending}>{t('dca.add')}</button></div>
+          <div className="form-actions"><Button icon="plus" primary disabled={add.isPending}>{t('dca.add')}</Button></div>
         </form>
       )}
     </section>
@@ -160,7 +162,7 @@ export function RecurringEditor({ positions, destinations = positions }: { posit
         <div key={r.recurringTemplateId} className="alloc-row">
           <span className="grow">{app.label(r.operationTypeId)} · {pname(r.positionId)}{r.destinationPositionId ? ` → ${pname(r.destinationPositionId)}` : ''}<span className="small muted"> · {t(`ops.${r.frequency}`)} · {app.fmt.date(r.nextDate, 'short')}{r.endDate ? ` · ${t('dca.until', { date: app.fmt.date(r.endDate, 'short') })}` : ''}{r.active ? '' : ` · ${t('dca.paused')}`}</span></span>
           <span className="num">{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
-          <button className="btn ghost small danger" onClick={() => del.mutate(r.recurringTemplateId)}>{t('app.delete')}</button>
+          <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(r.recurringTemplateId)} />
         </div>
       ))}
       <h3 style={{ margin: '12px 0 0', fontSize: 14 }}>{t('ops.addTemplate')}</h3>
@@ -178,7 +180,7 @@ export function RecurringEditor({ positions, destinations = positions }: { posit
           <Field label={t('dca.endDate')}><input type="date" min={f.nextDate} value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
         </div>
         <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
-        <div className="form-actions"><button className="btn primary">{t('app.add')}</button></div>
+        <div className="form-actions"><Button icon="plus" primary>{t('app.add')}</Button></div>
       </form>
     </div>
   )
@@ -291,7 +293,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
           </div>
         </>
       )}
-      <div className="form-actions"><button className="btn" disabled={!file || preview.isPending} onClick={() => preview.mutate(undefined)}>{t('ops.preview')}</button></div>
+      <div className="form-actions"><Button icon="eye" disabled={!file || preview.isPending} onClick={() => preview.mutate(undefined)}>{t('ops.preview')}</Button></div>
       {rows && (
         <>
           {accountRef && mappedPositionId != null && (
@@ -326,7 +328,7 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
               ))}
             </tbody>
           </table>
-          <FormActions label={t('ops.importN', { count: kept })} busy={confirm.isPending} disabled={kept + linked === 0 && !(fillCategories && categorisable > 0)} onSave={() => confirm.mutate(undefined)} />
+          <FormActions icon="upload" label={t('ops.importN', { count: kept })} busy={confirm.isPending} disabled={kept + linked === 0 && !(fillCategories && categorisable > 0)} onSave={() => confirm.mutate(undefined)} />
           <div className="form-actions">
             {linked > 0 && <span className="muted">{t('ops.linkN', { count: linked })}</span>}
             {categorisable > 0 && (

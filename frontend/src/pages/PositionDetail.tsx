@@ -12,6 +12,7 @@ import { Confirm, ErrorBox, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { useShortcut } from '../lib/shortcuts'
 import { forecastBalance, isPlainBalance, num, solePosition, today, tone } from '../lib/format'
+import { Button } from '../components/Button'
 
 export default function PositionDetail() {
   const id = Number(useParams().id)
@@ -47,10 +48,10 @@ export default function PositionDetail() {
         </div>
         <div className="toolbar">
           <PrivacyToggle />
-          {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
-          {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
-          {write && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <Button icon="edit" onClick={() => setModal('edit')}>{t('app.edit')}</Button>}
+          {write && <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>}
+          {write && !plain && <Button icon="income" onClick={() => setModal('income')}>{t('positions.incomeAction')}</Button>}
+          {write && <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>}
         </div>
       </header>
       {plain ? (
@@ -76,7 +77,7 @@ export default function PositionDetail() {
         <div className="card-head"><h2>{t('accounts.operations')}</h2></div>
         <OperationTable ops={ops.data ?? []} positions={writable} showAccount={false} />
       </section>
-      {write && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('app.delete')}</button></div>}
+      {write && <div><Button icon="trash" danger onClick={() => setModal('delete')}>{t('app.delete')}</Button></div>}
       <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={writable} positionId={id} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={id} onDone={() => setModal(null)} /></Modal>
       <Modal title={t('ops.incomeTitle')} open={modal === 'income'} onClose={() => setModal(null)}><IncomeForm positions={writable} source={id} onDone={() => setModal(null)} /></Modal>

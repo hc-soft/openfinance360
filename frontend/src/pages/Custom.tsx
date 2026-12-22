@@ -7,6 +7,8 @@ import { PeriodBar } from '../components/Layout'
 import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { WIDGETS } from '../components/Widgets'
 import { scopeQuery, useApp } from '../lib/app'
+import { Button, IconButton } from '../components/Button'
+import { Icon } from '../components/Icons'
 
 export default function Custom() {
   const app = useApp()
@@ -37,9 +39,9 @@ export default function Custom() {
           <h1>{t('custom.title')}</h1>
           <div className="toolbar" style={{ marginTop: 10 }}>
             {list.data?.map((d) => (
-              <button key={d.customDashboardId} className={`btn small${current?.customDashboardId === d.customDashboardId ? ' primary' : ''}`} onClick={() => setSelected(d.customDashboardId)}>{d.name}</button>
+              <Button key={d.customDashboardId} icon="custom" small primary={current?.customDashboardId === d.customDashboardId} onClick={() => setSelected(d.customDashboardId)}>{d.name}</Button>
             ))}
-            <button className="btn small" onClick={() => setNaming({ name: '' })}>+ {t('custom.new')}</button>
+            <Button icon="plus" small onClick={() => setNaming({ name: '' })}>{t('custom.new')}</Button>
           </div>
         </div>
         {current && <PeriodBar />}
@@ -47,12 +49,12 @@ export default function Custom() {
       <ErrorBox error={list.error ?? save.error} />
       {current && (
         <div className="toolbar">
-          <select aria-label={t('custom.addWidget')} className="btn" value="" onChange={(e) => e.target.value && setLayout([...layout, { type: e.target.value }])}>
+          <span className="btn select-btn"><Icon.plus /><select aria-label={t('custom.addWidget')} value="" onChange={(e) => e.target.value && setLayout([...layout, { type: e.target.value }])}>
             <option value="">{t('custom.addWidget')}…</option>
             {Object.keys(WIDGETS).map((w) => <option key={w} value={w}>{t(`custom.widget.${w}`)}</option>)}
-          </select>
-          <button className="btn" onClick={() => setNaming({ id: current.customDashboardId, name: current.name })}>{t('custom.rename')}</button>
-          <button className="btn danger" onClick={() => setDeleting(true)}>{t('app.delete')}</button>
+          </select></span>
+          <Button icon="edit" onClick={() => setNaming({ id: current.customDashboardId, name: current.name })}>{t('custom.rename')}</Button>
+          <Button icon="trash" danger onClick={() => setDeleting(true)}>{t('app.delete')}</Button>
         </div>
       )}
       {current && layout.length === 0 && <div className="card empty">{t('custom.empty')}</div>}
@@ -63,9 +65,9 @@ export default function Custom() {
         return (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <div className="toolbar" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn ghost small" onClick={() => move(i, -1)} aria-label={t('custom.moveUp')}>↑</button>
-              <button className="btn ghost small" onClick={() => move(i, 1)} aria-label={t('custom.moveDown')}>↓</button>
-              <button className="btn ghost small" onClick={() => setLayout(layout.filter((_, j) => j !== i))}>{t('custom.remove')}</button>
+              <IconButton icon="arrowUp" label={t('custom.moveUp')} onClick={() => move(i, -1)} />
+              <IconButton icon="arrowDown" label={t('custom.moveDown')} onClick={() => move(i, 1)} />
+              <IconButton icon="trash" label={t('custom.remove')} onClick={() => setLayout(layout.filter((_, j) => j !== i))} />
             </div>
             <W d={data.data!} />
           </div>

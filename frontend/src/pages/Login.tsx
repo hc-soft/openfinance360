@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { authPost } from '../api/client'
 import { Mark, Wordmark } from '../components/Brand'
 import { Field } from '../components/Ui'
+import { Button } from '../components/Button'
+import { Icon } from '../components/Icons'
 
 interface Providers { providers: { id: string; name: string; url: string }[]; devLogin: boolean }
 
@@ -23,7 +25,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
         </div>
         {error && <div className="alert warn" role="alert">{t(`login.error_${error}`, { defaultValue: t('login.error_oauth_failed') })}</div>}
         {q.data?.providers.map((p) => (
-          <a key={p.id} className="btn provider" href={p.url}>{t('login.with', { name: p.name })}</a>
+          <a key={p.id} className="btn provider" href={p.url}><Icon.login />{t('login.with', { name: p.name })}</a>
         ))}
         {q.data && q.data.providers.length === 0 && !q.data.devLogin && <p className="muted">{t('login.noProvider')}</p>}
         {q.data?.devLogin && (
@@ -36,7 +38,7 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
           }}>
             <p className="small muted" style={{ margin: 0 }}>{t('login.devTitle')}</p>
             <Field label={t('login.devEmail')}><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <button className="btn primary" disabled={busy}>{t('login.devSubmit')}</button>
+            <Button icon="login" primary disabled={busy}>{t('login.devSubmit')}</Button>
           </form>
         )}
       </div>

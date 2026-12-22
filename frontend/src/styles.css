@@ -22,6 +22,7 @@
   --ice: #dcebfb;
   --gain: #13724a;
   --loss: #b4410f;
+  --overdrawn: #cc1524;
   --bar-deposit: #c9cbc5;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08);
   --radius: 12px;
@@ -45,6 +46,7 @@
   --navy: #dcebfb;
   --gain: #45c08a;
   --loss: #f2905f;
+  --overdrawn: #ff6673;
   --bar-deposit: #4a515b;
   --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
@@ -67,6 +69,7 @@ button { cursor: pointer; }
 .num, table, .figure { font-variant-numeric: tabular-nums; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
+.overdrawn { color: var(--overdrawn); }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -141,7 +144,7 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 /* ---------------------------------------------------------------- controls */
 .btn {
   min-height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
-  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
 }
 .btn:hover { border-color: var(--input); }
 .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; font-weight: 500; }
@@ -149,15 +152,25 @@ main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--
 .btn.danger { color: var(--loss); }
 .btn.ghost { border-color: transparent; background: transparent; }
 .btn.small { min-height: 30px; padding: 0 10px; font-size: 13px; }
+.btn svg { width: 16px; height: 16px; flex: 0 0 auto; }
+/* A menu (native select) drawn as a button: the icon sits outside the select, which fills the rest. */
+.select-btn { padding: 0 0 0 12px; }
+.select-btn select { min-height: 36px; padding: 0 10px 0 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.select-btn select option { background: var(--surface); color: var(--text); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn { width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: inline-flex; align-items: center; justify-content: center; }
 .icon-btn.sm { width: 30px; height: 30px; border-color: transparent; color: var(--muted); }
 .icon-btn.sm:hover { border-color: var(--line); color: var(--text); }
+/* Actions of a list row; the negative margins keep the row as high as its text. */
+td .icon-btn.sm { margin: -5px 0; vertical-align: middle; }
+.icon-btn.sm.danger { color: var(--loss); }
+.icon-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .icon-btn[aria-pressed='true'] { color: var(--accent); border-color: var(--line); }
 .segmented { display: flex; padding: 3px; border-radius: 9px; background: var(--chip); flex-wrap: wrap; }
 .segmented button { min-height: 30px; padding: 0 10px; border: 0; border-radius: 7px; font-size: 13px; background: transparent; color: var(--text-2); }
 .segmented button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-pill); }
-.segmented.inout button { flex: 1; min-height: 34px; }
+.segmented.inout button { flex: 1; min-height: 34px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.segmented.inout svg { width: 14px; height: 14px; }
 .segmented.inout button[aria-pressed='true'].in { color: var(--gain); }
 .segmented.inout button[aria-pressed='true'].out { color: var(--loss); }
 
@@ -223,7 +236,31 @@ table.data tr.clickable:hover td { background: var(--bg); }
 table.data tr.planned td { opacity: 0.7; font-style: italic; }
 table.data .sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 table.data td.name { font-weight: 500; }
+/* Operations: wide texts wrap, amounts stay on one line. */
+table.data td.op-text { min-width: 120px; max-width: 260px; overflow-wrap: anywhere; }
+table.data td.op-money { font-weight: 500; white-space: nowrap; }
 .op-type { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); vertical-align: middle; }
+/* Badge of an operation type. Round: money moved; square: purchases, sales, income and costs; dashed: corrections and statements. */
+.op-badge { --c: #5e636b; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; flex: none; border: 1px solid transparent; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--surface)); color: var(--c); }
+table.data .op-badge { margin: -3px 0; }
+.op-badge svg { width: 16px; height: 16px; }
+.op-badge:is([data-type='DEPOSIT'], [data-type='WITHDRAWAL'], [data-type='TRANSFER']) { border-radius: 50%; background: var(--c); color: var(--surface); }
+.op-badge:is([data-type='VALUATION'], [data-type='ADJUSTMENT']) { border: 1px dashed var(--c); background: none; }
+.op-badge[data-type='DEPOSIT'], .op-badge[data-type='CAPITAL_GAIN'] { --c: var(--gain); }
+.op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+.op-badge[data-type='TRANSFER'], .op-badge[data-type='BUY'] { --c: var(--accent); }
+.op-badge[data-type='SELL'] { --c: #a23b72; }
+.op-badge[data-type='INTEREST'] { --c: #0d7c86; }
+.op-badge[data-type='DIVIDEND'] { --c: #9a6a00; }
+.op-badge[data-type='TAX'] { --c: #8a4b2a; }
+[data-theme='dark'] .op-badge { --c: #9aa1aa; }
+[data-theme='dark'] .op-badge:is([data-type='DEPOSIT'], [data-type='CAPITAL_GAIN']) { --c: var(--gain); }
+[data-theme='dark'] .op-badge[data-type='WITHDRAWAL'] { --c: var(--loss); }
+[data-theme='dark'] .op-badge:is([data-type='TRANSFER'], [data-type='BUY']) { --c: var(--accent); }
+[data-theme='dark'] .op-badge[data-type='SELL'] { --c: #e58abb; }
+[data-theme='dark'] .op-badge[data-type='INTEREST'] { --c: #4fc3cd; }
+[data-theme='dark'] .op-badge[data-type='DIVIDEND'] { --c: #e0b04a; }
+[data-theme='dark'] .op-badge[data-type='TAX'] { --c: #d59a78; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
 .table-scroll { overflow-x: auto; }
@@ -333,6 +370,17 @@ dialog.modal.chart-full .modal-body { overflow: hidden; }
 .compound-controls .field { flex: 0 1 190px; }
 
 /* Read-only details (bank account identity in the account form). */
+.rib { border: 1px solid var(--line-soft); border-radius: 10px; padding: 14px; }
+.rib > p { margin: 0 0 8px; }
+.rib dl { margin: 0; }
+.rib dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; }
+.rib dt { font-size: 13px; color: var(--muted); }
+.rib dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.rib dd.iban { word-spacing: 2px; user-select: all; }
+.rib table { width: 100%; margin: 10px 0 0; border-collapse: collapse; }
+.rib th { font-size: 12px; font-weight: 500; color: var(--muted); text-align: left; padding: 0 8px 4px 0; }
+.rib td { padding: 0 8px 0 0; }
+.rib .toolbar { margin-top: 14px; }
 fieldset.readonly { border: 1px solid var(--line-soft); border-radius: 10px; padding: 10px 14px 14px; margin: 0; }
 fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, inherit); }
 
@@ -370,5 +418,6 @@ fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, i
 .plan-name { flex: 0 0 220px; font-weight: 500; }
 .plan-chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
 .plan-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--chip); font-size: 13px; }
-.plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 6px; }
+.plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; padding: 3px 4px; }
+.plan-chips .chip-x svg { width: 12px; height: 12px; }
 .plan-chips .chip-x:hover { color: var(--loss); }

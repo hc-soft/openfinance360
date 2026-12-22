@@ -358,7 +358,6 @@
     "quantityColumn": "Columna cantidad",
     "typeColumn": "Columna tipo",
     "payee": "Beneficiario/ordenante",
-    "payeeOrComment": "Beneficiario / comentario",
     "payeeColumn": "Columna beneficiario",
     "commentColumn": "Columna comentario",
     "decimal": "Separador decimal",
@@ -1140,5 +1139,6 @@
     "eventsSummary_one": "{{count}} evento",
     "eventsSummary_other": "{{count}} eventos",
     "none": "Ninguno"
-  }
+  },
+  "rib": { "button": "Datos bancarios", "title": "Datos bancarios", "none": "Esta cuenta aún no tiene IBAN: el banco no lo transmite a la sincronización, o la cuenta no está vinculada a un banco. Puede introducirlo.", "enter": "Introducir el IBAN", "edit": "Editar IBAN y BIC", "bicMissing": "El banco no transmite el BIC; puede añadirlo.", "holder": "Titular", "bank": "Banco", "bankCode": "Código de banco", "branchCode": "Código de sucursal", "accountNumber": "N.º de cuenta", "key": "Clave", "copy": "Copiar", "copyItem": "Copiar: {{item}}", "copied": "Copiado", "copyAll": "Copiar todo", "copyFailed": "No se pudo copiar: seleccione el texto", "source_MANUAL": "IBAN introducido a mano", "source_BANK": "IBAN transmitido por el banco", "ibanFromBankHint": "Déjelo vacío para mantener el IBAN del banco.", "invalidIban": "Este IBAN no es válido: compruebe los caracteres.", "invalidBic": "Un BIC tiene 8 u 11 caracteres." }
 }

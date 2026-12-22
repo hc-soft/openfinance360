@@ -35,6 +35,10 @@ export interface Account {
   /** Trend line of its value chart; null = as the workspace. */
   trendMode: TrendMode | null
 }
+/** Bank details to give to someone who pays into the account, with the complete IBAN. */
+export interface BankDetails { source: 'MANUAL' | 'BANK'; iban: string; bic: string | null; holder: string; label: string | null }
+/** iban and bic: typed by hand. details: what to show (the IBAN typed by hand, otherwise the linked bank accounts'). */
+export interface AccountBankDetails { iban: string | null; bic: string | null; details: BankDetails[] }
 export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
 export interface AccountFigures {
   value: Dec; netDeposits: Dec; totalGain: Dec; simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null

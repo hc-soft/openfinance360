@@ -7,6 +7,7 @@ import { num, tone } from '../lib/format'
 import { usePeriodLabel } from './Layout'
 import { AllocationDonut, AllocationList, ExpandChart, GainBars, NetWorthChart, NetWorthLegend, PositionBars, StackedChart, useTrendMode, ValueChart, ValueLegend } from './Charts'
 import { ChartZoom } from './ChartZoom'
+import { Button } from './Button'
 
 export const WEALTH_VIEWS: WealthView[] = ['NET', 'GROSS', 'FINANCIAL']
 
@@ -217,7 +218,7 @@ export function RealEstateCard({ d }: { d: GlobalDashboard }) {
     <section className="card">
       <div className="card-head">
         <h2>{t('dash.realEstateAndLoans')}</h2>
-        <button type="button" className="btn ghost small" onClick={() => nav('/real-estate')}>{t('dash.manage')}</button>
+        <Button icon="arrowRight" ghost small type="button" onClick={() => nav('/real-estate')}>{t('dash.manage')}</Button>
       </div>
       {nw.properties.map((p) => row(`p${p.id}`, p.name, t(`realEstate.usages.${p.kind}`, { defaultValue: p.kind }), p.value))}
       {nw.loans.map((l) => row(`l${l.id}`, l.name, t(`loans.kinds.${l.kind}`, { defaultValue: l.kind }), l.value, true))}
