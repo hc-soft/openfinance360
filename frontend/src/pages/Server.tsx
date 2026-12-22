@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Workspace } from '../api/types'
-import { Confirm, ErrorBox, Field, Modal } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { LANGUAGES } from '../i18n'
 import { useApp } from '../lib/app'
 
@@ -80,7 +80,7 @@ export default function Server() {
               <Field label={t('params.defaultCurrency')}><select value={creating.currency} onChange={(e) => setCreating({ ...creating, currency: e.target.value })}>{['EUR', 'GBP', 'USD'].map((c) => <option key={c}>{c}</option>)}</select></Field>
               <Field label={t('params.defaultLocale')}><select value={creating.locale} onChange={(e) => setCreating({ ...creating, locale: e.target.value })}>{LANGUAGES.map((l) => <option key={l} value={l}>{t(`lang.${l}`)}</option>)}</select></Field>
             </div>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setCreating(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
+            <FormActions />
           </form>
         )}
       </Modal>

@@ -4,7 +4,7 @@ import { api } from '../api/client'
 import { useWrite } from '../api/hooks'
 import type { CategoryKind, OperationCategory } from '../api/types'
 import { CategoryOptions, useOperationCategories } from '../components/CategorySplits'
-import { ErrorBox, Field, Modal } from '../components/Ui'
+import { ErrorBox, Field, FormActions, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 
 interface Draft { categoryId?: number; name: string; kind: CategoryKind; parentId: number | null; familyId: number | null; sortOrder: number; active: boolean; comment: string }
@@ -12,6 +12,7 @@ interface Draft { categoryId?: number; name: string; kind: CategoryKind; parentI
 /**
  * Operation categories (budget): Income / Expense > Category > Subcategory, each with an optional
  * expense family (a subcategory without one takes its category's). Import from a QIF list (Money).
+ * Shown as a tab of Lists.
  */
 export default function Categories() {
   const app = useApp()
@@ -73,8 +74,8 @@ export default function Categories() {
 
   return (
     <>
-      <header className="page-head">
-        <h1>{t('cat.title')}</h1>
+      <div className="page-head sub">
+        <h2>{t('lists.OPERATION_CATEGORIES')}</h2>
         <div className="row" style={{ flex: '0 1 auto', alignItems: 'center', gap: 8 }}>
           {admin && list.length > 0 && <button className="btn danger" onClick={() => setClearing(true)}>{t('cat.deleteAll')}</button>}
           {write && (
@@ -84,7 +85,7 @@ export default function Categories() {
             </label>
           )}
         </div>
-      </header>
+      </div>
       <p className="muted" style={{ marginTop: 0 }}>{t('cat.intro')}</p>
       {write && (
         <label className="check small muted" style={{ marginBottom: 8 }}>
@@ -144,7 +145,7 @@ export default function Categories() {
             </div>
             <Field label={t('app.comment')}><input value={editing.comment} onChange={(e) => setEditing({ ...editing, comment: e.target.value })} /></Field>
             <label className="check"><input type="checkbox" checked={editing.active} onChange={(e) => setEditing({ ...editing, active: e.target.checked })} />{t('app.active')}</label>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setEditing(null)}>{t('app.cancel')}</button><button className="btn primary" disabled={save.isPending}>{t('app.save')}</button></div>
+            <FormActions busy={save.isPending} />
           </form>
         )}
       </Modal>

@@ -10,7 +10,7 @@ import { AssetForm } from '../components/Forms'
 import { Icon } from '../components/Icons'
 import { PeriodBar, usePeriodLabel } from '../components/Layout'
 import { ProjectionSettings } from '../components/ProjectionSettings'
-import { Confirm, ErrorBox, Field, Loading, Modal } from '../components/Ui'
+import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, periodStart, pointsSince, today } from '../lib/format'
 
@@ -111,7 +111,7 @@ export default function AssetDetail() {
             </div>
             {asset.assetClassCode === 'SCPI' && <Field label={t('assets.subscriptionPrice')}><input type="number" step="any" min="0" value={price.subscriptionPrice} onChange={(e) => setPrice({ ...price, subscriptionPrice: e.target.value })} /></Field>}
             <Field label={t('app.comment')}><input value={price.comment} onChange={(e) => setPrice({ ...price, comment: e.target.value })} /></Field>
-            <div className="form-actions"><button type="button" className="btn" onClick={() => setPrice(null)}>{t('app.cancel')}</button><button className="btn primary">{t('app.save')}</button></div>
+            <FormActions />
           </form>
         )}
       </Modal>
