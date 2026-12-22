@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Yearly amounts paid in, in Projections**: the year-by-year table showed the running total since today under *Paid in*, so an expense of 16,000 then one of 15,000 read -16,000, -16,000, -31,000. It now shows what is paid in each year (negative for an expense), with the total below it, and a new *Gains* column: *Change* = *Paid in this year* + *Gains*. The capital already took the expenses into account. Overdrawn lines are also left as they are by one-off income and expenses, instead of going back to 0.
+- **Yearly amounts paid in, in Projections**: the year-by-year table showed the running total since today under *Paid in*, so an expense of 16,000 then one of 15,000 read -16,000, -16,000, -31,000. It now shows what is paid in each year (negative for an expense), with the total below it, and a new *Gains* column: *Change* = *Paid in this year* + *Gains*. The capital already took the expenses into account. Overdrawn lines are also left as they are by one-off income and expenses, instead of going back to 0. [#57](https://github.com/hc-soft/openfinance360/pull/57)
 
 ### Changed
 
