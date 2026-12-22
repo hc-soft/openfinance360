@@ -359,7 +359,6 @@
     "quantityColumn": "Colonne quantité",
     "typeColumn": "Colonne type",
     "payee": "Tiers",
-    "payeeOrComment": "Tiers / commentaire",
     "payeeColumn": "Colonne tiers",
     "commentColumn": "Colonne commentaire",
     "decimal": "Séparateur décimal",
