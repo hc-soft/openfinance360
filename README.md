@@ -99,6 +99,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 **Current accounts and budget**
 - Current accounts show the **balance**, a **forecast balance** and a **running balance** in the operations list.
 - **Operation categories with splits**, as in Microsoft Money: Income / Expense > Category > Subcategory, expense families, QIF and Money `CAT.csv` category import.
+- **Operation entry by keyboard**: calculations in the amount fields (`45.90+12*2`), categories found by typing their first letters, `N` for a new operation, Enter to save and Ctrl+Enter to save and enter the next one.
 - On an account page, the account name, its balance and a **New operation** button stay in view while scrolling.
 - An account with **a single position** (current account, Livret A…) shows its operations, rates and DCA plan directly on the account page.
 

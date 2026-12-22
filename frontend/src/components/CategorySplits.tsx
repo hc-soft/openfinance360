@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGet } from '../api/hooks'
 import type { Operation, OperationCategory } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, OP_DIGITS } from '../lib/format'
+import { AmountInput } from './AmountInput'
+import { CategoryPicker, categoryName } from './CategoryPicker'
 
 /** Budget categories of the workspace (Income / Expense > Category > Subcategory). */
 export function useOperationCategories() {
@@ -12,9 +14,6 @@ export function useOperationCategories() {
   const byId = useMemo(() => new Map(list.map((c) => [c.categoryId, c])), [list])
   return { list, byId, loading: q.isLoading }
 }
-
-/** "Category › Subcategory" for display. */
-export const categoryName = (c: OperationCategory | undefined) => (c ? c.path.replace(':', ' › ') : '')
 
 /**
  * Options of a category select, grouped by kind: categories, then their subcategories indented.
@@ -62,17 +61,35 @@ export function SplitEditor({ lines, onChange, total, currency }: { lines: Split
   const sum = round2(lines.reduce((a, l) => a + (parseFloat(l.amount) || 0), 0))
   const rest = round2(total - sum)
   const set = (i: number, patch: Partial<SplitLine>) => onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  // The field to continue in once the lines have changed (split, line added or removed).
+  const root = useRef<HTMLDivElement & HTMLFieldSetElement>(null)
+  const next = useRef<{ line: number; field: 'category' | 'amount' } | null>(null)
+  useEffect(() => {
+    if (!next.current) return
+    const { line, field } = next.current
+    next.current = null
+    const input = root.current?.querySelectorAll<HTMLInputElement>(field === 'category' ? '[role="combobox"]' : 'input.num')[line]
+    input?.focus()
+    input?.select()
+  }, [lines])
+  const go = (line: number, field: 'category' | 'amount', l: SplitLine[]) => { next.current = { line, field }; onChange(l) }
+  const addLine = () => go(lines.length, 'category', [...lines, { categoryId: null, amount: rest ? String(rest) : '', memo: '' }])
+  /** Enter on an amount while something is left: puts it on the next empty line, or on a new one. At zero, Enter saves. */
+  const onAmountKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || !total || !rest || !(e.target as HTMLInputElement).checkValidity()) return
+    e.preventDefault()
+    const free = lines.findIndex((l) => l.amount === '')
+    if (free < 0) addLine()
+    else go(free, 'category', lines.map((l, j) => (j === free ? { ...l, amount: String(rest) } : l)))
+  }
   if (!split) {
     const current = lines[0]?.categoryId ?? null
     return (
-      <div className="field">
+      <div className="field" ref={root}>
         {t('cat.category')}
         <div className="split-single">
-          <select aria-label={t('cat.category')} value={current ?? ''} onChange={(e) => onChange(e.target.value ? [{ categoryId: Number(e.target.value), amount: '', memo: lines[0]?.memo ?? '' }] : [])}>
-            <option value="">{t('cat.none')}</option>
-            <CategoryOptions categories={list} current={current} />
-          </select>
-          <button type="button" className="btn small" onClick={() => onChange([
+          <CategoryPicker label={t('cat.category')} categories={list} value={current} onChange={(id) => onChange(id ? [{ categoryId: id, amount: '', memo: lines[0]?.memo ?? '' }] : [])} />
+          <button type="button" className="btn small" onClick={() => go(0, current ? 'amount' : 'category', [
             { categoryId: current, amount: total ? String(total) : '', memo: '' }, { categoryId: null, amount: '', memo: '' },
           ])}>{t('cat.split')}</button>
         </div>
@@ -80,23 +97,20 @@ export function SplitEditor({ lines, onChange, total, currency }: { lines: Split
     )
   }
   return (
-    <fieldset className="split-lines">
+    <fieldset className="split-lines" ref={root}>
       <legend>{t('cat.splitTitle')}</legend>
       <p className="small muted" style={{ margin: 0 }}>{t('cat.splitHint')}</p>
       {lines.map((l, i) => (
         <div className="split-line" key={i}>
-          <select aria-label={`${t('cat.category')} ${i + 1}`} value={l.categoryId ?? ''} onChange={(e) => set(i, { categoryId: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">{t('cat.none')}</option>
-            <CategoryOptions categories={list} current={l.categoryId} />
-          </select>
-          <input aria-label={`${t('cat.memo')} ${i + 1}`} placeholder={t('cat.memo')} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
-          <input aria-label={`${t('ops.amount')} ${i + 1}`} className="num" inputMode="decimal" type="number" step="any" value={l.amount}
-            placeholder={i === lines.length - 1 && rest ? String(rest) : ''} onChange={(e) => set(i, { amount: e.target.value })} />
-          <button type="button" className="btn ghost small danger" aria-label={t('app.delete')} onClick={() => onChange(lines.filter((_, j) => j !== i))}>✕</button>
+          <CategoryPicker label={`${t('cat.category')} ${i + 1}`} categories={list} value={l.categoryId} onChange={(id) => set(i, { categoryId: id })} />
+          <input className="memo" aria-label={`${t('cat.memo')} ${i + 1}`} placeholder={t('cat.memo')} value={l.memo} onChange={(e) => set(i, { memo: e.target.value })} />
+          <AmountInput aria-label={`${t('ops.amount')} ${i + 1}`} className="num" allowNegative value={l.amount}
+            placeholder={i === lines.length - 1 && rest ? String(rest) : ''} onChange={(v) => set(i, { amount: v })} onKeyDown={onAmountKey} />
+          <button type="button" className="btn ghost small danger" aria-label={t('app.delete')} onClick={() => go(Math.max(0, i - 1), 'category', lines.filter((_, j) => j !== i))}>✕</button>
         </div>
       ))}
       <div className="split-foot">
-        <button type="button" className="btn small" onClick={() => onChange([...lines, { categoryId: null, amount: rest ? String(rest) : '', memo: '' }])}>+ {t('cat.addLine')}</button>
+        <button type="button" className="btn small" onClick={addLine}>+ {t('cat.addLine')}</button>
         <span className={`small num ${rest ? 'loss' : 'muted'}`}>
           {rest ? t('cat.remaining', { amount: app.fmt.money(rest, currency, OP_DIGITS) }) : t('cat.balanced')}
         </span>

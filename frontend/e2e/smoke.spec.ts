@@ -32,11 +32,11 @@ test('sign in, create an account, record a deposit and see it on the dashboard',
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
 
-  // Deposit of 1,500
+  // Deposit of 1,500, typed as a calculation
   await page.getByRole('button', { name: 'New operation' }).click()
   await dialog.getByLabel('Type').selectOption({ label: 'Deposit' })
-  await dialog.getByLabel('Amount').fill('1500')
-  await dialog.getByRole('button', { name: 'Save' }).click()
+  await dialog.getByLabel('Amount').fill('1000+500')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('main').getByText('€1,500').first()).toBeVisible({ timeout: 20_000 })
 

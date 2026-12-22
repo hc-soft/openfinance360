@@ -37,6 +37,12 @@ export function Modal({ title, open, onClose, children, wide, className, actions
       if (typeof d.showModal === 'function') {
         try { d.showModal() } catch { d.setAttribute('open', '') }
       } else d.setAttribute('open', '')
+      // Start in the form's first useful field rather than on the close button; not on a touch screen, where it would open the keyboard.
+      if (!window.matchMedia?.('(pointer: coarse)').matches) {
+        const first = d.querySelector<HTMLElement>('[data-autofocus]')
+        first?.focus()
+        if (first instanceof HTMLInputElement) first.select()
+      }
     }
   }, [open])
   if (!open) return null

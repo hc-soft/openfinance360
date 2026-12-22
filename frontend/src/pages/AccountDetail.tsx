@@ -12,6 +12,7 @@ import { DueTemplates, ImportForm, RecurringEditor } from '../components/Operati
 import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
+import { useShortcut } from '../lib/shortcuts'
 import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
@@ -37,6 +38,7 @@ export default function AccountDetail() {
   const sole = solePosition(positions.data ?? [])
   const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
   const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  useShortcut('n', () => setModal('op'), acc.data?.account.access === 'WRITE' && (positions.data?.length ?? 0) > 0)
   if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
   if (!acc.data || !positions.data) return <Loading />
   const { account: a, figures: f } = acc.data
@@ -105,7 +107,7 @@ export default function AccountDetail() {
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
           {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
-          {write && <button className="btn primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
+          {write && <button className="btn primary" title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
       {plain ? (
