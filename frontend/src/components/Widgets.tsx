@@ -283,12 +283,15 @@ export function PositionsGainCard({ d }: { d: GlobalDashboard }) {
   )
 }
 
-export const WIDGETS: Record<string, (p: { d: GlobalDashboard }) => React.ReactElement> = {
+/** Widgets whose figures follow the net worth / gross / financial selector. */
+export const VIEW_WIDGETS = ['keyFigures', 'valueChart', 'allocationClass']
+
+export const WIDGETS: Record<string, (p: { d: GlobalDashboard; view?: WealthView }) => React.ReactElement> = {
   keyFigures: KeyFigures,
   valueChart: ValueCard,
   gainsTable: GainsStrip,
   gainByClass: GainByClassCard,
-  allocationClass: ({ d }) => <AllocationCard d={d} by="class" />,
+  allocationClass: ({ d, view }) => <AllocationCard d={d} by="class" view={view} />,
   allocationAccount: ({ d }) => <AllocationCard d={d} by="account" />,
   allocationCategory: CategoryAllocationCard,
   positionsValue: PositionsValueCard,
