@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 
 data class AssetPrice(
@@ -31,6 +32,16 @@ data class PriceRequest(
     val price: BigDecimal,
     val subscriptionPrice: BigDecimal? = null,
     val comment: String? = null,
+)
+
+/** Price of an asset at both ends of a display period; [change] is null without two prices to compare (0.05 = +5 %). */
+data class PriceChange(
+    val assetId: Long,
+    val startDate: LocalDate,
+    val startPrice: BigDecimal,
+    val endDate: LocalDate,
+    val endPrice: BigDecimal,
+    val change: BigDecimal?,
 )
 
 data class PriceFilter(
@@ -59,6 +70,30 @@ class PriceService(private val jdbc: JdbcClient, private val assets: AssetServic
             rs.getLong("asset_price_id"), rs.getLong("asset_id"), rs.getString("asset_code"), rs.getString("isin"), rs.getString("price_key"),
             rs.date("price_date"), rs.getBigDecimal("price"), rs.getBigDecimal("subscription_price"), rs.getString("source"), rs.getString("comment"),
         )
+    }.list()
+
+    /**
+     * Price change of every asset with prices over the period starting after [from] (null = since the first price).
+     * It starts from the last price on or before [from], or the first one after it, as the asset page's chart does.
+     */
+    fun changes(workspaceId: Long, from: LocalDate?): List<PriceChange> = jdbc.sql(
+        """select a.asset_id, s.price_date as start_date, s.price as start_price, e.price_date as end_date, e.price as end_price
+           from asset a
+           join lateral (select price_date, price from asset_price p where p.asset_id = a.asset_id order by price_date desc limit 1) e on true
+           left join lateral (select price_date, price from asset_price p where p.asset_id = a.asset_id and p.price_date <= ?::date
+                              order by price_date desc limit 1) b on true
+           join lateral (select b.price_date, b.price where b.price_date is not null
+                         union all
+                         (select price_date, price from asset_price p where p.asset_id = a.asset_id and b.price_date is null
+                          order by price_date limit 1)) s on true
+           where a.workspace_id = ? order by a.asset_id""",
+    ).args(from, workspaceId).query { rs, _ ->
+        val start = rs.getBigDecimal("start_price")
+        val end = rs.getBigDecimal("end_price")
+        val startDate = rs.date("start_date")
+        val endDate = rs.date("end_date")
+        val change = if (endDate > startDate && start.signum() != 0) end.divide(start, 8, RoundingMode.HALF_UP) - BigDecimal.ONE else null
+        PriceChange(rs.getLong("asset_id"), startDate, start, endDate, end, change)
     }.list()
 
     /** All prices of an asset, for the calculation engine. */

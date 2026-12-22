@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupFlows, paymentsPerYear, readSims } from './projection'
+import { groupFlows, paymentsPerYear, readSims, yearFlows } from './projection'
 import { valueOf } from '../pages/Projections'
 import type { ProjectedFlowLine, ProjectionPoint } from '../api/types'
 
@@ -25,6 +25,24 @@ describe('valueOf', () => {
     expect(valueOf(p, 'GROSS')).toBe(500)
     expect(valueOf(p, 'NET')).toBe(380)
     expect(valueOf(p, 'EX_REAL_ESTATE')).toBe(200)
+  })
+})
+
+describe('yearFlows', () => {
+  const pt = (total: number, contributions: number, debt = 0): ProjectionPoint =>
+    ({ date: '2026-12-22', total, contributions, byClass: {}, realEstate: 0, debt, net: total - debt, exRealEstate: total })
+  it('gives the amount paid in each year, not the running total, and separates it from the gains', () => {
+    // 16 000 spent the first year, 15 000 the third.
+    const y = yearFlows([pt(100_000, 0), pt(88_000, -16_000), pt(92_000, -16_000), pt(80_000, -31_000)], false)
+    expect(y).toEqual([
+      null,
+      { paidIn: -16_000, gains: 4_000, change: -12_000 },
+      { paidIn: 0, gains: 4_000, change: 4_000 },
+      { paidIn: -15_000, gains: 3_000, change: -12_000 },
+    ])
+  })
+  it('follows the net wealth when there are loans', () => {
+    expect(yearFlows([pt(100, 0, 50), pt(110, 5, 40)], true)[1]).toEqual({ paidIn: 5, gains: 15, change: 20 })
   })
 })
 
