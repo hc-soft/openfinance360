@@ -232,6 +232,7 @@
   "accounts": {
     "title": "Konten",
     "new": "Neues Konto",
+    "delete": "Konto löschen",
     "edit": "Konto bearbeiten",
     "empty": "Noch kein Konto.",
     "onlyAdmin": "Nur ein Bereichsadministrator kann Konten anlegen.",
@@ -277,6 +278,8 @@
     "balanceEvolution": "Saldoverlauf"
   },
   "positions": {
+    "edit": "Position bearbeiten",
+    "delete": "Position löschen",
     "support": "Anlage",
     "qtyPrice": "Menge · Kurs",
     "value": "Wert",

@@ -3,15 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionLine, SeriesPoint } from '../api/types'
+import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
 import { ExpandChart, ValueChart, ValueLegend } from '../components/Charts'
-import { AccountForm, BankIdentityLine, OperationForm, PositionForm, TransferForm } from '../components/Forms'
+import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
 import { DueTemplates, ImportForm, RecurringEditor } from '../components/OperationTools'
+import { PositionExtraFigures, PositionPanels } from '../components/PositionPanels'
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
-import { forecastBalance, isPlainBalance, num, OP_DIGITS, today, tone } from '../lib/format'
+import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 
 type Tab = 'positions' | 'operations' | 'access'
 
@@ -20,30 +21,67 @@ export default function AccountDetail() {
   const app = useApp()
   const { t } = useTranslation()
   const nav = useNavigate()
-  const [tab, setTab] = useState<Tab>('positions')
-  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | null>(null)
+  const [tab, setTab] = useState<Tab | null>(null)
+  const [modal, setModal] = useState<'edit' | 'op' | 'transfer' | 'position' | 'delete' | 'import' | 'recurring' | 'income' | 'editPosition' | 'deletePosition' | null>(null)
   const [showClosed, setShowClosed] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const acc = useGet<AccountWithFigures>(`/accounts/${id}`)
   const positions = useGet<Position[]>(`/accounts/${id}/positions`)
   const allPositions = useGet<Position[]>('/positions')
   const lines = useGet<PositionLine[]>(`/dashboard/positions?accounts=${id}&currency=${acc.data?.account.currency ?? ''}`)
-  const ops = useGet<Operation[]>(`/operations?accountId=${id}&limit=200`)
+  const ops = useGet<Operation[]>(`/operations?accountId=${id}`)
   const series = useGet<{ date: string; value: number; netDeposits: number; cumulativeGain: number }[]>(`/accounts/${id}/series?period=ALL`)
   const bankAccounts = useGet<LinkedBankAccount[]>(`/bank-sync/linked?accountId=${id}`)
   const del = useWrite(() => api('DELETE', `/accounts/${id}`), () => nav('/accounts'))
-  if (acc.error) return <ErrorBox error={acc.error} />
-  if (!acc.data) return <Loading />
+  // Account that comes down to one position (current account, savings): its functions are on this page, without a list of one line.
+  const sole = solePosition(positions.data ?? [])
+  const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
+  const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
+  if (!acc.data || !positions.data) return <Loading />
   const { account: a, figures: f } = acc.data
   const write = a.access === 'WRITE'
   const writable = (allPositions.data ?? []).filter((p) => app.canWrite(p.accountId))
-  const accountPositions = positions.data ?? []
+  const accountPositions = positions.data
   const lineById = new Map((lines.data ?? []).map((l) => [l.positionId, l]))
-  const visiblePositions = accountPositions.filter((p) => showClosed || !p.closed)
+  const visiblePositions = accountPositions.filter((p) => p !== sole && (showClosed || !p.closed))
   // Current account: every open line is a balance without interest. Value = balance, net deposits and gains say nothing.
   const openPositions = accountPositions.filter((p) => !p.closed)
-  const plain = openPositions.length > 0 && openPositions.every(isPlainBalance)
+  const usable = openPositions.length > 0 ? openPositions : sole ? [sole] : []
+  const plain = usable.length > 0 && usable.every(isPlainBalance)
+  const summary = detail.data?.summary
+  const market = sole?.valuationMode === 'MARKET_PRICE'
+  const shownTab = tab ?? (sole ? 'operations' : 'positions')
   const forecast = forecastBalance(f.value, ops.data ?? [], today())
+  const positionList = (
+    <section className="card flush wide">
+      {visiblePositions.length === 0 ? !sole && <div className="empty">{t('positions.noPositions')}</div> : (
+        <table className="data num" style={{ minWidth: plain ? undefined : 640 }}>
+          <thead><tr><th>{t('positions.support')}</th>{!plain && <th>{t('positions.qtyPrice')}</th>}<th>{plain ? t('accounts.balance') : t('positions.value')}</th>{!plain && <><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th></>}<th>{t('positions.weight')}</th></tr></thead>
+          <tbody>
+            {visiblePositions.map((p) => {
+              const l = lineById.get(p.positionId)
+              const pct = l && num(l.netDeposits) > 0 ? num(l.totalGain) / num(l.netDeposits) : null
+              return (
+                <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
+                  <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
+                  {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>}
+                  <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
+                  {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
+                  {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>}
+                  <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      )}
+      <div className="toolbar" style={{ padding: '12px 20px' }}>
+        {write && !sole && <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>}
+        <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('positions.showClosed')}</label>
+      </div>
+    </section>
+  )
   return (
     <>
       <StickyTitle anchor={titleRef}>
@@ -66,6 +104,7 @@ export default function AccountDetail() {
           <PrivacyToggle />
           {write && <button className="btn" onClick={() => setModal('edit')}>{t('app.edit')}</button>}
           {write && <button className="btn" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</button>}
+          {write && sole && !plain && <button className="btn" onClick={() => setModal('income')}>{t('positions.incomeAction')}</button>}
           {write && <button className="btn primary" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>}
         </div>
       </header>
@@ -77,10 +116,12 @@ export default function AccountDetail() {
         </section>
       ) : (
       <section aria-label={t('accounts.value')} className="figures">
-        <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p></div>
+        <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p>
+          {market && summary && <p className="s muted num">{app.fmt.number(summary.quantity, 4)} × {app.fmt.number(summary.price, 4)}</p>}</div>
         <div><p className="k">{t('accounts.netDeposits')}</p><p className="v num">{app.fmt.money(f.netDeposits, a.currency)}</p></div>
         <div><p className="k">{t('dash.totalGain')}</p><p className={`v num ${tone(f.totalGain)}`}>{app.fmt.signedMoney(f.totalGain, a.currency)}</p><p className={`s num ${tone(f.simpleReturn)}`}>{app.fmt.pct(f.simpleReturn)}</p></div>
         <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>
+        {sole && summary && <PositionExtraFigures position={sole} summary={summary} />}
         {num(f.accruedInterest) > 0 && (
           <div><p className="k">{t('accounts.estimatedInterest')}</p><p className="v num">{app.fmt.money(f.accruedInterest, a.currency)}</p>
             <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(f.accruedInterestNet, a.currency) })}</p></div>
@@ -101,38 +142,27 @@ export default function AccountDetail() {
           <ValueChart points={series.data as unknown as SeriesPoint[]} height={200} balanceOnly={plain} />
         </section>
       )}
-      <Tabs label={a.name} value={tab} onChange={setTab} tabs={[
+      <Tabs<Tab> label={a.name} value={shownTab} onChange={setTab} tabs={sole ? [
+        { id: 'operations', label: t('accounts.operations') }, { id: 'positions', label: t('positions.support') }, { id: 'access', label: t('accounts.access') },
+      ] : [
         { id: 'positions', label: t('accounts.positions') }, { id: 'operations', label: t('accounts.operations') }, { id: 'access', label: t('accounts.access') },
       ]} />
-      {tab === 'positions' && (
-        <div className="grid-2" style={{ alignItems: 'flex-start' }}>
-          <section className="card flush wide">
-            {visiblePositions.length === 0 ? <div className="empty">{t('positions.noPositions')}</div> : (
-              <table className="data num" style={{ minWidth: plain ? undefined : 640 }}>
-                <thead><tr><th>{t('positions.support')}</th>{!plain && <th>{t('positions.qtyPrice')}</th>}<th>{plain ? t('accounts.balance') : t('positions.value')}</th>{!plain && <><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th></>}<th>{t('positions.weight')}</th></tr></thead>
-                <tbody>
-                  {visiblePositions.map((p) => {
-                    const l = lineById.get(p.positionId)
-                    const pct = l && num(l.netDeposits) > 0 ? num(l.totalGain) / num(l.netDeposits) : null
-                    return (
-                      <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
-                        <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
-                        {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>}
-                        <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
-                        {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
-                        {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>}
-                        <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-            <div className="toolbar" style={{ padding: '12px 20px' }}>
-              {write && <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>}
-              <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('positions.showClosed')}</label>
+      {shownTab === 'positions' && sole && <>
+        <ErrorBox error={detail.error ?? delPosition.error} />
+        {detail.data && (
+          <PositionPanels detail={detail.data} sources={writable} write={write} identity tools={write && (
+            <div className="toolbar" style={{ marginTop: 14 }}>
+              <button className="btn small" onClick={() => setModal('editPosition')}>{t('positions.edit')}</button>
+              <button className="btn small" onClick={() => setModal('position')}>+ {t('accounts.addPosition')}</button>
+              <button className="btn ghost small danger" onClick={() => setModal('deletePosition')}>{t('positions.delete')}</button>
             </div>
-          </section>
+          )} />
+        )}
+        {accountPositions.length > 1 && positionList}
+      </>}
+      {shownTab === 'positions' && !sole && (
+        <div className="grid-2" style={{ alignItems: 'flex-start' }}>
+          {positionList}
           <section className="card">
             <div className="card-head"><h2>{t('accounts.latestOps')}</h2><button className="btn ghost small" onClick={() => setTab('operations')}>{t('app.seeAll')}</button></div>
             {(ops.data ?? []).slice(0, 6).map((o) => (
@@ -148,7 +178,7 @@ export default function AccountDetail() {
           </section>
         </div>
       )}
-      {tab === 'operations' && <>
+      {shownTab === 'operations' && <>
         <DueTemplates positionIds={accountPositions.map((p) => p.positionId)} />
         {write && accountPositions.length > 0 && (
           <div className="toolbar">
@@ -157,17 +187,20 @@ export default function AccountDetail() {
             <button className="btn primary" onClick={() => setModal('op')}>{t('accounts.newOperation')}</button>
           </div>
         )}
-        <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} /></section>
+        <section className="card flush"><OperationTable ops={ops.data ?? []} positions={writable} showAccount={accountPositions.length > 1} /></section>
       </>}
-      {tab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
-      {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('app.delete')}</button></div>}
+      {shownTab === 'access' && <AccessTab accountId={id} canManage={app.permissions?.role === 'ADMIN' || write} />}
+      {write && app.permissions?.role === 'ADMIN' && <div><button className="btn danger" onClick={() => setModal('delete')}>{t('accounts.delete')}</button></div>}
 
       <Modal title={t('accounts.edit')} open={modal === 'edit'} onClose={() => setModal(null)}><AccountForm account={a} onDone={() => setModal(null)} /></Modal>
-      <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={accountPositions.filter((p) => !p.closed).concat(writable.filter((p) => p.accountId !== id))} positionId={visiblePositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
-      <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={accountPositions[0]?.positionId} onDone={() => setModal(null)} /></Modal>
-      <Modal title={t('ops.importTitle')} open={modal === 'import'} onClose={() => setModal(null)} wide><ImportForm positions={accountPositions.filter((p) => !p.closed)} onDone={() => setModal(null)} /></Modal>
-      <Modal title={t('ops.recurring')} open={modal === 'recurring'} onClose={() => setModal(null)} wide><RecurringEditor positions={accountPositions.filter((p) => !p.closed)} destinations={writable} /></Modal>
+      <Modal title={t('ops.new')} open={modal === 'op'} onClose={() => setModal(null)}><OperationForm positions={usable.concat(writable.filter((p) => p.accountId !== id))} positionId={usable[0]?.positionId} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.transferTitle')} open={modal === 'transfer'} onClose={() => setModal(null)}><TransferForm positions={writable} from={(sole ?? accountPositions[0])?.positionId} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.importTitle')} open={modal === 'import'} onClose={() => setModal(null)} wide><ImportForm positions={usable} onDone={() => setModal(null)} /></Modal>
+      <Modal title={t('ops.recurring')} open={modal === 'recurring'} onClose={() => setModal(null)} wide><RecurringEditor positions={usable} destinations={writable} /></Modal>
       <Modal title={t('positions.new')} open={modal === 'position'} onClose={() => setModal(null)}><PositionForm accountId={id} onDone={() => setModal(null)} /></Modal>
+      {sole && <Modal title={t('ops.incomeTitle')} open={modal === 'income'} onClose={() => setModal(null)}><IncomeForm positions={writable} source={sole.positionId} onDone={() => setModal(null)} /></Modal>}
+      {sole && <Modal title={t('positions.edit')} open={modal === 'editPosition'} onClose={() => setModal(null)}><PositionForm accountId={id} position={sole} onDone={() => setModal(null)} /></Modal>}
+      {sole && modal === 'deletePosition' && <Confirm text={t('app.confirmDelete', { name: sole.assetName })} onClose={() => setModal(null)} onConfirm={() => delPosition.mutate(sole.positionId)} />}
       {modal === 'delete' && <Confirm text={t('accounts.deleteConfirm', { name: a.name })} onClose={() => setModal(null)} onConfirm={() => del.mutate(undefined)} />}
     </>
   )
