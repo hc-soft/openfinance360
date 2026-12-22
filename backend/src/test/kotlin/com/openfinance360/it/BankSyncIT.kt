@@ -62,6 +62,7 @@ class BankSyncIT : IntegrationTest() {
     @Autowired lateinit var bank: FakeWoob
     @Autowired lateinit var jdbc: JdbcClient
     @Autowired lateinit var service: BankSyncService
+    @Autowired lateinit var operations: com.openfinance360.operation.OperationService
 
     private val login = mapOf("website" to "www.ca-paris.fr", "login" to "12345678901", "password" to "123456")
 
@@ -160,6 +161,68 @@ class BankSyncIT : IntegrationTest() {
         post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
         assertEquals("12345678901", bank.requests.last().params["login"])
         assertEquals("654321", bank.requests.last().params["password"])
+    }
+
+    @Test
+    fun `estimated interest is not a gap with the bank, and the opening balance is a single operation`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Livret A", "SAVINGS"), "LA", "SAVINGS", interest = "DAILY")
+        val d = { days: Long -> LocalDate.now().minusDays(days) }
+        post(admin, "/api/v1/positions/$pos/rates", mapOf("annualRate" to "0.03", "effectiveDate" to d(300).toString()), 201)
+        op(admin, pos, d(200).toString(), "DEPOSIT", "1162.34") // the bank's balance, to the cent
+        post(admin, "/api/v1/bank-sync/connections", mapOf("module" to "cragr", "params" to login))
+        val id = get(admin, "/api/v1/bank-sync/connections").single()["bankConnectionId"].asLong()
+        post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
+        fun livret() = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Livret A" }
+        val ext = livret()["externalAccountId"].asLong()
+        put(admin, "/api/v1/bank-sync/accounts/$ext", mapOf("positionId" to pos), 204)
+        fun openings() = get(admin, "/api/v1/operations?positionId=$pos").filter { it["comment"]?.asString() == BankSyncService.OPENING_LABEL }
+        fun reconcile() = BigDecimal(post(admin, "/api/v1/bank-sync/accounts/$ext/reconcile", null)["amount"].asString())
+
+        // About 19 of interest is estimated since the deposit: the app's value has it, the comparison does not.
+        val summary = get(admin, "/api/v1/positions/$pos")["summary"]
+        assertTrue(BigDecimal(summary["accruedInterest"].asString()) > BigDecimal.TEN)
+        assertEquals(0, BigDecimal("1162.34").compareTo(BigDecimal(livret()["appBalance"].asString())))
+        assertEquals(0, reconcile().signum())
+        assertEquals(0, openings().size)
+
+        // Withdrawals added by the former comparison are merged, then removed as nothing is missing.
+        val ws = com.openfinance360.security.Ws(admin.workspaceId!!, com.openfinance360.security.CurrentUser(admin.userId, admin.email, false), com.openfinance360.workspace.Role.ADMIN)
+        for (days in listOf(201L, 202L)) operations.create(ws, com.openfinance360.operation.OperationRequest(
+            pos, d(days), d(days), listId(admin, "OPERATION_TYPE", "WITHDRAWAL"), BigDecimal("-1"), comment = BankSyncService.OPENING_LABEL), "SYNC")
+        assertEquals(0, BigDecimal("2").compareTo(reconcile()))
+        assertEquals(0, openings().size)
+
+        // A real gap: one opening balance, changed by later corrections.
+        jdbc.sql("update external_account set last_balance = 1262.34 where external_account_id = ?").param(ext).update()
+        assertEquals(0, BigDecimal("100").compareTo(reconcile()))
+        jdbc.sql("update external_account set last_balance = 1112.34 where external_account_id = ?").param(ext).update()
+        assertEquals(0, BigDecimal("-150").compareTo(reconcile()))
+        val opening = openings().single()
+        assertEquals(0, BigDecimal("-50").compareTo(BigDecimal(opening["amount"].asString())))
+        assertEquals("WITHDRAWAL", opening["operationTypeCode"].asString())
+        assertEquals(d(201).toString(), opening["operationDate"].asString())
+    }
+
+    @Test
+    fun `the sync tells how many lines it read, and names an account the bank no longer returns`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Joint", "CASH"), "CC", "CASH")
+        post(admin, "/api/v1/bank-sync/connections", mapOf("module" to "cragr", "params" to login))
+        val id = get(admin, "/api/v1/bank-sync/connections").single()["bankConnectionId"].asLong()
+        post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
+        val ext = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == "Compte chèque" }["externalAccountId"].asLong()
+        put(admin, "/api/v1/bank-sync/accounts/$ext", mapOf("positionId" to pos), 204)
+        bank.checking = listOf(BankTransaction("T1", BigDecimal("-50"), "EUR", LocalDate.now().minusDays(1), null, "CB"))
+        val first = post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        assertEquals(1 to 1, first["read"].asInt() to first["created"].asInt())
+        val again = post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        assertEquals(1 to 0, again["read"].asInt() to again["created"].asInt())
+
+        jdbc.sql("update external_account set external_id = 'GONE', label = 'Ancien compte' where external_account_id = ?").param(ext).update()
+        val gone = post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        assertTrue(gone["errors"].single().asString().startsWith("Ancien compte"))
+        assertEquals("ERROR", get(admin, "/api/v1/bank-sync/connections").single()["status"].asString())
     }
 
     @Test

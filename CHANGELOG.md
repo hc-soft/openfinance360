@@ -8,12 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Bank balance compared without estimated interest**: on savings accounts, the Bank connections page compared the bank's balance with the app's value including the interest estimated day by day, so a gap showed that the bank does not have, and *Add the opening balance* took that interest off, about a day's worth again each day. The comparison now leaves estimated interest out. A position keeps a single opening balance: a later correction changes it and merges those added before. [#PR](https://github.com/hc-soft/openfinance360/pull/PR)
+- **Sync result**: the message after a sync also tells how many lines the bank sent, so "0 created" no longer looks like nothing was found when they were all known; a linked account the bank no longer returns is reported instead of skipped silently. [#PR](https://github.com/hc-soft/openfinance360/pull/PR)
+
 ### Changed
 
 - **Build time in the app version**: builds other than releases now show their build time in UTC instead of the commit, e.g. `0.2.0+20261221-1130`; the commit moves to the tooltip and stays in `GET /api/v1/version`. [#52](https://github.com/hc-soft/openfinance360/pull/52)
 
 ### Added
 
+- **Shorter Bank connections page**: a button hides the bank accounts that are not synchronised (with their number), and *Recent imports and syncs* folds away; both choices are remembered in the browser. [#PR](https://github.com/hc-soft/openfinance360/pull/PR)
 - **Trend line on the charts**: a button on an asset's price history, on the dashboard's *Value over time* (net worth or value) and on an account's chart draws a moving average over the curve, to see the evolution without the day-to-day moves. The average is centred on each date, over a window of a tenth of the period shown (7 days to 1 year: about 37 days over 1 year), counted in days so downsampled series stay right; near both ends it uses the data available. The tooltip gives the trend value; the choice is remembered in the browser and shared by every chart, enlarged view included. [#54](https://github.com/hc-soft/openfinance360/pull/54)
 - **Display period on an asset's price history**: the asset page (*Assets and prices*) gets the dashboard's period bar (1D to All, or *Since…* a date), shared with the dashboard. The chart and the price table show that period only, starting from the last price before it, and the card shows the price change over the period. [#53](https://github.com/hc-soft/openfinance360/pull/53)
 - **Loan changes over time** (migration V20): on a loan, dated changes apply from the first instalment on or after their date, on the capital still due: a new rate (renegotiation), a new total duration or a new instalment (rescheduling, *modulation*), a new monthly insurance, with their fees. The rate change either keeps the end date (instalment recomputed) or keeps the instalment (duration recomputed). The amortisation schedule shows the rate of each instalment; the loan shows the rate, instalment and insurance in force; projections and net worth follow the changes. Checked against a real bank schedule (2004 mortgage rescheduled in 2006 and renegotiated in 2015): every capital due matches to the cent. API: `/api/v1/loans/{id}/changes`.
