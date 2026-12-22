@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bank balance compared without estimated interest**: on savings accounts, the Bank connections page compared the bank's balance with the app's value including the interest estimated day by day, so a gap showed that the bank does not have, and *Add the opening balance* took that interest off, about a day's worth again each day. The comparison now leaves estimated interest out. A position keeps a single opening balance: a later correction changes it and merges those added before. [#60](https://github.com/hc-soft/openfinance360/pull/60)
+- **Sync result**: the message after a sync also tells how many lines the bank sent, so "0 created" no longer looks like nothing was found when they were all known; a linked account the bank no longer returns is reported instead of skipped silently. [#60](https://github.com/hc-soft/openfinance360/pull/60)
 - **Yearly amounts paid in, in Projections**: the year-by-year table showed the running total since today under *Paid in*, so an expense of 16,000 then one of 15,000 read -16,000, -16,000, -31,000. It now shows what is paid in each year (negative for an expense), with the total below it, and a new *Gains* column: *Change* = *Paid in this year* + *Gains*. The capital already took the expenses into account. Overdrawn lines are also left as they are by one-off income and expenses, instead of going back to 0. [#57](https://github.com/hc-soft/openfinance360/pull/57)
 
 ### Changed
@@ -19,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Shorter Bank connections page**: a button hides the bank accounts that are not synchronised (with their number), and *Recent imports and syncs* folds away; both choices are remembered in the browser. [#60](https://github.com/hc-soft/openfinance360/pull/60)
 - **Price change in the asset list**: *Assets and prices* gets the dashboard's period bar (1D to All, or *Since…* a date) and a column with each asset's price change over that period, with the price and date it starts from; same calculation as on the asset page. Assets without two prices to compare show a dash. API: `GET /api/v1/assets/price-changes?from=`. [#55](https://github.com/hc-soft/openfinance360/pull/55)
 - **Trend line on the charts**: a button on an asset's price history, on the dashboard's *Value over time* (net worth or value) and on an account's chart draws a moving average over the curve, to see the evolution without the day-to-day moves. The average is centred on each date, over a window of a tenth of the period shown (7 days to 1 year: about 37 days over 1 year), counted in days so downsampled series stay right; near both ends it uses the data available. The tooltip gives the trend value; the choice is remembered in the browser and shared by every chart, enlarged view included. [#54](https://github.com/hc-soft/openfinance360/pull/54)
 - **Display period on an asset's price history**: the asset page (*Assets and prices*) gets the dashboard's period bar (1D to All, or *Since…* a date), shared with the dashboard. The chart and the price table show that period only, starting from the last price before it, and the card shows the price change over the period. [#53](https://github.com/hc-soft/openfinance360/pull/53)
