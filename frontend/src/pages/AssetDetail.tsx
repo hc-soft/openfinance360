@@ -13,6 +13,7 @@ import { ProjectionSettings } from '../components/ProjectionSettings'
 import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { num, periodStart, pointsSince, today } from '../lib/format'
+import { Button, IconButton } from '../components/Button'
 
 export default function AssetDetail() {
   const id = Number(useParams().id)
@@ -54,8 +55,8 @@ export default function AssetDetail() {
             {asset.url && <> · <a href={asset.url} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>{t('positions.openLink')} <Icon.external /></a></>}</p>
         </div>
         <PeriodBar>
-          {canEdit && <button className="btn" onClick={() => setEditing(true)}>{t('app.edit')}</button>}
-          {canEdit && <button className="btn primary" onClick={() => setPrice({ priceDate: today(), price: '', subscriptionPrice: '', comment: '' })}>{t('assets.addPrice')}</button>}
+          {canEdit && <Button icon="edit" onClick={() => setEditing(true)}>{t('app.edit')}</Button>}
+          {canEdit && <Button icon="plus" primary onClick={() => setPrice({ priceDate: today(), price: '', subscriptionPrice: '', comment: '' })}>{t('assets.addPrice')}</Button>}
         </PeriodBar>
       </header>
       <ErrorBox error={backfill.error ?? delPrice.error ?? del.error} />
@@ -75,7 +76,7 @@ export default function AssetDetail() {
             <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
               <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
               <Field label={t('app.to')}><input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
-              <button className="btn" style={{ flex: '0 0 auto' }} disabled={backfill.isPending}>{t('assets.backfill')}</button>
+              <Button icon="download" style={{ flex: '0 0 auto' }} disabled={backfill.isPending}>{t('assets.backfill')}</Button>
             </form>
           )}
           {backfill.data && <p className="small muted">{t('assets.backfillDone', { count: backfill.data.prices })}</p>}
@@ -90,8 +91,8 @@ export default function AssetDetail() {
                 <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.number(p.price, 4)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.number(p.subscriptionPrice, 4) : ''}</td>
                 <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{canEdit && <>
-                  <button className="btn ghost small" onClick={() => setPrice({ id: p.assetPriceId, priceDate: p.priceDate, price: String(p.price), subscriptionPrice: p.subscriptionPrice != null ? String(p.subscriptionPrice) : '', comment: p.comment ?? '' })}>{t('app.edit')}</button>
-                  <button className="btn ghost small danger" onClick={() => delPrice.mutate(p.assetPriceId)}>{t('app.delete')}</button></>}
+                  <IconButton icon="edit" label={t('app.edit')} onClick={() => setPrice({ id: p.assetPriceId, priceDate: p.priceDate, price: String(p.price), subscriptionPrice: p.subscriptionPrice != null ? String(p.subscriptionPrice) : '', comment: p.comment ?? '' })} />
+                  <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delPrice.mutate(p.assetPriceId)} /></>}
                 </td>
               </tr>
             ))}
@@ -99,7 +100,7 @@ export default function AssetDetail() {
         </table>
       </section>
       <ProjectionSettings asset={asset} />
-      {app.permissions?.role === 'ADMIN' && asset.positionCount === 0 && <div><button className="btn danger" onClick={() => setDeleting(true)}>{t('app.delete')}</button></div>}
+      {app.permissions?.role === 'ADMIN' && asset.positionCount === 0 && <div><Button icon="trash" danger onClick={() => setDeleting(true)}>{t('app.delete')}</Button></div>}
       <Modal title={t('assets.edit')} open={editing} onClose={() => setEditing(false)} wide><AssetForm asset={asset} onDone={() => setEditing(false)} /></Modal>
       <Modal title={t('assets.addPrice')} open={price != null} onClose={() => setPrice(null)}>
         {price && (

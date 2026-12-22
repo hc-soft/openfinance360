@@ -6,6 +6,7 @@ import type { Dec } from '../api/types'
 import { useApp } from '../lib/app'
 import { tone } from '../lib/format'
 import { Icon } from './Icons'
+import { Button, type IconName } from './Button'
 
 export function Money({ v, currency, signed = false }: { v: Dec | null | undefined; currency?: string; signed?: boolean }) {
   const { fmt } = useApp()
@@ -65,8 +66,9 @@ export function Modal({ title, open, onClose, children, wide, className, actions
  * Cancel and Save of a dialog's form, shown in the dialog's header so they stay visible while the form scrolls.
  * Placed inside the form, it submits it (validation and Enter key included); with `onSave` it runs that instead.
  */
-export function FormActions({ label, busy, disabled, saved, onSave }: {
+export function FormActions({ label, icon = 'check', busy, disabled, saved, onSave }: {
   /** Text of the main button, "Save" by default. */ label?: string
+  /** Its icon, a check mark by default. */ icon?: IconName
   busy?: boolean
   disabled?: boolean
   /** For a dialog that stays open once saved: says "Saved" until something is changed again. */ saved?: boolean
@@ -96,8 +98,8 @@ export function FormActions({ label, busy, disabled, saved, onSave }: {
   const buttons = (
     <>
       {saved && !changed && <span className="small muted" role="status">{t('app.saved')}</span>}
-      {modal && <button type="button" className="btn" onClick={modal.close}>{t('app.cancel')}</button>}
-      <button type={onSave ? 'button' : 'submit'} form={onSave ? undefined : formId} className="btn primary" disabled={busy || disabled} onClick={onSave}>{label ?? t('app.save')}</button>
+      {modal && <Button icon="close" type="button" onClick={modal.close}>{t('app.cancel')}</Button>}
+      <Button icon={icon} primary type={onSave ? 'button' : 'submit'} form={onSave ? undefined : formId} disabled={busy || disabled} onClick={onSave}>{label ?? t('app.save')}</Button>
     </>
   )
   return (
@@ -154,8 +156,8 @@ export function InOut({ sign, onChange }: { sign: 1 | -1; onChange: (s: 1 | -1) 
     <div className="field">
       {t('ops.direction')}
       <div role="group" aria-label={t('ops.direction')} className="segmented inout">
-        <button type="button" className="in" aria-pressed={sign === 1} onClick={() => onChange(1)}>▲ {t('ops.in')}</button>
-        <button type="button" className="out" aria-pressed={sign === -1} onClick={() => onChange(-1)}>▼ {t('ops.out')}</button>
+        <button type="button" className="in" aria-pressed={sign === 1} onClick={() => onChange(1)}><Icon.arrowUp />{t('ops.in')}</button>
+        <button type="button" className="out" aria-pressed={sign === -1} onClick={() => onChange(-1)}><Icon.arrowDown />{t('ops.out')}</button>
       </div>
     </div>
   )
@@ -201,12 +203,12 @@ export function MultiSelect({ label, options, value, onChange }: {
   let lastGroup: string | undefined
   return (
     <div className="dropdown" ref={ref}>
-      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>{label} <Icon.chevron /></button>
+      <Button icon="filter" aria-expanded={open} onClick={() => setOpen(!open)}>{label} <Icon.chevron /></Button>
       {open && (
         <div className="dropdown-panel" role="group" aria-label={label}>
           <div className="panel-bulk">
-            <button type="button" className="btn ghost small" disabled={allChosen} onClick={() => onChange(options.map((o) => o.id))}>{t('filter.selectAll')}</button>
-            <button type="button" className="btn ghost small" disabled={value.length === 0} onClick={() => onChange([])}>{t('filter.deselectAll')}</button>
+            <Button icon="checkAll" ghost small type="button" disabled={allChosen} onClick={() => onChange(options.map((o) => o.id))}>{t('filter.selectAll')}</Button>
+            <Button icon="uncheckAll" ghost small type="button" disabled={value.length === 0} onClick={() => onChange([])}>{t('filter.deselectAll')}</Button>
           </div>
           {options.map((o) => {
             let header: ReactNode = null
@@ -269,7 +271,7 @@ export function ColumnPicker({ columns, hidden, onChange, onReset }: {
   const label = t('table.columns', { shown, total: columns.length })
   return (
     <div className="dropdown" ref={ref}>
-      <button type="button" className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}><Icon.columns /> {label} <Icon.chevron /></button>
+      <Button icon="columns" small type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{label} <Icon.chevron /></Button>
       {open && (
         <div className="dropdown-panel" role="group" aria-label={t('table.columnsTitle')}>
           {columns.map((c) => {
@@ -283,8 +285,8 @@ export function ColumnPicker({ columns, hidden, onChange, onReset }: {
             )
           })}
           <div className="panel-actions">
-            <button type="button" className="btn ghost small" disabled={shown === columns.length} onClick={() => onChange([])}>{t('table.allColumns')}</button>
-            <button type="button" className="btn ghost small" onClick={onReset}>{t('table.defaultColumns')}</button>
+            <Button icon="checkAll" ghost small type="button" disabled={shown === columns.length} onClick={() => onChange([])}>{t('table.allColumns')}</Button>
+            <Button icon="reset" ghost small type="button" onClick={onReset}>{t('table.defaultColumns')}</Button>
           </div>
         </div>
       )}
@@ -298,8 +300,8 @@ export function Confirm({ text, onConfirm, onClose }: { text: string; onConfirm:
     <Modal title={t('app.delete')} open onClose={onClose}>
       <p>{text}</p>
       <div className="form-actions">
-        <button className="btn" onClick={onClose}>{t('app.cancel')}</button>
-        <button className="btn primary" onClick={() => { onConfirm(); onClose() }}>{t('app.delete')}</button>
+        <Button icon="close" onClick={onClose}>{t('app.cancel')}</Button>
+        <Button icon="trash" primary onClick={() => { onConfirm(); onClose() }}>{t('app.delete')}</Button>
       </div>
     </Modal>
   )

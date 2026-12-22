@@ -9,6 +9,7 @@ import { ExportMenu } from '../components/OperationTools'
 import { ErrorBox, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { tone } from '../lib/format'
+import { Button } from '../components/Button'
 
 export default function Accounts() {
   const app = useApp()
@@ -26,7 +27,7 @@ export default function Accounts() {
         <h1>{t('accounts.title')}</h1>
         <PeriodBar>
           <ExportMenu />
-          {app.permissions?.canCreateAccounts && <button className="btn primary" onClick={() => setCreating(true)}>{t('accounts.new')}</button>}
+          {app.permissions?.canCreateAccounts && <Button icon="plus" primary onClick={() => setCreating(true)}>{t('accounts.new')}</Button>}
         </PeriodBar>
       </header>
       <ErrorBox error={q.error} />

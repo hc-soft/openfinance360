@@ -9,6 +9,7 @@ import { OperationForm } from './Forms'
 import { OperationCategoryLabel } from './CategorySplits'
 import { OperationTypeIcon } from './OperationTypeIcon'
 import { Confirm, Modal } from './Ui'
+import { IconButton } from './Button'
 
 /**
  * Operations table with edit / delete (linked operations follow). The balance after each operation is shown
@@ -55,8 +56,8 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
                 </td>
                 {showBalance && <td className={`op-money ${num(o.balance) < 0 ? 'overdrawn' : 'muted'}`}>{o.balance != null ? app.fmt.money(o.balance, undefined, OP_DIGITS) : ''}</td>}
                 <td style={{ whiteSpace: 'nowrap' }}>
-                  {write && <button className="btn ghost small" onClick={() => setEditing(o)}>{t('app.edit')}</button>}
-                  {write && <button className="btn ghost small danger" onClick={() => setDeleting(o)}>{t('app.delete')}</button>}
+                  {write && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(o)} />}
+                  {write && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(o)} />}
                 </td>
               </tr>
             )

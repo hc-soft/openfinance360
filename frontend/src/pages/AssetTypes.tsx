@@ -8,6 +8,7 @@ import { ProjectionSettings } from '../components/ProjectionSettings'
 import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { today } from '../lib/format'
+import { Button, IconButton } from '../components/Button'
 
 /** Dated rate that applies today, if any. */
 function rateToday(t: AssetType) {
@@ -92,7 +93,7 @@ export default function AssetTypes() {
           <p className="subtitle">{t('assetTypes.intro')}</p>
         </div>
         <div className="toolbar">
-          {canEdit && <button className="btn primary" onClick={() => setCreating(true)}>{t('assetTypes.new')}</button>}
+          {canEdit && <Button icon="plus" primary onClick={() => setCreating(true)}>{t('assetTypes.new')}</Button>}
         </div>
       </div>
       <ErrorBox error={q.error ?? del.error} />
@@ -117,7 +118,7 @@ export default function AssetTypes() {
                       {x.rates.length > 0 && <span className="sub">{t('assetTypes.ratesCount', { count: x.rates.length })}</span>}
                     </td>
                     <td className="left">{x.assets.length ? x.assets.map((a) => a.name).join(' · ') : <span className="muted">—</span>}</td>
-                    <td>{canEdit && <button className="btn ghost small danger" onClick={(e) => { e.stopPropagation(); setDeleting(x) }}>{t('app.delete')}</button>}</td>
+                    <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={(e) => { e.stopPropagation(); setDeleting(x) }} />}</td>
                   </tr>
                 )
               })}
