@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
+import { AmountInput } from './AmountInput'
 import { ErrorBox, Field, FormActions, InOut } from './Ui'
 import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
 
@@ -399,19 +400,26 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
     counterpartPositionId: 0,
   })
   const code = types.find((v) => v.listValueId === f.operationTypeId)?.code ?? ''
-  const [sign, setSign] = useState<1 | -1>(operation ? (num(operation.amount) < 0 ? -1 : 1) : DEFAULT_SIGN[code] ?? 1)
+  const [direction, setDirection] = useState<1 | -1>(operation ? (num(operation.amount) < 0 ? -1 : 1) : DEFAULT_SIGN[code] ?? 1)
   const [lines, setLines] = useState<SplitLine[]>(() => splitLines(operation))
   const pos = positions.find((p) => p.positionId === f.positionId)
   const market = pos?.valuationMode === 'MARKET_PRICE'
   const isValuation = code === 'VALUATION'
+  // A negative amount means money out, whatever the direction shown.
+  const sign = !isValuation && num(f.amount) < 0 ? -1 : direction
+  const unsigned = (v: typeof f) => (num(v.amount) < 0 ? { ...v, amount: String(Math.abs(num(v.amount))) } : v)
+  const form = useRef<HTMLFormElement>(null)
+  const [recorded, setRecorded] = useState(false)
   const computed = useMemo(() => {
-    const a = parseFloat(f.amount), q = parseFloat(f.quantity), u = parseFloat(f.unitPrice)
+    const a = Math.abs(parseFloat(f.amount)), q = parseFloat(f.quantity), u = parseFloat(f.unitPrice)
     if (!f.amount && q && u) return { amount: (q * u).toFixed(2) }
     if (f.amount && q && !f.unitPrice) return { unitPrice: (a / q).toFixed(4) }
     return {}
   }, [f.amount, f.quantity, f.unitPrice])
-  const save = useWrite(() => {
-    const amount = f.amount ? Number(f.amount) * (isValuation ? 1 : sign) : computed.amount ? Number(computed.amount) * sign : null
+  // `next`: stay in the dialog for another operation, with the same position, type, date and direction.
+  const save = useWrite(async (next: boolean) => {
+    setRecorded(false)
+    const amount = f.amount ? (isValuation ? Number(f.amount) : Math.abs(Number(f.amount)) * sign) : computed.amount ? Number(computed.amount) * sign : null
     const body = {
       positionId: f.positionId, operationTypeId: f.operationTypeId, operationDate: f.operationDate, valueDate: f.valueDate || null,
       amount, quantity: f.quantity ? Number(f.quantity) * sign : null, unitPrice: f.unitPrice ? Number(f.unitPrice) : null,
@@ -420,18 +428,35 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       // Category lines, on accounts that categorise their operations; elsewhere any lines are dropped.
       splits: pos?.categoriesEnabled && !isValuation ? splitsBody(lines, amount) : operation?.splits?.length ? [] : null,
     }
-    return operation ? api('PUT', `/operations/${operation.operationId}`, body) : api('POST', '/operations', body)
-  }, onDone)
+    await (operation ? api('PUT', `/operations/${operation.operationId}`, body) : api('POST', '/operations', body))
+    return next
+  }, (next) => {
+    if (!next) return onDone()
+    setF((v) => ({ ...v, valueDate: '', amount: '', quantity: '', unitPrice: '', fees: '', comment: '', counterpartPositionId: 0 }))
+    setDirection(sign)
+    setLines([])
+    setRecorded(true)
+    form.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus()
+  })
+  const submit = (next: boolean) => { if (!save.isPending && form.current?.reportValidity()) save.mutate(next) }
+  // Ctrl+Enter from any field: save and enter the next one (when editing, just save). It runs after the field has taken its value.
+  const latestSubmit = useRef(submit)
+  latestSubmit.current = submit
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
+    e.preventDefault()
+    if (!e.repeat) setTimeout(() => latestSubmit.current(!operation))
+  }
   return (
-    <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
+    <form ref={form} className="form" onKeyDown={onKeyDown} onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(false) }}>
       <ErrorBox error={save.error} />
       <div className="row">
         <Field label={t('ops.type')}>
-          <select value={f.operationTypeId} onChange={(e) => {
+          <select data-autofocus={operation ? undefined : true} value={f.operationTypeId} onChange={(e) => {
             const id = Number(e.target.value)
             setF({ ...f, operationTypeId: id })
             const c = types.find((v) => v.listValueId === id)?.code ?? ''
-            if (DEFAULT_SIGN[c]) setSign(DEFAULT_SIGN[c])
+            if (DEFAULT_SIGN[c]) setDirection(DEFAULT_SIGN[c])
           }}>
             {types.map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
           </select>
@@ -444,19 +469,19 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       </div>
       <div className="row">
         <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
-        <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
+        {!isValuation && <InOut sign={sign} onChange={(s) => { setDirection(s); setF(unsigned) }} />}
       </div>
-      {!isValuation && <InOut sign={sign} onChange={setSign} />}
       <div className="row">
         <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>
-          <input inputMode="decimal" type="number" step="any" min="0" value={f.amount} placeholder={computed.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+          <AmountInput data-autofocus={operation ? true : undefined} allowNegative={!isValuation} value={f.amount} placeholder={computed.amount} onChange={(v) => setF({ ...f, amount: v })}
+            onBlur={() => { if (!isValuation) { setDirection(sign); setF(unsigned) } }} />
         </Field>
-        {market && !isValuation && <Field label={t('ops.quantity')}><input type="number" step="any" min="0" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></Field>}
-        {market && !isValuation && <Field label={t('ops.unitPrice')}><input type="number" step="any" min="0" value={f.unitPrice} placeholder={computed.unitPrice} onChange={(e) => setF({ ...f, unitPrice: e.target.value })} /></Field>}
+        {market && !isValuation && <Field label={t('ops.quantity')}><AmountInput digits={8} value={f.quantity} onChange={(v) => setF({ ...f, quantity: v })} /></Field>}
+        {market && !isValuation && <Field label={t('ops.unitPrice')}><AmountInput digits={6} value={f.unitPrice} placeholder={computed.unitPrice} onChange={(v) => setF({ ...f, unitPrice: v })} /></Field>}
       </div>
       {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
       {pos?.categoriesEnabled && !isValuation && (
-        <SplitEditor lines={lines} onChange={setLines} total={parseFloat(f.amount) || 0} currency={pos.currency} />
+        <SplitEditor lines={lines} onChange={setLines} total={Math.abs(parseFloat(f.amount)) || 0} currency={pos.currency} />
       )}
       {!operation && ['BUY', 'SELL', 'TRANSFER'].includes(code) && (
         <Field label={t('ops.counterpart')}>
@@ -467,11 +492,18 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         </Field>
       )}
       <div className="row">
-        <Field label={t('ops.fees')}><input type="number" step="any" min="0" value={f.fees} onChange={(e) => setF({ ...f, fees: e.target.value })} /></Field>
+        <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
+        <Field label={t('ops.fees')}><AmountInput value={f.fees} onChange={(v) => setF({ ...f, fees: v })} /></Field>
         <Field label={t('app.comment')} error={code === 'ADJUSTMENT' && !f.comment ? t('ops.commentRequired') : undefined}>
           <input value={f.comment} required={code === 'ADJUSTMENT'} onChange={(e) => setF({ ...f, comment: e.target.value })} />
         </Field>
       </div>
+      {!operation && (
+        <div className="next-operation">
+          <button type="button" className="btn small" aria-keyshortcuts="Control+Enter" disabled={save.isPending} onClick={() => submit(true)}>{t('ops.saveAndNext')} <kbd>Ctrl+↵</kbd></button>
+          <span className="small muted" role="status">{recorded ? t('ops.recordedNext') : ''}</span>
+        </div>
+      )}
       {operation?.transferId && <p className="small muted" style={{ margin: 0 }}>{t('ops.linked')}</p>}
       <FormActions busy={save.isPending} />
     </form>
@@ -492,7 +524,7 @@ export function TransferForm({ positions, from, onDone }: { positions: Position[
     <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
       <ErrorBox error={save.error} />
       <div className="row">
-        <Field label={t('ops.fromPosition')}><select value={f.fromPositionId} onChange={(e) => setF({ ...f, fromPositionId: Number(e.target.value) })}>{positions.map(opt)}</select></Field>
+        <Field label={t('ops.fromPosition')}><select data-autofocus value={f.fromPositionId} onChange={(e) => setF({ ...f, fromPositionId: Number(e.target.value) })}>{positions.map(opt)}</select></Field>
         <Field label={t('ops.toPosition')}><select required value={f.toPositionId || ''} onChange={(e) => setF({ ...f, toPositionId: Number(e.target.value) })}><option value="">—</option>{positions.filter((p) => p.positionId !== f.fromPositionId).map(opt)}</select></Field>
       </div>
       <div className="row">
@@ -500,13 +532,13 @@ export function TransferForm({ positions, from, onDone }: { positions: Position[
         <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
       </div>
       <div className="row">
-        <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
-        <Field label={t('ops.fees')}><input type="number" step="any" min="0" value={f.fees} onChange={(e) => setF({ ...f, fees: e.target.value })} /></Field>
+        <Field label={t('ops.amount')}><AmountInput required value={f.amount} onChange={(v) => setF({ ...f, amount: v })} /></Field>
+        <Field label={t('ops.fees')}><AmountInput value={f.fees} onChange={(v) => setF({ ...f, fees: v })} /></Field>
       </div>
       {(fromPos?.valuationMode === 'MARKET_PRICE' || toPos?.valuationMode === 'MARKET_PRICE') && (
         <div className="row">
-          {fromPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${fromPos.assetCode}`}><input type="number" step="any" min="0" value={f.fromQuantity} onChange={(e) => setF({ ...f, fromQuantity: e.target.value })} /></Field>}
-          {toPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${toPos.assetCode}`}><input type="number" step="any" min="0" value={f.toQuantity} onChange={(e) => setF({ ...f, toQuantity: e.target.value })} /></Field>}
+          {fromPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${fromPos.assetCode}`}><AmountInput digits={8} value={f.fromQuantity} onChange={(v) => setF({ ...f, fromQuantity: v })} /></Field>}
+          {toPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${toPos.assetCode}`}><AmountInput digits={8} value={f.toQuantity} onChange={(v) => setF({ ...f, toQuantity: v })} /></Field>}
         </div>
       )}
       <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
@@ -526,7 +558,7 @@ export function IncomeForm({ positions, source, onDone }: { positions: Position[
       <p className="small muted" style={{ margin: 0 }}>{t('ops.incomeHint')}</p>
       <ErrorBox error={save.error} />
       <div className="row">
-        <Field label={t('ops.sourcePosition')}><select value={f.sourcePositionId} onChange={(e) => {
+        <Field label={t('ops.sourcePosition')}><select data-autofocus value={f.sourcePositionId} onChange={(e) => {
           const id = Number(e.target.value)
           setF({ ...f, sourcePositionId: id, destinationPositionId: positions.find((p) => p.positionId === id)?.incomeDestinationPositionId ?? f.destinationPositionId })
         }}>{positions.map(opt)}</select></Field>
@@ -534,7 +566,7 @@ export function IncomeForm({ positions, source, onDone }: { positions: Position[
       </div>
       <div className="row">
         <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
-        <Field label={t('ops.amount')}><input type="number" step="any" min="0" required value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+        <Field label={t('ops.amount')}><AmountInput required value={f.amount} onChange={(v) => setF({ ...f, amount: v })} /></Field>
       </div>
       <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       <FormActions busy={save.isPending} />
