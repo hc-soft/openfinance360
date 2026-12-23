@@ -171,7 +171,7 @@ object PositionCalculator {
             feesAndTaxes = feesTaxes,
             totalGain = totalGain.setScale(4, RoundingMode.HALF_EVEN),
             withdrawalGainShare = withdrawalGain.setScale(4, RoundingMode.HALF_EVEN),
-            simpleReturn = if (netDeposits.signum() > 0) totalGain.divide(netDeposits, MC) else null,
+            totalGainPct = Returns.onAverageBalance(totalGain, rows.map { Returns.balanceAtWork(it.value, it.dailyGain, it.netFlow) }),
             twr = Returns.twr(rows.map { it.dailyReturn }),
             xirr = Returns.xirr(rows.filter { it.netFlow.signum() != 0 }.map { it.date to it.netFlow.negate() } +
                 listOfNotNull(last?.let { it.date to it.value })),

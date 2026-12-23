@@ -35,6 +35,7 @@ data class Summary(
     val value: BigDecimal,
     val netDeposits: BigDecimal,
     val totalGain: BigDecimal,
+    /** Total gain ÷ average balance since the first operation. */
     val totalGainPct: BigDecimal?,
     val periodGain: PeriodGain,
     val gainsByPeriod: Map<String, PeriodGain>,
@@ -64,6 +65,7 @@ data class PositionLine(
     val value: BigDecimal,
     val netDeposits: BigDecimal,
     val totalGain: BigDecimal,
+    val totalGainPct: BigDecimal?,
     val accruedInterest: BigDecimal,
     /** Accrued interest net of the position's social charges rate. */
     val accruedInterestNet: BigDecimal,
@@ -90,6 +92,7 @@ data class AssetRow(
     val netDeposits: BigDecimal,
     val gains: Map<String, PeriodGain>,
     val totalGain: BigDecimal,
+    val totalGainPct: BigDecimal?,
     val twr: BigDecimal?,
 )
 
@@ -148,7 +151,7 @@ class DashboardService(
             value = value,
             netDeposits = deposits,
             totalGain = gain,
-            totalGainPct = if (deposits.signum() > 0) gain.divide(deposits, mc) else null,
+            totalGainPct = figures.returnOnAverage(gain, series),
             periodGain = figures.periodGain(series, start(ws, s)),
             gainsByPeriod = Period.entries.associate { it.code to figures.periodGain(series, it.start(today)) },
             estimatedInterest = accrued,
@@ -196,13 +199,14 @@ class DashboardService(
     fun positionLines(ws: Ws, s: Scope, includeClosed: Boolean = false): List<PositionLine> {
         val ps = inCurrency(ws, s)
         val latest = figures.latest(ws.workspaceId, ps.map { it.positionId })
+        val returns = figures.totalGainPcts(ws.workspaceId, latest.values)
         val total = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.value }
         return ps.filter { includeClosed || !it.closed }.map { p ->
             val f = latest[p.positionId]
             val v = f?.value ?: BigDecimal.ZERO
             PositionLine(
                 p.positionId, p.accountId, p.accountName, p.assetId, p.assetName, p.assetCode, p.assetClassId, p.assetClassCode, p.familyId,
-                p.currency, p.closed, v, f?.netDeposits ?: BigDecimal.ZERO, f?.totalGain ?: BigDecimal.ZERO,
+                p.currency, p.closed, v, f?.netDeposits ?: BigDecimal.ZERO, f?.totalGain ?: BigDecimal.ZERO, returns[p.positionId],
                 f?.accruedInterest ?: BigDecimal.ZERO, netAccruedInterest(listOf(p), latest), f?.quantity, f?.price, f?.estimated ?: false,
                 if (total.signum() > 0) v.divide(total, mc) else null, p.categoryTagIds,
             )
@@ -240,7 +244,7 @@ class DashboardService(
                 assetId, group.first().assetName, group.first().assetCode, group.first().familyId, ids, v,
                 if (total.signum() > 0) v.divide(total, mc) else null, d,
                 Period.entries.associate { it.code to figures.periodGain(series, it.start(today)) },
-                v - d, figures.twr(series, start(ws, s)),
+                v - d, figures.returnOnAverage(v - d, series), figures.twr(series, start(ws, s)),
             )
         }.sortedByDescending { it.value }
     }

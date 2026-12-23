@@ -88,7 +88,8 @@ data class PositionSummary(
     val totalGain: BigDecimal,
     /** Gain share of withdrawals, pro rata to the gain at each withdrawal date (French life-insurance rule). */
     val withdrawalGainShare: BigDecimal,
-    val simpleReturn: BigDecimal?,
+    /** Total gain ÷ average balance since the first operation. */
+    val totalGainPct: BigDecimal?,
     val twr: BigDecimal?,
     val xirr: BigDecimal?,
 )

@@ -24,6 +24,24 @@ object Returns {
         return if (base.signum() > 0) gain.divide(base, MC) else BigDecimal.ZERO
     }
 
+    /** Below one cent a position counts as empty. */
+    val EMPTY = BigDecimal("0.01")
+
+    /** Balance that earned the gain of a day: the previous value plus the money added that day (see [dailyReturn]). */
+    fun balanceAtWork(value: BigDecimal, gain: BigDecimal, flow: BigDecimal): BigDecimal =
+        value - gain - flow.min(BigDecimal.ZERO)
+
+    /**
+     * Gain as a share of the average balance: gain ÷ mean of the daily [balances] at work. Days without a balance
+     * (before the first deposit, once emptied) are left out. Unlike gain ÷ net deposits, it keeps its meaning after withdrawals.
+     */
+    fun onAverageBalance(gain: BigDecimal, balances: List<BigDecimal>): BigDecimal? {
+        val held = balances.filter { it >= EMPTY }
+        if (held.isEmpty()) return null
+        val average = held.fold(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal(held.size), MC)
+        return gain.divide(average, MC)
+    }
+
     /**
      * Money-weighted return (XIRR), annualised. Cash flows from the investor's point of view:
      * negative = money invested, positive = money received (the final value is a positive flow).

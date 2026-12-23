@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { forecastBalance, gainPct, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, periodStart, pointsSince, solePosition, tone, UNIT_PRICE_DIGITS } from './format'
-
-describe('gainPct', () => {
-  it('is the total gain over the net deposits', () => {
-    expect(gainPct('150', '1000')).toBeCloseTo(0.15)
-    expect(gainPct(-50, 1000)).toBeCloseTo(-0.05)
-  })
-
-  it('has no value without positive net deposits', () => {
-    expect(gainPct(150, 0)).toBeNull()
-    expect(gainPct(150, -200)).toBeNull()
-    expect(gainPct(undefined, undefined)).toBeNull()
-  })
-})
+import { forecastBalance, historyFrom, isPlainBalance, makeFmt, num, OP_DIGITS, periodStart, pointsSince, solePosition, tone, UNIT_PRICE_DIGITS } from './format'
 
 describe('makeFmt', () => {
   const en = makeFmt('en', 'EUR', false)

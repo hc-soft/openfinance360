@@ -48,10 +48,6 @@ export function makeFmt(locale: string, defaultCurrency: string, hidden: boolean
 
 export const tone = (v: Dec | null | undefined) => (num(v) > 0 ? 'gain' : num(v) < 0 ? 'loss' : '')
 
-/** Total gain as a share of the net deposits (deposits − withdrawals); null when they are zero or negative, where it has no meaning. */
-export const gainPct = (gain: Dec | null | undefined, netDeposits: Dec | null | undefined): number | null =>
-  num(netDeposits) > 0 ? num(gain) / num(netDeposits) : null
-
 /** Label of a list value in the current language, falling back to English then the code. */
 export function label(v: ListValue | undefined, lang: string): string {
   if (!v) return ''

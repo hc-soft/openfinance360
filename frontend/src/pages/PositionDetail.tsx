@@ -65,7 +65,7 @@ export default function PositionDetail() {
         <div><p className="k">{t('positions.value')}</p><p className="v big num">{app.fmt.money(s.value, p.currency)}</p>
           {market && <p className="s muted num">{app.fmt.number(s.quantity, 4)} × {app.fmt.number(s.price, 4)}</p>}</div>
         <Figure k={t('positions.deposits')} v={app.fmt.money(s.netDeposits, p.currency)} />
-        <div><p className="k">{t('positions.totalGain')}</p><p className={`v num ${tone(s.totalGain)}`}>{app.fmt.signedMoney(s.totalGain, p.currency)}</p><p className={`s num ${tone(s.simpleReturn)}`}>{app.fmt.pct(s.simpleReturn)}</p></div>
+        <div><p className="k">{t('positions.totalGain')}</p><p className={`v num ${tone(s.totalGain)}`}>{app.fmt.signedMoney(s.totalGain, p.currency)}</p><p className={`s num ${tone(s.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{app.fmt.pct(s.totalGainPct)}</p></div>
         <div><p className="k">TWR</p><p className={`v num ${tone(s.twr)}`}>{app.fmt.pct(s.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(s.xirr)}</p></div>
         <PositionExtraFigures position={p} summary={s} />
         {!market && p.interestMethod !== 'NONE' && <Figure k={t('positions.accrued')} v={app.fmt.money(s.accruedInterest, p.currency, 2)}

@@ -36,6 +36,29 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `gain percentages are on the average balance, the same everywhere`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "Livret", "SAVINGS")
+        val livret = position(admin, acc, "LIVRET", "SAVINGS")
+        val today = LocalDate.now()
+        op(admin, livret, today.minusDays(30).toString(), "DEPOSIT", "10000")
+        op(admin, livret, today.minusDays(20).toString(), "INTEREST", "100")
+        op(admin, livret, today.minusDays(10).toString(), "WITHDRAWAL", "-9900")
+        history.processQueue()
+
+        // 11 days at 10,000, 10 at 10,100 and 10 at 200; the gain over net deposits would be 100 %.
+        val expected = 100.0 / ((11 * 10_000 + 10 * 10_100 + 10 * 200) / 31.0)
+        fun check(n: tools.jackson.databind.JsonNode) = assertEquals(expected, n.asString().toDouble(), 1e-9)
+        val s = get(admin, "/api/v1/dashboard/summary?period=ALL")
+        check(s["totalGainPct"])
+        check(s["periodGain"]["pct"])
+        check(get(admin, "/api/v1/dashboard/positions").single()["totalGainPct"])
+        check(get(admin, "/api/v1/dashboard/detailed?period=ALL")["assets"].single()["totalGainPct"])
+        check(get(admin, "/api/v1/accounts/$acc")["figures"]["totalGainPct"])
+        check(get(admin, "/api/v1/positions/$livret")["summary"]["totalGainPct"])
+    }
+
+    @Test
     fun `interest net of social charges uses each asset's rate, else the workspace's`() {
         val admin = newWorkspace()
         val acc = account(admin, "Bank", "SAVINGS")

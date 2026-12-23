@@ -79,7 +79,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - Value, net deposits, realised and unrealised gain (weighted average cost), total gain.
 - Withdrawals reduce net deposits; the capital share and gain share of each withdrawal are also computed (pro rata, life-insurance rule).
 - **Daily history** per position, recomputed from the date of any change. **Gain over a period = sum of stored daily gains.**
-- **Time-weighted return (TWR)** so that large deposits don't distort performance; simple return and XIRR on details.
+- **Time-weighted return (TWR)** so that large deposits don't distort performance; gain ÷ average balance beside every gain, and XIRR on details.
 - Global dashboard with period selector (1D … YTD … All, or custom), key figures, gains table by period, value vs net deposits chart, gain by class, allocation, value and gain per position.
 - Detailed dashboard by asset or family, and custom dashboards chosen from a dropdown on the dashboard.
 
@@ -125,7 +125,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Fees**: management fee on units of account of a contract and ongoing charges (TER) of a fund or ETF, taken from the projected value.
 
 **Interface**
-- **Total gain in amount and in %** of the net deposits: dashboard key figure, gain per position and detailed view.
+- **Total gain in amount and in %** of the average balance, so it stays meaningful after withdrawals: dashboard, detailed view, accounts and positions.
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
 - **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.

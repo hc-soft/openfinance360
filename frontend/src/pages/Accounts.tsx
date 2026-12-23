@@ -69,7 +69,7 @@ function GroupRows({ label, rows, onOpen }: { label: string; rows: AccountWithFi
           </td>
           <td style={{ fontWeight: 500 }}>{fmt.money(f.value, a.currency)}</td>
           <td className="muted">{fmt.money(f.netDeposits, a.currency)}</td>
-          <td className={tone(f.totalGain)}>{fmt.signedMoney(f.totalGain, a.currency)}<span className="sub">{fmt.pct(f.simpleReturn)}</span></td>
+          <td className={tone(f.totalGain)}>{fmt.signedMoney(f.totalGain, a.currency)}<span className="sub" title={t('dash.totalGainPctHint')}>{fmt.pct(f.totalGainPct)}</span></td>
           <td className={tone(f.periodGain?.gain)}>{fmt.signedMoney(f.periodGain?.gain, a.currency)}</td>
           <td className={tone(f.twr)}>{fmt.pct(f.twr)}</td>
         </tr>

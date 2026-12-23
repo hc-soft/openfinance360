@@ -21,14 +21,14 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.math.BigDecimal
-import java.math.MathContext
 import java.time.LocalDate
 
 data class AccountFigures(
     val value: BigDecimal,
     val netDeposits: BigDecimal,
     val totalGain: BigDecimal,
-    val simpleReturn: BigDecimal?,
+    /** Total gain ÷ average balance since the first operation. */
+    val totalGainPct: BigDecimal?,
     val twr: BigDecimal?,
     val xirr: BigDecimal?,
     val accruedInterest: BigDecimal,
@@ -52,8 +52,6 @@ class AccountController(
     private val figures: Figures,
     private val history: HistoryService,
 ) {
-    private val mc = MathContext.DECIMAL64
-
     private fun figuresOf(ws: Ws, ps: List<Position>, period: String?, withXirr: Boolean): AccountFigures {
         val ids = ps.map { it.positionId }
         val series = figures.totals(ws.workspaceId, ids, null, null)
@@ -64,7 +62,7 @@ class AccountController(
         val accrued = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.accruedInterest }
         val gain = value - deposits
         return AccountFigures(
-            value, deposits, gain, if (deposits.signum() > 0) gain.divide(deposits, mc) else null,
+            value, deposits, gain, figures.returnOnAverage(gain, series),
             figures.twr(series, null),
             if (withXirr) Returns.xirr(series.filter { it.flow.signum() != 0 }.map { it.date to it.flow.negate() } + listOfNotNull(last?.let { it.date to it.value })) else null,
             accrued,

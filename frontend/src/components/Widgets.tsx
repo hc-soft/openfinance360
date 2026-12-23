@@ -68,7 +68,7 @@ export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView 
       <Figure id="netDeposits" label={t('dash.netDeposits')}><p className="v num">{fmt.money(s.netDeposits, s.currency)}</p></Figure>
       <Figure id="periodGain" label={t('dash.gainPeriod', { period })}>
         <p className={`v num ${tone(s.periodGain.gain)}`}>{fmt.signedMoney(s.periodGain.gain, s.currency)}</p>
-        <p className={`s num ${tone(s.periodGain.pct)}`}>{fmt.pct(s.periodGain.pct)}</p>
+        <p className={`s num ${tone(s.periodGain.pct)}`} title={t('dash.periodGainPctHint')}>{fmt.pct(s.periodGain.pct)}</p>
       </Figure>
       <Figure id="twr" label={t('dash.twr', { period })}>
         <p className={`v num ${tone(s.periodGain.twr)}`}>{fmt.pct(s.periodGain.twr)}</p>
