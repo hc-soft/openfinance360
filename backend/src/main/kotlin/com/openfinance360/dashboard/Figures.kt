@@ -1,6 +1,7 @@
 package com.openfinance360.dashboard
 
 import com.openfinance360.account.Position
+import com.openfinance360.calc.Returns
 import com.openfinance360.common.args
 import com.openfinance360.common.date
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -55,6 +56,7 @@ enum class Period(val code: String) {
     }
 }
 
+/** [pct]: gain ÷ average balance over the period. */
 data class PeriodGain(val gain: BigDecimal, val pct: BigDecimal?, val twr: BigDecimal?)
 
 @Service
@@ -93,18 +95,33 @@ class Figures(private val jdbc: JdbcClient) {
         positionGroups.entries.groupBy({ it.value }, { it.key }).mapValues { (_, ids) -> totals(workspaceId, ids, from, to) }
 
     /**
-     * Gain over a period = sum of daily gains after the baseline date. Percentage = gain / capital at work
-     * (value at the baseline + money added during the period). TWR chains the daily returns of the totals.
+     * Gain over a period = sum of daily gains after the baseline date. Percentage = gain ÷ average balance
+     * over the days of the period, so that a balance reduced or raised on the way is counted for the time it was there.
+     * TWR chains the daily returns of the totals.
      */
     fun periodGain(series: List<DayTotal>, start: LocalDate?): PeriodGain {
         val inPeriod = if (start == null) series else series.filter { it.date.isAfter(start) }
         if (inPeriod.isEmpty()) return PeriodGain(BigDecimal.ZERO, null, null)
         val gain = inPeriod.fold(BigDecimal.ZERO) { a, d -> a + d.dailyGain }
-        val baseline = if (start == null) BigDecimal.ZERO else series.lastOrNull { !it.date.isAfter(start) }?.value ?: BigDecimal.ZERO
-        val added = inPeriod.fold(BigDecimal.ZERO) { a, d -> a + d.flow.max(BigDecimal.ZERO) }
-        val capital = baseline + added
-        val pct = if (capital.signum() > 0) gain.divide(capital, mc) else null
-        return PeriodGain(gain, pct, twr(series, start))
+        return PeriodGain(gain, returnOnAverage(gain, inPeriod), twr(series, start))
+    }
+
+    /** [gain] ÷ average balance over the days of [series]. */
+    fun returnOnAverage(gain: BigDecimal, series: List<DayTotal>): BigDecimal? =
+        Returns.onAverageBalance(gain, series.map { Returns.balanceAtWork(it.value, it.dailyGain, it.flow) })
+
+    /** Total gain ÷ average balance since the first operation, per position. */
+    fun totalGainPcts(workspaceId: Long, latest: Collection<PositionFigures>): Map<Long, BigDecimal> {
+        if (latest.isEmpty()) return emptyMap()
+        // Same daily balance as Returns.balanceAtWork, averaged by the database: the whole history of every position is read.
+        val averages = jdbc.sql(
+            """select position_id, avg(balance) average from (
+                 select position_id, value - daily_gain - least(net_deposits, 0) balance
+                 from daily_position_value where workspace_id = ? and position_id = any(?)) d
+               where balance >= ? group by position_id""",
+        ).args(workspaceId, latest.map { it.positionId }.toTypedArray(), Returns.EMPTY)
+            .query { rs, _ -> rs.getLong("position_id") to rs.getBigDecimal("average") }.list().toMap()
+        return latest.mapNotNull { f -> averages[f.positionId]?.let { f.positionId to f.totalGain.divide(it, mc) } }.toMap()
     }
 
     fun twr(series: List<DayTotal>, start: LocalDate?): BigDecimal? {

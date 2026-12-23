@@ -41,7 +41,7 @@ export interface BankDetails { source: 'MANUAL' | 'BANK'; iban: string; bic: str
 export interface AccountBankDetails { iban: string | null; bic: string | null; details: BankDetails[] }
 export interface PeriodGain { gain: Dec; pct: Dec | null; twr: Dec | null }
 export interface AccountFigures {
-  value: Dec; netDeposits: Dec; totalGain: Dec; simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
+  value: Dec; netDeposits: Dec; totalGain: Dec; totalGainPct: Dec | null; twr: Dec | null; xirr: Dec | null
   accruedInterest: Dec; accruedInterestNet: Dec; periodGain: PeriodGain | null
 }
 export interface AccountWithFigures { account: Account; figures: AccountFigures; positionCount: number }
@@ -85,7 +85,7 @@ export interface Position {
 export interface PositionSummary {
   value: Dec; quantity: Dec | null; price: Dec | null; netDeposits: Dec; costBasis: Dec; accruedInterest: Dec
   unrealisedGain: Dec; realisedGain: Dec; income: Dec; feesAndTaxes: Dec; totalGain: Dec; withdrawalGainShare: Dec
-  simpleReturn: Dec | null; twr: Dec | null; xirr: Dec | null
+  totalGainPct: Dec | null; twr: Dec | null; xirr: Dec | null
 }
 export interface PositionRate { positionRateId: number; positionId: number; annualRate: Dec; effectiveDate: string; endDate: string | null; comment: string | null }
 export interface InheritedRate { source: 'ASSET' | 'TYPE'; ownerName: string; annualRate: Dec; effectiveDate: string; endDate?: string | null; comment?: string | null }
@@ -122,7 +122,7 @@ export interface GroupSeries { key: string; label: string | null; points: { firs
 export interface PositionLine {
   positionId: number; accountId: number; accountName: string; assetId: number; assetName: string; assetCode: string
   assetClassId: number; assetClassCode: string; familyId: number | null; currency: string; closed: boolean
-  value: Dec; netDeposits: Dec; totalGain: Dec; accruedInterest: Dec; accruedInterestNet: Dec; quantity: Dec | null; price: Dec | null
+  value: Dec; netDeposits: Dec; totalGain: Dec; totalGainPct: Dec | null; accruedInterest: Dec; accruedInterestNet: Dec; quantity: Dec | null; price: Dec | null
   estimated: boolean; weight: Dec | null; categoryTagIds: number[]
 }
 export interface Allocation { key: string; id?: number | null; value: Dec; weight: Dec | null }
@@ -147,7 +147,7 @@ export interface NetWorth {
 export type WealthView = 'NET' | 'GROSS' | 'FINANCIAL'
 export interface AssetRow {
   assetId: number; assetName: string; assetCode: string; familyId: number | null; positionIds: number[]
-  value: Dec; weight: Dec | null; netDeposits: Dec; gains: Record<string, PeriodGain>; totalGain: Dec; twr: Dec | null
+  value: Dec; weight: Dec | null; netDeposits: Dec; gains: Record<string, PeriodGain>; totalGain: Dec; totalGainPct: Dec | null; twr: Dec | null
 }
 export interface DetailedDashboard { valueByFamily: GroupSeries[]; assets: AssetRow[] }
 export interface CustomDashboard { customDashboardId: number; name: string; layout: Widget[]; sortOrder: number }

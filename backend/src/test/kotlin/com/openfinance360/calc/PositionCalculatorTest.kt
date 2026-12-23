@@ -215,6 +215,36 @@ class PositionCalculatorTest {
     }
 
     @Test
+    fun `total gain percentage is on the average balance, not on what is left after withdrawals`() {
+        val input = PositionInput(
+            ValuationMode.BALANCE,
+            operations = listOf(
+                CalcOperation(d("2026-01-01"), type = OpType.DEPOSIT, amount = bd("10000")),
+                CalcOperation(d("2026-01-04"), type = OpType.INTEREST, amount = bd("300")),
+                CalcOperation(d("2026-01-05"), type = OpType.WITHDRAWAL, amount = bd("-10250")),
+            ),
+        )
+        // Net deposits are -250. Balances at work: 4 days at 10,000, 1 at 10,300 (withdrawn at the end of the day), 5 at 50.
+        val s = PositionCalculator.summary(input, d("2026-01-10"))
+        assertAmount("300", s.totalGain)
+        assertAmount("0.0593", s.totalGainPct, 4)   // 300 / 5,055
+    }
+
+    @Test
+    fun `days without a balance do not count in the average`() {
+        val input = PositionInput(
+            ValuationMode.BALANCE,
+            operations = listOf(
+                CalcOperation(d("2026-01-01"), type = OpType.DEPOSIT, amount = bd("1000")),
+                CalcOperation(d("2026-01-10"), type = OpType.INTEREST, amount = bd("20")),
+                CalcOperation(d("2026-01-10"), type = OpType.WITHDRAWAL, amount = bd("-1020")),
+            ),
+        )
+        assertAmount("0.02", PositionCalculator.summary(input, d("2027-01-10")).totalGainPct, 4)
+        assertNull(Returns.onAverageBalance(bd("5"), listOf(BigDecimal.ZERO)))
+    }
+
+    @Test
     fun `xirr of ten percent over one year`() {
         val r = Returns.xirr(listOf(d("2025-01-01") to bd("-1000"), d("2026-01-01") to bd("1100")))
         assertNotNull(r)

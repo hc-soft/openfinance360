@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { Allocation, GroupSeries, NetWorthPoint, PositionLine, SeriesPoint, TrendMode, WealthView } from '../api/types'
 import { HideButton, rowKey, useHiding } from './DashboardHiding'
 import { useApp } from '../lib/app'
-import { gainPct, num, tone } from '../lib/format'
+import { num, tone } from '../lib/format'
 import { trendLine } from '../lib/trend'
 import { RIGHT_MARGIN, Y_AXIS_WIDTH, ZoomArea, useChartZoom } from './ChartZoom'
 import { Icon } from './Icons'
@@ -441,7 +441,7 @@ export function PositionBars({ lines: all, onOpen, block }: { lines: PositionLin
   )
 }
 
-/** Horizontal bars centred on zero: total gain per position, in currency and as a share of its net deposits. */
+/** Horizontal bars centred on zero: total gain per position, in currency and as a share of its average balance. */
 export function GainBars({ lines, block }: { lines: PositionLine[]; /** Dashboard block its rows are hidden from. */ block: string }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
@@ -462,7 +462,7 @@ export function GainBars({ lines, block }: { lines: PositionLine[]; /** Dashboar
             </div>
             <div className={`num ${tone(g)}`} style={{ textAlign: 'right' }}>
               <p style={{ fontWeight: 500 }}>{fmt.signedMoney(g)}</p>
-              <p className="small" title={t('dash.totalGainPctHint')}>{fmt.pct(gainPct(l.totalGain, l.netDeposits))}</p>
+              <p className="small" title={t('dash.totalGainPctHint')}>{fmt.pct(l.totalGainPct)}</p>
             </div>
             <HideButton row id={rowKey(block, l.positionId)} label={`${l.accountName} › ${l.assetName}`} />
           </div>

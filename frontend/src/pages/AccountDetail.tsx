@@ -16,7 +16,7 @@ import { PositionExtraFigures, PositionPanels } from '../components/PositionPane
 import { Confirm, ErrorBox, Field, Loading, Modal, StickyTitle, Tabs } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { useShortcut } from '../lib/shortcuts'
-import { forecastBalance, gainPct, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
+import { forecastBalance, isPlainBalance, num, OP_DIGITS, solePosition, today, tone } from '../lib/format'
 import { Button, IconButton } from '../components/Button'
 
 type Tab = 'positions' | 'operations' | 'access'
@@ -70,14 +70,13 @@ export default function AccountDetail() {
           <tbody>
             {visiblePositions.map((p) => {
               const l = lineById.get(p.positionId)
-              const pct = gainPct(l?.totalGain, l?.netDeposits)
               return (
                 <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
                   <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
                   {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>}
                   <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
                   {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
-                  {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub">{app.fmt.pct(pct)}</span></td>}
+                  {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub" title={t('dash.totalGainPctHint')}>{app.fmt.pct(l?.totalGainPct)}</span></td>}
                   <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
                 </tr>
               )
@@ -129,7 +128,7 @@ export default function AccountDetail() {
         <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p>
           {market && summary && <p className="s muted num">{app.fmt.number(summary.quantity, 4)} × {app.fmt.number(summary.price, 4)}</p>}</div>
         <div><p className="k">{t('accounts.netDeposits')}</p><p className="v num">{app.fmt.money(f.netDeposits, a.currency)}</p></div>
-        <div><p className="k">{t('dash.totalGain')}</p><p className={`v num ${tone(f.totalGain)}`}>{app.fmt.signedMoney(f.totalGain, a.currency)}</p><p className={`s num ${tone(f.simpleReturn)}`}>{app.fmt.pct(f.simpleReturn)}</p></div>
+        <div><p className="k">{t('dash.totalGain')}</p><p className={`v num ${tone(f.totalGain)}`}>{app.fmt.signedMoney(f.totalGain, a.currency)}</p><p className={`s num ${tone(f.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{app.fmt.pct(f.totalGainPct)}</p></div>
         <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>
         {sole && summary && <PositionExtraFigures position={sole} summary={summary} />}
         {num(f.accruedInterest) > 0 && (
