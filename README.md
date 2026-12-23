@@ -93,7 +93,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 ### Since 0.2.0 (not released yet)
 
 **Bank synchronisation**
-- **Bank connections through [Woob](https://woob.tech)** (new `woob` container): online-banking logins stored encrypted, SMS or app validation asked in the page, each bank account linked to a position or created from it, transactions fetched every morning or on demand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.
+- **Bank connections through [Woob](https://woob.tech)** (new `woob` container): online-banking logins stored encrypted, SMS or app validation asked in the page, each bank account linked to an account of the app or created from it (balance only, or transactions on a chosen position, when the account has several), transactions fetched every morning or on demand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.
 - **Duplicate detection line by line** (institution transaction id and fingerprint), matching with operations typed by hand, an **opening balance** from the bank, and the bank account's identity (masked IBAN, holders) on the account.
 
 **Current accounts and budget**

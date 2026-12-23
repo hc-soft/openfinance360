@@ -1,6 +1,7 @@
 package com.openfinance360.banksync
 
 import com.openfinance360.calc.OpType
+import com.openfinance360.calc.ValuationMode
 import com.openfinance360.common.AppProperties
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.Crypto
@@ -24,6 +25,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import com.openfinance360.account.AccountRequest
 import com.openfinance360.account.AccountService
+import com.openfinance360.account.Position
 import com.openfinance360.account.PositionRequest
 import com.openfinance360.account.PositionService
 import com.openfinance360.asset.AssetRequest
@@ -33,10 +35,17 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 data class ExternalAccountView(
-    val externalAccountId: Long, val label: String?, val kind: String?, val currency: String?, val positionId: Long?, val ignored: Boolean,
+    val externalAccountId: Long, val label: String?, val kind: String?, val currency: String?,
+    /** The app's account it is linked to. */
+    val accountId: Long?,
+    /** The balance position of that account its transactions are recorded on; null = only the balance is followed. */
+    val positionId: Long?,
+    val ignored: Boolean,
     val lastBalance: BigDecimal?, val lastBalanceDate: LocalDate?, val syncedUntil: LocalDate?,
-    /** The linked position's balance in the app today, without estimated interest, to compare with the bank's (balance positions only). */
+    /** The linked account's value in the app today, without estimated interest, to compare with the bank's. */
     val appBalance: BigDecimal?,
+    /** The account comes down to its balance position, so an opening balance can bring it to the bank's balance. */
+    val canReconcile: Boolean,
     /** What to create for it in the app, from the bank's account type: ACCOUNT_TYPE and ASSET_CLASS codes. */
     val suggestedAccountType: String, val suggestedAssetClass: String,
     val identity: BankAccountIdentity,
@@ -55,9 +64,9 @@ data class BankAccountIdentity(
     }
 }
 
-/** A bank account linked to a position of an account, shown read-only on the account. */
+/** A bank account linked to an account, shown read-only on it. */
 data class LinkedBankAccount(
-    val externalAccountId: Long, val positionId: Long, val connectionName: String, val module: String?, val label: String?, val kind: String?,
+    val externalAccountId: Long, val positionId: Long?, val connectionName: String, val module: String?, val label: String?, val kind: String?,
     val lastBalance: BigDecimal?, val lastBalanceDate: LocalDate?, val syncedUntil: LocalDate?, val identity: BankAccountIdentity,
 )
 
@@ -86,7 +95,7 @@ data class NewConnection(val module: String, val name: String? = null, val param
 data class Credentials(val params: Map<String, String> = emptyMap())
 data class SyncRequest(val answers: Map<String, String> = emptyMap())
 
-/** Creates the app's account and asset for a bank account, then links them. */
+/** Creates the app's account for a bank account, with its asset unless [withoutAsset], then links them. */
 data class CreateFromBank(
     val holderId: Long,
     val name: String,
@@ -94,14 +103,19 @@ data class CreateFromBank(
     /** An existing asset (e.g. the shared Livret A), or null to create one named after the account. */
     val assetId: Long? = null,
     val assetClassId: Long? = null,
+    /** Creates the account alone (life insurance, PEA…): its positions are added afterwards. */
+    val withoutAsset: Boolean = false,
     val institution: String? = null,
     /** First day of history to read at the first sync; null = the last [BankSyncService.FIRST_SYNC_DAYS] days. */
     val historyFrom: LocalDate? = null,
 )
 
+data class CreatedFromBank(val accountId: Long, val positionId: Long?)
+
 /**
  * Bank connections through Woob: the login is stored encrypted, the bridge signs in to the bank's
- * website, and the history of the accounts linked to positions is recorded there. Administrators only.
+ * website. A bank account is linked to an account of the app; its history is recorded on the account's
+ * balance position when it has only that one, otherwise on the position chosen, or not at all. Administrators only.
  */
 @Service
 class BankSyncService(
@@ -136,17 +150,21 @@ class BankSyncService(
 
     fun connections(ws: Ws): List<ConnectionView> {
         ws.requireAdmin()
+        val byAccount = openPositions(ws.workspaceId)
         val accounts = jdbc.sql(
             """select external_account_id, bank_connection_id, label, kind, currency, position_id, ignored, last_balance, last_balance_date, synced_until,
-               iban, number, owner_name, ownership, opening_date
+               iban, number, owner_name, ownership, opening_date, account_id
                from external_account where workspace_id = ? order by label, external_account_id""",
         ).args(ws.workspaceId).query { rs, _ ->
             val kind = rs.getString(4)
             val positionId = rs.getObject(6) as Long?
+            val accountId = rs.getObject(16) as Long?
+            val open = accountId?.let { byAccount[it] }.orEmpty()
             rs.getLong(2) to ExternalAccountView(
-                rs.getLong(1), rs.getString(3), kind, rs.getString(5), positionId, rs.getBoolean(7),
+                rs.getLong(1), rs.getString(3), kind, rs.getString(5), accountId, positionId, rs.getBoolean(7),
                 rs.getBigDecimal(8), rs.getObject(9, LocalDate::class.java), rs.getObject(10, LocalDate::class.java),
-                positionId?.let { appBalance(ws.workspaceId, it) },
+                accountId?.let { appBalance(ws.workspaceId, open) },
+                positionId != null && solePosition(open)?.positionId == positionId,
                 suggestAccountType(kind), suggestAssetClass(kind), identity(rs, 11),
             )
         }.list().groupBy({ it.first }, { it.second })
@@ -169,18 +187,18 @@ class BankSyncService(
         rs.getObject(from + 4, LocalDate::class.java),
     )
 
-    /** The bank accounts linked to the positions of an account, for anyone who can read the account. */
+    /** The bank accounts linked to an account, for anyone who can read the account. */
     fun linkedTo(ws: Ws, accountId: Long): List<LinkedBankAccount> {
         permissions.requireRead(ws, accountId)
         return jdbc.sql(
             """select e.external_account_id, e.position_id, c.name, c.settings->>'module', e.label, e.kind, e.last_balance, e.last_balance_date, e.synced_until,
                       e.iban, e.number, e.owner_name, e.ownership, e.opening_date
                from external_account e join bank_connection c on c.bank_connection_id = e.bank_connection_id
-               join position p on p.position_id = e.position_id
-               where e.workspace_id = ? and p.account_id = ? and not e.ignored order by e.label, e.external_account_id""",
+               left join position p on p.position_id = e.position_id
+               where e.workspace_id = ? and coalesce(e.account_id, p.account_id) = ? and not e.ignored order by e.label, e.external_account_id""",
         ).args(ws.workspaceId, accountId).query { rs, _ ->
             LinkedBankAccount(
-                rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7),
+                rs.getLong(1), rs.getObject(2) as Long?, rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7),
                 rs.getObject(8, LocalDate::class.java), rs.getObject(9, LocalDate::class.java), identity(rs, 10),
             )
         }.list()
@@ -241,17 +259,32 @@ class BankSyncService(
         ).args(encrypt(mapper.writeValueAsString(params)), mapper.writeValueAsString(mapOf("fields" to shown)), ws.actor, connectionId, ws.workspaceId).update()
     }
 
-    fun updateAccount(ws: Ws, externalAccountId: Long, positionId: Long?, ignored: Boolean) {
+    /**
+     * Links a bank account to an account of the app (null = unlinks it). Its transactions go to the account's balance
+     * position when that is its only open one; otherwise to [positionId], a balance position of the account
+     * (euro fund, cash), or nowhere when null: the bank gives one history for the whole account, not per position.
+     */
+    fun updateAccount(ws: Ws, externalAccountId: Long, accountId: Long?, positionId: Long?, ignored: Boolean) {
         ws.requireAdmin()
-        positionId?.let { permissions.requireWritePosition(ws, it) }
+        val account = accountId ?: positionId?.let { permissions.accountOfPosition(ws, it) }
+        account?.let { permissions.requireWrite(ws, it) }
+        val target = positionId?.let { positions.find(ws.workspaceId, it) }
+        if (target != null && target.accountId != account) throw BadRequestException("invalid_position", "The position belongs to another account")
+        if (target != null && target.valuationMode != ValuationMode.BALANCE) throw BadRequestException("not_balance", "Bank transactions can only be recorded on a balance position")
+        val recorded = target ?: account?.let { solePosition(openPositions(ws.workspaceId)[it].orEmpty()) }
         val n = jdbc.sql(
-            "update external_account set position_id = ?, ignored = ?, updated_at = now(), updated_by = ? where external_account_id = ? and workspace_id = ?",
-        ).args(positionId, ignored, ws.actor, externalAccountId, ws.workspaceId).update()
+            "update external_account set account_id = ?, position_id = ?, ignored = ?, updated_at = now(), updated_by = ? where external_account_id = ? and workspace_id = ?",
+        ).args(account, recorded?.positionId, ignored, ws.actor, externalAccountId, ws.workspaceId).update()
         if (n == 0) throw NotFoundException("Bank account")
     }
 
-    /** Creates the account (and asset, unless an existing one is given) and its position, then links the bank account to it. */
-    fun createFromBank(ws: Ws, externalAccountId: Long, req: CreateFromBank): Long {
+    private fun openPositions(workspaceId: Long): Map<Long, List<Position>> = positions.all(workspaceId).filter { !it.closed }.groupBy { it.accountId }
+
+    /** The balance position an account comes down to (current account, savings); null with several positions or a market price. */
+    private fun solePosition(open: List<Position>): Position? = open.singleOrNull()?.takeIf { it.valuationMode == ValuationMode.BALANCE }
+
+    /** Creates the account and, unless [CreateFromBank.withoutAsset], its position (on an existing asset or a new one), then links the bank account to it. */
+    fun createFromBank(ws: Ws, externalAccountId: Long, req: CreateFromBank): CreatedFromBank {
         ws.requireAdmin()
         val (label, currency) = jdbc.sql("select label, currency from external_account where external_account_id = ? and workspace_id = ?")
             .args(externalAccountId, ws.workspaceId).query { rs, _ -> rs.getString(1) to rs.getString(2) }.optional()
@@ -261,6 +294,11 @@ class BankSyncService(
                 ws, AccountRequest(name = req.name.trim().ifEmpty { label ?: "Bank account" }, holderId = req.holderId, institution = req.institution,
                     accountTypeId = req.accountTypeId, currency = currency),
             )
+            if (req.withoutAsset) {
+                updateAccount(ws, externalAccountId, account.accountId, null, false)
+                jdbc.sql("update external_account set history_from = ? where external_account_id = ?").args(req.historyFrom, externalAccountId).update()
+                return@execute CreatedFromBank(account.accountId, null)
+            }
             val newAsset = if (req.assetId != null) null else AssetRequest(
                 name = req.name.trim().ifEmpty { label ?: "Bank account" }.take(200),
                 code = assetCode(req.name.ifBlank { label ?: "BANK" }),
@@ -268,22 +306,22 @@ class BankSyncService(
                 currency = currency,
             )
             val position = positions.create(ws, account.accountId, PositionRequest(assetId = req.assetId, newAsset = newAsset))
-            updateAccount(ws, externalAccountId, position.positionId, false)
-            jdbc.sql("update external_account set history_from = ? where external_account_id = ?").args(req.historyFrom, externalAccountId).update()
+            updateAccount(ws, externalAccountId, account.accountId, null, false)
+            val recorded = position.valuationMode == ValuationMode.BALANCE
             // The bank sends only the last months: the next sync adds the balance before them.
-            jdbc.sql("update external_account set reconcile_pending = true where external_account_id = ?").args(externalAccountId).update()
-            position.positionId
+            jdbc.sql("update external_account set history_from = ?, reconcile_pending = ? where external_account_id = ?")
+                .args(req.historyFrom, recorded, externalAccountId).update()
+            CreatedFromBank(account.accountId, position.positionId)
         }!!
     }
 
     /**
-     * Balance of a position in the app today; null for positions valued at a market price. The interest the
-     * app estimates day by day is left out: the bank's balance only has it once credited.
+     * Value of an account's open positions in the app today; null without any, or in several currencies. The interest
+     * the app estimates day by day is left out: the bank's balance only has it once credited.
      */
-    private fun appBalance(workspaceId: Long, positionId: Long): BigDecimal? = runCatching {
-        val p = positions.find(workspaceId, positionId)
-        if (p.valuationMode != com.openfinance360.calc.ValuationMode.BALANCE) null
-        else history.summary(workspaceId, p).let { it.value.subtract(it.accruedInterest) }
+    private fun appBalance(workspaceId: Long, open: List<Position>): BigDecimal? = runCatching {
+        if (open.isEmpty() || open.distinctBy { it.currency }.size > 1) null
+        else open.fold(BigDecimal.ZERO) { a, p -> history.summary(workspaceId, p).let { a + it.value.subtract(it.accruedInterest) } }
     }.getOrNull()
 
     /**
@@ -298,11 +336,21 @@ class BankSyncService(
             .orElseThrow { NotFoundException("Bank account") }
         if (positionId == null || balance == null) throw BadRequestException("not_linked", "The bank account is not linked or has no balance")
         permissions.requireWritePosition(ws, positionId)
+        if (!followsBank(ws.workspaceId, positionId)) {
+            throw BadRequestException("several_positions", "The bank's balance covers the whole account, which has several positions")
+        }
         return tx.execute { openingBalance(ws, positionId, balance) }!!
     }
 
+    /** The bank's balance is that of the position: it is the only open one of its account. */
+    private fun followsBank(workspaceId: Long, positionId: Long): Boolean {
+        val accountId = positions.find(workspaceId, positionId).accountId
+        return solePosition(openPositions(workspaceId)[accountId].orEmpty())?.positionId == positionId
+    }
+
     private fun openingBalance(ws: Ws, positionId: Long, bankBalance: BigDecimal): BigDecimal {
-        val current = appBalance(ws.workspaceId, positionId) ?: throw BadRequestException("not_balance", "Only balance positions can follow the bank's balance")
+        val current = positions.find(ws.workspaceId, positionId).takeIf { it.valuationMode == ValuationMode.BALANCE }
+            ?.let { appBalance(ws.workspaceId, listOf(it)) } ?: throw BadRequestException("not_balance", "Only balance positions can follow the bank's balance")
         val diff = bankBalance.subtract(current).setScale(2, java.math.RoundingMode.HALF_UP)
         if (diff.signum() == 0) return BigDecimal.ZERO
         val (openings, others) = operations.ofPosition(ws.workspaceId, positionId).partition { it.source == "SYNC" && it.comment == OPENING_LABEL }
@@ -357,7 +405,7 @@ class BankSyncService(
     private fun encrypt(text: String) = crypto.encrypt(text).toByteArray()
 
     private data class AccountToSync(
-        val id: Long, val externalId: String, val label: String?, val positionId: Long, val syncedUntil: LocalDate?, val reconcilePending: Boolean, val historyFrom: LocalDate?,
+        val id: Long, val externalId: String, val label: String?, val positionId: Long?, val syncedUntil: LocalDate?, val reconcilePending: Boolean, val historyFrom: LocalDate?,
     ) {
         /** First day to read: a few days before the last sync, else the history chosen at creation, else the last 90 days. */
         val since: LocalDate get() = syncedUntil?.minusDays(OVERLAP_DAYS) ?: historyFrom ?: LocalDate.now().minusDays(FIRST_SYNC_DAYS)
@@ -368,13 +416,15 @@ class BankSyncService(
         val stored = load(workspaceId, connectionId)
         val linked = jdbc.sql(
             """select external_account_id, external_id, label, position_id, synced_until, reconcile_pending, history_from from external_account
-               where bank_connection_id = ? and position_id is not null and not ignored""",
+               where bank_connection_id = ? and account_id is not null and not ignored""",
         ).args(connectionId).query { rs, _ ->
-            AccountToSync(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getLong(4), rs.getObject(5, LocalDate::class.java), rs.getBoolean(6), rs.getObject(7, LocalDate::class.java))
+            AccountToSync(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4) as Long?, rs.getObject(5, LocalDate::class.java), rs.getBoolean(6), rs.getObject(7, LocalDate::class.java))
         }.list()
-        val since = linked.minOfOrNull { it.since }
+        // Accounts followed for their balance only: no history asked, none recorded.
+        val recorded = linked.filter { it.positionId != null }
+        val since = recorded.minOfOrNull { it.since }
         val result = try {
-            woob.fetch(WoobFetch(stored.module, stored.params, stored.state, interactive, answers, linked.map { it.externalId }, since))
+            woob.fetch(WoobFetch(stored.module, stored.params, stored.state, interactive, answers, recorded.map { it.externalId }, since))
         } catch (e: WoobException) {
             status(connectionId, "ERROR", e.message, null)
             return SyncResult(0, 0, 0, listOf(e.message ?: "Woob bridge error"))
@@ -414,19 +464,24 @@ class BankSyncService(
         val errors = mutableListOf<String>()
         val byId = result.accounts.associateBy { it.id }
         for (a in linked) {
+            val positionId = a.positionId
+            if (positionId == null) {
+                if (a.externalId !in byId) errors += "${a.label ?: a.externalId}: the bank did not return this account"
+                continue
+            }
             // One call reads from the earliest start of the linked accounts: keep each account's own lines only.
             val txs = byId[a.externalId]?.transactions?.filter { !it.bookingDate.isBefore(a.since) }
             if (txs == null) {
-                errors += "${a.label ?: a.externalId}: the bank did not return this account"
+                errors += "${a.label ?: a.externalId}: ${byId[a.externalId]?.error ?: "the bank did not return this account"}"
                 continue
             }
-            val runId = syncLog.startRun(ws, connectionId, a.positionId)
+            val runId = syncLog.startRun(ws, connectionId, positionId)
             try {
-                val counts = tx.execute { ingest(ws, a.positionId, txs, runId) }!!
+                val counts = tx.execute { ingest(ws, positionId, txs, runId) }!!
                 jdbc.sql("update external_account set synced_until = current_date, updated_at = now() where external_account_id = ?").args(a.id).update()
                 val balance = byId[a.externalId]?.balance
                 if (a.reconcilePending && balance != null) {
-                    runCatching { tx.execute { openingBalance(ws, a.positionId, balance) } }.onFailure { log.warn("Opening balance of position {}: {}", a.positionId, it.message) }
+                    if (followsBank(workspaceId, positionId)) runCatching { tx.execute { openingBalance(ws, positionId, balance) } }.onFailure { log.warn("Opening balance of position {}: {}", positionId, it.message) }
                     jdbc.sql("update external_account set reconcile_pending = false where external_account_id = ?").args(a.id).update()
                 }
                 syncLog.finishRun(runId, counts, true, null)
@@ -451,12 +506,14 @@ class BankSyncService(
     /**
      * Records the bank's lines on the position: a line already known (same id or fingerprint) is skipped; a
      * line that matches an operation typed by hand or imported from a file (same amount, same day or up
-     * to 3 days apart) is linked to it; any other line becomes an operation.
+     * to 3 days apart) is linked to it; any other line becomes an operation. A line already recorded on
+     * another position of the account (moved there by hand, or before the position was changed) is skipped too.
      */
     fun ingest(ws: Ws, positionId: Long, txs: List<BankTransaction>, runId: Long): RunCounts {
         val lines = txs.map { IncomingLine(it.bookingDate, it.amount, it.label, it.id) }
         val hashes = Dedup.hashes(lines)
         val matches = Dedup.match(lines, hashes, syncLog.existingLines(ws, positionId))
+        val elsewhere = syncLog.knownElsewhere(ws, positionId)
         val types = lists.values(ws.workspaceId, "OPERATION_TYPE").associateBy { it.code }
         var created = 0; var linked = 0
         txs.forEachIndexed { i, t ->
@@ -466,7 +523,7 @@ class BankSyncService(
                 MatchKind.SAME_DAY, MatchKind.NEAR_DATE -> {
                     if (syncLog.tag(ws, positionId, m.operationId, t.id, hashes[i], t.label, null)) linked++
                 }
-                null -> {
+                null -> if (!elsewhere.has(lines[i], hashes[i])) {
                     val code = typeOf(t)
                     val type = types[code] ?: types.getValue(if (t.amount.signum() >= 0) OpType.DEPOSIT else OpType.WITHDRAWAL)
                     val op = operations.create(

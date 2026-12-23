@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 data class BankSyncStatus(val woobConfigured: Boolean)
-data class AccountLink(val positionId: Long? = null, val ignored: Boolean = false)
+/** [accountId]: the app's account. [positionId]: where to record the transactions, for an account with several positions. */
+data class AccountLink(val accountId: Long? = null, val positionId: Long? = null, val ignored: Boolean = false)
 
 @RestController
 @RequestMapping("/api/v1/bank-sync")
@@ -54,17 +55,17 @@ class BankSyncController(private val service: BankSyncService) {
 
     @PutMapping("/accounts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun link(ws: Ws, @PathVariable id: Long, @RequestBody req: AccountLink) = service.updateAccount(ws, id, req.positionId, req.ignored)
+    fun link(ws: Ws, @PathVariable id: Long, @RequestBody req: AccountLink) = service.updateAccount(ws, id, req.accountId, req.positionId, req.ignored)
 
-    /** Creates the account and asset for a bank account and links it; returns the new position id. */
+    /** Creates the account (and asset) for a bank account and links it; returns the new account and position ids. */
     @PostMapping("/accounts/{id}/create")
-    fun createFromBank(ws: Ws, @PathVariable id: Long, @RequestBody req: CreateFromBank) = mapOf("positionId" to service.createFromBank(ws, id, req))
+    fun createFromBank(ws: Ws, @PathVariable id: Long, @RequestBody req: CreateFromBank) = service.createFromBank(ws, id, req)
 
     /** Adds the opening balance that brings the linked position to the bank's balance. */
     @PostMapping("/accounts/{id}/reconcile")
     fun reconcile(ws: Ws, @PathVariable id: Long) = mapOf("amount" to service.reconcile(ws, id))
 
-    /** The bank accounts linked to the positions of an app account (read-only, for anyone who can read it). */
+    /** The bank accounts linked to an app account (read-only, for anyone who can read it). */
     @GetMapping("/linked")
     fun linked(ws: Ws, @RequestParam accountId: Long) = service.linkedTo(ws, accountId)
 
