@@ -42,12 +42,19 @@ class BridgeTest(unittest.TestCase):
         # Later, unattended: the state is enough.
         r = call(state=r["state"], accounts=["LA1"], since="2026-11-01")
         self.assertEqual("OK", r["status"], r)
-        a = r["accounts"][0]
+        a = r["accounts"][1]
         self.assertEqual(("LA1", "Livret A", "LIVRET_A", "EUR", "1162.34"), (a["id"], a["label"], a["type"], a["currency"], a["balance"]))
         self.assertEqual(("12345678901", "FR7630004000031234567890143", "2015-03-02"), (a["number"], a["iban"], a["openingDate"]))
         self.assertEqual("MME MARIE DUPONT / M. JEAN DUPONT", a["owner"])
         self.assertEqual(["2026-12-10", "2026-11-02"], [t["date"] for t in a["transactions"]])
         self.assertEqual("150", a["transactions"][0]["amount"])
+
+    def test_a_history_that_fails_leaves_the_other_accounts(self):
+        r = call(state={"trusted": True}, accounts=["PEA1", "LA1"], since="2026-11-01")
+        self.assertEqual("OK", r["status"], r)
+        pea, livret = r["accounts"]
+        self.assertEqual(("2100", None, "AttributeError: page not read"), (pea["balance"], pea["transactions"], pea["error"]))
+        self.assertEqual((2, None), (len(livret["transactions"]), livret["error"]))
 
     def test_unknown_module(self):
         r = bridge.fetch({"module": "nope", "params": {}})

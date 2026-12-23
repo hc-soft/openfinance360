@@ -289,18 +289,22 @@ export interface WoobModule { name: string; label: string; fields: WoobField[] }
 /** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
 export interface WoobPrompt { kind: 'CODE' | 'APP' | string; message: string; fields: string[] }
 export interface ExternalAccount {
-  externalAccountId: number; label: string | null; kind: string | null; currency: string | null; positionId: number | null; ignored: boolean
+  externalAccountId: number; label: string | null; kind: string | null; currency: string | null; ignored: boolean
+  /** The app's account it is linked to, and the balance position its transactions are recorded on (null = balance only). */
+  accountId?: number | null; positionId?: number | null
   lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null
-  /** The linked position's value in the app today (balance positions only). */
+  /** The linked account's value in the app today, without estimated interest. */
   appBalance: Dec | null
+  /** An opening balance can bring the account to the bank's balance (single balance position). */
+  canReconcile: boolean
   suggestedAccountType: string; suggestedAssetClass: string
   identity: BankAccountIdentity
 }
 /** What tells a bank account apart, as the bank gives it; the IBAN comes masked. */
 export interface BankAccountIdentity { iban: string | null; number: string | null; owner: string | null; ownership: string | null; openingDate: string | null }
-/** A bank account linked to a position of an app account. */
+/** A bank account linked to an app account. */
 export interface LinkedBankAccount {
-  externalAccountId: number; positionId: number; connectionName: string; module: string | null; label: string | null; kind: string | null
+  externalAccountId: number; positionId?: number | null; connectionName: string; module: string | null; label: string | null; kind: string | null
   lastBalance: Dec | null; lastBalanceDate: string | null; syncedUntil: string | null; identity: BankAccountIdentity
 }
 export interface BankConnection {

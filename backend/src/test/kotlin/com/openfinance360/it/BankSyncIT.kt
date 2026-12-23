@@ -27,6 +27,8 @@ import kotlin.test.assertTrue
 class FakeWoob : WoobBridge {
     var transactions: List<BankTransaction> = emptyList()
     var checking: List<BankTransaction> = emptyList()
+    var peaError: String? = null
+    var pea: List<BankTransaction> = emptyList()
     val requests = mutableListOf<WoobFetch>()
     override val configured = true
     override fun modules() = listOf(
@@ -46,6 +48,7 @@ class FakeWoob : WoobBridge {
             WoobAccount("CC1", "Compte chèque", "CHECKING", "EUR", BigDecimal("812.50"), if ("CC1" in req.accounts) checking else null,
                 iban = "FR76 3000 4000 0312 3456 7890 143", number = "XXXXXXX0143", owner = "M. JEAN DUPONT", ownership = "owner"),
             WoobAccount("LA1", "Livret A", "LIVRET_A", "EUR", BigDecimal("1162.34"), if ("LA1" in req.accounts) transactions.filter { req.since == null || !it.bookingDate.isBefore(req.since) } else null),
+            WoobAccount("PEA1", "PEA DUPONT", "PEA", "EUR", BigDecimal("2100"), if ("PEA1" in req.accounts && peaError == null) pea else null, error = peaError),
         )
         return WoobResult("OK", null, null, null, accounts, """{"trusted":true}""")
     }
@@ -204,6 +207,94 @@ class BankSyncIT : IntegrationTest() {
         assertEquals(0, BigDecimal("-50").compareTo(BigDecimal(opening["amount"].asString())))
         assertEquals("WITHDRAWAL", opening["operationTypeCode"].asString())
         assertEquals(d(201).toString(), opening["operationDate"].asString())
+    }
+
+    /** A connection signed in to the fake bank; returns its id. */
+    private fun connect(admin: Caller): Long {
+        post(admin, "/api/v1/bank-sync/connections", mapOf("module" to "cragr", "params" to login))
+        val id = get(admin, "/api/v1/bank-sync/connections").single()["bankConnectionId"].asLong()
+        post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
+        return id
+    }
+
+    private fun bankAccount(admin: Caller, label: String) =
+        get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == label }
+
+    @Test
+    fun `an account with several positions is linked as a whole, its transactions go to the position chosen`() {
+        val admin = newWorkspace()
+        val d = { days: Long -> LocalDate.now().minusDays(days) }
+        val acc = account(admin, "PEA", "PEA")
+        val etf = position(admin, acc, "ETF", "ETF_EQUITY")
+        val cash = position(admin, acc, "ESPECES", "CASH")
+        val other = position(admin, account(admin, "Livret", "SAVINGS"), "LIV", "SAVINGS")
+        op(admin, cash, d(30).toString(), "DEPOSIT", "600")
+        val id = connect(admin)
+        val ext = bankAccount(admin, "PEA DUPONT")["externalAccountId"].asLong()
+        val path = "/api/v1/bank-sync/accounts/$ext"
+        fun ops(position: Long) = get(admin, "/api/v1/operations?positionId=$position")
+        fun sync() = post(admin, "/api/v1/bank-sync/connections/$id/sync", null)
+        bank.pea = listOf(
+            BankTransaction("P1", BigDecimal("500"), "EUR", d(5), d(5), "VIREMENT"),
+            BankTransaction(null, BigDecimal("-400"), "EUR", d(4), d(4), "ACHAT COMPTANT"),
+        )
+
+        // Linked to the account alone: the balances are compared, nothing is recorded nor even read.
+        put(admin, path, mapOf("accountId" to acc), 204)
+        assertEquals(0, sync()["created"].asInt())
+        assertTrue("PEA1" !in bank.requests.last().accounts)
+        val linked = bankAccount(admin, "PEA DUPONT")
+        assertEquals(acc, linked["accountId"].asLong())
+        assertTrue(linked["positionId"]?.isNull ?: true)
+        assertEquals(false, linked["canReconcile"].asBoolean())
+        assertEquals(0, BigDecimal("600").compareTo(BigDecimal(linked["appBalance"].asString())))
+        assertEquals("PEA DUPONT", get(admin, "/api/v1/bank-sync/linked?accountId=$acc").single()["label"].asString())
+
+        // Only a balance position of that account can receive the transactions.
+        assertEquals("not_balance", put(admin, path, mapOf("accountId" to acc, "positionId" to etf), 400)["code"].asString())
+        assertEquals("invalid_position", put(admin, path, mapOf("accountId" to acc, "positionId" to other), 400)["code"].asString())
+        put(admin, path, mapOf("accountId" to acc, "positionId" to cash), 204)
+        assertEquals(2, sync()["created"].asInt())
+        assertEquals(3, ops(cash).size())
+        // The bank's balance is the whole account's: it says nothing of the cash position alone.
+        assertEquals("several_positions", post(admin, "$path/reconcile", null, 400)["code"].asString())
+
+        // Lines moved to another position of the account, by id or by fingerprint, do not come back.
+        jdbc.sql("update operation set position_id = ? where position_id = ? and source = 'SYNC'").param(etf).param(cash).update()
+        assertEquals(0, sync()["created"].asInt())
+        assertEquals(1, ops(cash).size())
+
+        // A history the bridge could not read is reported, without failing the others.
+        bank.peaError = "AttributeError: page not read"
+        try { assertEquals("PEA DUPONT: AttributeError: page not read", sync()["errors"].single().asString()) } finally { bank.peaError = null }
+
+        put(admin, path, mapOf("ignored" to false), 204)
+        assertTrue(bankAccount(admin, "PEA DUPONT")["accountId"]?.isNull ?: true)
+    }
+
+    @Test
+    fun `linking an account with a single balance position records its transactions there`() {
+        val admin = newWorkspace()
+        val acc = account(admin, "Joint", "CASH")
+        val pos = position(admin, acc, "CC", "CASH")
+        connect(admin)
+        put(admin, "/api/v1/bank-sync/accounts/${bankAccount(admin, "Compte chèque")["externalAccountId"].asLong()}", mapOf("accountId" to acc), 204)
+        val linked = bankAccount(admin, "Compte chèque")
+        assertEquals(pos, linked["positionId"].asLong())
+        assertEquals(true, linked["canReconcile"].asBoolean())
+    }
+
+    @Test
+    fun `create an account without a position from the bank`() {
+        val admin = newWorkspace()
+        connect(admin)
+        val holder = get(admin, "/api/v1/workspace/holders").first()["holderId"].asLong()
+        val created = post(admin, "/api/v1/bank-sync/accounts/${bankAccount(admin, "PEA DUPONT")["externalAccountId"].asLong()}/create", mapOf(
+            "holderId" to holder, "name" to "PEA Bourso", "accountTypeId" to listId(admin, "ACCOUNT_TYPE", "PEA"), "withoutAsset" to true,
+        ))
+        assertTrue(created["positionId"]?.isNull ?: true)
+        assertEquals(0, get(admin, "/api/v1/accounts/${created["accountId"].asLong()}/positions").size())
+        assertEquals(created["accountId"].asLong(), bankAccount(admin, "PEA DUPONT")["accountId"].asLong())
     }
 
     @Test

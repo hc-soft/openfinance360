@@ -42,9 +42,13 @@ class FakeBrowser(LoginBrowser, StatesMixin):
             p = PartyIdentity()
             p.full_name, p.role = name, role
             a.party.party_identities.append(p)
-        return [a]
+        broken = Account()
+        broken.id, broken.label, broken.type, broken.currency, broken.balance = "PEA1", "PEA", AccountType.PEA, "EUR", Decimal("2100")
+        return [broken, a]
 
     def history(self, account):
+        if account.id == "PEA1":
+            raise AttributeError("page not read")
         for d, amount, label in ((date(2026, 12, 10), "150", "VIR SEPA"), (date(2026, 11, 2), "1000", "VIR"), (date(2026, 1, 1), "5", "OLD")):
             t = Transaction()
             t.id, t.date, t.rdate, t.vdate, t.amount, t.label, t.raw = None, d, d, d, Decimal(amount), label, label

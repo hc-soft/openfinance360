@@ -10,6 +10,14 @@ data class RunCounts(val read: Int, val created: Int, val linked: Int) {
     val skipped get() = (read - created - linked).coerceAtLeast(0)
 }
 
+/** Lines known by their identity only (fingerprint, or institution id and amount), never by a resembling amount or date. */
+class KnownLines(lines: List<ExistingLine>) {
+    private val hashes = lines.mapNotNull { it.importHash }.toSet()
+    private val ids = lines.filter { it.externalId != null }.groupBy { it.externalId }
+    fun has(line: IncomingLine, hash: String): Boolean =
+        hash in hashes || (line.externalId != null && ids[line.externalId].orEmpty().any { it.amount.compareTo(line.amount) == 0 })
+}
+
 /**
  * Bank synchronisation bookkeeping shared by file imports and, later, bank connectors: the log of runs,
  * the operations already on a position, and the institution accounts recognised in files.
@@ -22,6 +30,18 @@ class SyncLog(private val jdbc: JdbcClient) {
             .args(ws.workspaceId, positionId)
             .query { rs, _ -> ExistingLine(rs.getLong(1), rs.getObject(2, java.time.LocalDate::class.java), rs.getBigDecimal(3), rs.getString(4), rs.getString(5)) }
             .list()
+
+    /** Bank lines already recorded on the other positions of the position's account. */
+    fun knownElsewhere(ws: Ws, positionId: Long): KnownLines =
+        KnownLines(
+            jdbc.sql(
+                """select o.operation_id, o.operation_date, o.amount, o.external_id, o.import_hash from operation o
+                   join position p on p.position_id = o.position_id join position self on self.account_id = p.account_id
+                   where o.workspace_id = ? and self.position_id = ? and p.position_id <> ? and (o.external_id is not null or o.import_hash is not null)""",
+            ).args(ws.workspaceId, positionId, positionId)
+                .query { rs, _ -> ExistingLine(rs.getLong(1), rs.getObject(2, java.time.LocalDate::class.java), rs.getBigDecimal(3), rs.getString(4), rs.getString(5)) }
+                .list(),
+        )
 
     /** Records a file import and returns its id. */
     fun fileRun(ws: Ws, positionId: Long, fileName: String, counts: RunCounts): Long =

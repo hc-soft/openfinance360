@@ -37,6 +37,8 @@ data class WoobAccount(
     /** owner, co-owner or attorney: the login's relationship to the account. */
     val ownership: String? = null,
     val openingDate: LocalDate? = null,
+    /** Why its history could not be read; the other accounts are not affected. */
+    val error: String? = null,
 )
 
 /** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
@@ -128,6 +130,7 @@ class HttpWoobBridge(props: AppProperties, private val mapper: ObjectMapper) : W
                     },
                     a["iban"].text(), a["number"].text(), a["owner"].text(), a["ownership"].text(),
                     a["openingDate"].text()?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                    a["error"].text(),
                 )
             }.orEmpty(),
             r["state"]?.takeIf { !it.isNull && !it.isMissingNode }?.let { mapper.writeValueAsString(it) },

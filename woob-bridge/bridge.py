@@ -143,6 +143,41 @@ def module_fields(name: str) -> list[dict]:
     return fields
 
 
+def fix_boursorama(backend: Any) -> None:
+    """
+    History of a PEA: the module reads the page's BRS_CONFIG for the user hash, but the page class of the PEA
+    (SavingMarketPage) has no such method, so it raised AttributeError and the whole sync failed. The hash only
+    serves to open the detail of transactions that have an id, which that page never gives: an empty one will do.
+    Still in Woob's master on 2026-12-23; does nothing once the class has the method.
+    """
+    page = getattr(sys.modules.get(type(backend).BROWSER.__module__), "SavingMarketPage", None)
+    if page is not None and not hasattr(page, "get_json_config"):
+        page.get_json_config = lambda self: {"USER_HASH": ""}
+
+
+FIXES = {"boursorama": fix_boursorama}
+
+
+def _history(backend: Any, account: Any, since: date | None, transaction_type: Any) -> list[dict]:
+    txs = []
+    for t in backend.iter_history(account):
+        d = t.date if isinstance(t.date, (date, datetime)) else t.rdate
+        if d is None:
+            continue
+        if since and _date(d) < since.isoformat():
+            break  # Woob lists the history newest first
+        txs.append({
+            "id": _str(getattr(t, "id", None)),
+            "date": _date(d),
+            "valueDate": _date(getattr(t, "vdate", None)),
+            "amount": _num(t.amount),
+            "label": _str(t.label) or _str(getattr(t, "raw", None)),
+            "raw": _str(getattr(t, "raw", None)),
+            "type": _enum(getattr(t, "type", None), transaction_type),
+        })
+    return [t for t in txs if t["amount"] is not None]
+
+
 def fetch(req: dict) -> dict:
     """Signs in and returns the accounts, with the history since `since` for the ids in `accounts`."""
     import requests
@@ -166,6 +201,14 @@ def fetch(req: dict) -> dict:
     storage = MemoryStorage(req.get("state"))
     storage.name = name
     backend = _woob().build_backend(name, params, storage=storage, name=name)
+    if name in FIXES:
+        FIXES[name](backend)
+    # Errors about the sign-in or the bank's website as a whole: they stop the call, whatever the account.
+    global_errors = (
+        ActionNeeded, AppValidation, AppValidationCancelled, AppValidationExpired, BrowserIncorrectPassword, BrowserPasswordExpired,
+        BrowserQuestion, BrowserUnavailable, DecoupledValidation, NeedInteractive,
+        requests.exceptions.ConnectionError, requests.exceptions.Timeout,
+    )
     result: dict
     try:
         accounts = []
@@ -183,25 +226,16 @@ def fetch(req: dict) -> dict:
                 "ownership": _str(getattr(a, "ownership", None)),
                 "openingDate": _date(getattr(a, "opening_date", None)),
                 "transactions": None,
+                "error": None,
             }
             if a.id in wanted:
-                txs = []
-                for t in backend.iter_history(a):
-                    d = t.date if isinstance(t.date, (date, datetime)) else t.rdate
-                    if d is None:
-                        continue
-                    if since and _date(d) < since.isoformat():
-                        break  # Woob lists the history newest first
-                    txs.append({
-                        "id": _str(getattr(t, "id", None)),
-                        "date": _date(d),
-                        "valueDate": _date(getattr(t, "vdate", None)),
-                        "amount": _num(t.amount),
-                        "label": _str(t.label) or _str(getattr(t, "raw", None)),
-                        "raw": _str(getattr(t, "raw", None)),
-                        "type": _enum(getattr(t, "type", None), TransactionType),
-                    })
-                acc["transactions"] = [t for t in txs if t["amount"] is not None]
+                try:
+                    acc["transactions"] = _history(backend, a, since, TransactionType)
+                except global_errors:
+                    raise
+                except Exception as e:  # the page of this account is not read well: the others still are
+                    log.warning("Module %s, history of an account failed: %s", name, traceback.format_exc())
+                    acc["error"] = f"{type(e).__name__}: {e}"[:300]
             accounts.append(acc)
         result = {"status": "OK", "accounts": accounts}
     except AppValidation as e:

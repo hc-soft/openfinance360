@@ -54,8 +54,8 @@ class BankDetailsService(private val jdbc: JdbcClient, private val accounts: Acc
             .query { rs, _ -> rs.getString(1) to rs.getString(2) }.single()
         if (iban != null) return AccountBankDetails(iban, bic, listOf(BankDetails(BankDetailsSource.MANUAL, iban, bic, account.holderName, null)))
         val fromBank = jdbc.sql(
-            """select e.iban, e.owner_name, e.label from external_account e join position p on p.position_id = e.position_id
-               where e.workspace_id = ? and p.account_id = ? and not e.ignored and e.iban is not null order by e.label, e.external_account_id""",
+            """select e.iban, e.owner_name, e.label from external_account e left join position p on p.position_id = e.position_id
+               where e.workspace_id = ? and coalesce(e.account_id, p.account_id) = ? and not e.ignored and e.iban is not null order by e.label, e.external_account_id""",
         ).args(ws.workspaceId, accountId).query { rs, _ -> Triple(rs.getString(1), rs.getString(2), rs.getString(3)) }.list()
             // A bank may send a masked or partial number: not something to give to anyone.
             .mapNotNull { (raw, owner, label) ->

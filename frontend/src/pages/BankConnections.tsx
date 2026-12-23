@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Asset, BankConnection, BankSyncStatus, ExternalAccount, Holder, Position, SyncResult, SyncRun, WoobField, WoobModule } from '../api/types'
+import type { AccountWithFigures, Asset, BankConnection, BankSyncStatus, ExternalAccount, Holder, Position, SyncResult, SyncRun, WoobField, WoobModule } from '../api/types'
 import { useBankIdentity } from '../components/Forms'
 import { Collapsible, Confirm, ErrorBox, Field, FormActions, Loading, Modal, Money } from '../components/Ui'
 import { useApp } from '../lib/app'
@@ -13,9 +13,9 @@ const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR
 
 /** Remembers in the browser that the bank accounts not synchronised are hidden. */
 const HIDE_KEY = 'of360.bankHideUnsynced'
-const isSynced = (a: ExternalAccount) => a.positionId != null && !a.ignored
+const isSynced = (a: ExternalAccount) => a.accountId != null && !a.ignored
 
-/** Bank connections through Woob: login, codes asked by the bank, account to position links, sync and the import log. */
+/** Bank connections through Woob: login, codes asked by the bank, bank account to account links, sync and the import log. */
 export default function BankConnections() {
   const app = useApp()
   const { t } = useTranslation()
@@ -23,6 +23,7 @@ export default function BankConnections() {
   const connections = useGet<BankConnection[]>('/bank-sync/connections')
   const runs = useGet<SyncRun[]>('/bank-sync/runs?limit=20')
   const positions = useGet<Position[]>('/positions')
+  const accounts = useGet<AccountWithFigures[]>('/accounts')
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<BankConnection | null>(null)
   const [removing, setRemoving] = useState<BankConnection | null>(null)
@@ -32,7 +33,8 @@ export default function BankConnections() {
   const [result, setResult] = useState<SyncResult | null>(null)
   const sync = useWrite((v: { id: number; answers?: Record<string, string> }) => api<SyncResult>('POST', `/bank-sync/connections/${v.id}/sync`, { answers: v.answers ?? {} }),
     (r) => setResult(r.prompt ? null : r))
-  const link = useWrite((v: { id: number; positionId: number | null; ignored: boolean }) => api('PUT', `/bank-sync/accounts/${v.id}`, { positionId: v.positionId, ignored: v.ignored }))
+  const link = useWrite((v: { id: number; accountId: number | null; positionId: number | null; ignored: boolean }) =>
+    api('PUT', `/bank-sync/accounts/${v.id}`, { accountId: v.accountId, positionId: v.positionId, ignored: v.ignored }))
   const remove = useWrite((id: number) => api('DELETE', `/bank-sync/connections/${id}`), () => setRemoving(null))
   const reconcile = useWrite((id: number) => api('POST', `/bank-sync/accounts/${id}/reconcile`))
   const gap = (a: ExternalAccount) => (a.lastBalance != null && a.appBalance != null ? Number(a.lastBalance) - Number(a.appBalance) : 0)
@@ -40,7 +42,7 @@ export default function BankConnections() {
     const p = positions.data?.find((x) => x.positionId === id)
     return p ? `${p.accountName} › ${p.assetCode}` : ''
   }
-  const openPositions = (positions.data ?? []).filter((p) => !p.closed)
+  const openAccounts = (accounts.data ?? []).map((x) => x.account).filter((x) => !x.closed || connections.data?.some((c) => c.accounts.some((a) => a.accountId === x.accountId)))
   const configured = status.data?.woobConfigured
   const identity = useBankIdentity()
 
@@ -93,7 +95,7 @@ export default function BankConnections() {
           {c.status === 'TO_RENEW' && <div className="alert warn" style={{ margin: '0 1rem 1rem' }}>{t('bank.needsYou')}</div>}
           {shown.length > 0 && (
             <table className="data">
-              <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('bank.kind')}</th><th>{t('bank.bankBalance')}</th><th className="left">{t('bank.position')}</th><th>{t('bank.ignore')}</th></tr></thead>
+              <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('bank.kind')}</th><th>{t('bank.bankBalance')}</th><th className="left">{t('bank.appAccount')}</th><th>{t('bank.ignore')}</th></tr></thead>
               <tbody>
                 {shown.map((a) => (
                   <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
@@ -101,22 +103,26 @@ export default function BankConnections() {
                     <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
                     <td className="num">
                       {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
-                      {a.positionId != null && Math.abs(gap(a)) >= 0.01 && (
-                        <div className="small loss">
-                          {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />{' '}
-                          <Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button>
+                      {a.accountId != null && Math.abs(gap(a)) >= 0.01 && (
+                        <div className={`small ${a.canReconcile ? 'loss' : 'muted'}`}>
+                          {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />
+                          {a.canReconcile && <>{' '}<Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button></>}
                         </div>
                       )}
                     </td>
                     <td className="left">
-                      <select aria-label={t('bank.position')} value={a.positionId ?? ''} disabled={a.ignored}
-                        onChange={(e) => link.mutate({ id: a.externalAccountId, positionId: e.target.value ? Number(e.target.value) : null, ignored: a.ignored })}>
+                      <select aria-label={t('bank.appAccount')} value={a.accountId ?? ''} disabled={a.ignored || link.isPending}
+                        onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: e.target.value ? Number(e.target.value) : null, positionId: null, ignored: a.ignored })}>
                         <option value="">{t('bank.notLinked')}</option>
-                        {openPositions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
+                        {openAccounts.map((x) => <option key={x.accountId} value={x.accountId}>{x.name} · {x.holderName}</option>)}
                       </select>
-                      {a.positionId == null && !a.ignored && <Button icon="plus" small ghost onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</Button>}
+                      {a.accountId == null && !a.ignored && <Button icon="plus" small ghost onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</Button>}
+                      {isSynced(a) && (
+                        <RecordedOn account={a} positions={(positions.data ?? []).filter((p) => p.accountId === a.accountId)} disabled={link.isPending}
+                          onChange={(positionId) => link.mutate({ id: a.externalAccountId, accountId: a.accountId!, positionId, ignored: a.ignored })} />
+                      )}
                     </td>
-                    <td><input type="checkbox" aria-label={t('bank.ignore')} checked={a.ignored} onChange={(e) => link.mutate({ id: a.externalAccountId, positionId: a.positionId, ignored: e.target.checked })} /></td>
+                    <td><input type="checkbox" aria-label={t('bank.ignore')} checked={a.ignored} onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: a.accountId ?? null, positionId: a.positionId ?? null, ignored: e.target.checked })} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -156,6 +162,26 @@ export default function BankConnections() {
       </Modal>
       {removing && <Confirm text={t('bank.confirmDelete', { name: removing.name })} onConfirm={() => remove.mutate(removing.bankConnectionId)} onClose={() => setRemoving(null)} />}
     </>
+  )
+}
+
+/**
+ * Where the transactions of a linked bank account go. Nothing to choose when the account comes down to one balance
+ * position; otherwise only its balance is followed, unless a balance position (euro fund, cash) is chosen.
+ */
+function RecordedOn({ account, positions, disabled, onChange }: { account: ExternalAccount; positions: Position[]; disabled: boolean; onChange: (positionId: number | null) => void }) {
+  const { t } = useTranslation()
+  if (account.canReconcile) return null
+  const choices = positions.filter((p) => p.positionId === account.positionId || (!p.closed && p.valuationMode === 'BALANCE'))
+  if (choices.length === 0) return <div className="small muted">{t('bank.balanceOnly')}</div>
+  return (
+    <label className="small muted" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }} title={t('bank.recordedOnHint')}>
+      <span style={{ whiteSpace: 'nowrap' }}>{t('bank.recordedOn')}</span>
+      <select value={account.positionId ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}>
+        <option value="">{t('bank.balanceOnly')}</option>
+        {choices.map((p) => <option key={p.positionId} value={p.positionId}>{p.assetName}</option>)}
+      </select>
+    </label>
   )
 }
 
@@ -231,6 +257,10 @@ function ConnectForm({ connection, onDone }: { connection?: BankConnection; onDo
   )
 }
 
+/** Bank account types whose account usually holds several positions, added by hand afterwards. */
+const SEVERAL_POSITIONS = ['LIFE_INSURANCE', 'CAPITALISATION', 'PEA', 'MARKET', 'PEE', 'PERCO', 'RSP', 'PER', 'PERP', 'MADELIN', 'ARTICLE_83']
+const NO_ASSET = -1
+
 /** Creates the app's account and its asset (or reuses an asset, e.g. the shared Livret A) for a bank account, then links them. */
 function CreateAccountForm({ connection, account, onDone }: { connection: BankConnection; account: ExternalAccount; onDone: () => void }) {
   const app = useApp()
@@ -240,7 +270,7 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
   const byCode = (type: string, code: string) => app.lists[type]?.find((v) => v.code === code)?.listValueId ?? app.lists[type]?.[0]?.listValueId ?? 0
   const [form, setForm] = useState({
     name: account.label ?? '', holderId: 0, accountTypeId: byCode('ACCOUNT_TYPE', account.suggestedAccountType),
-    assetId: 0, assetClassId: byCode('ASSET_CLASS', account.suggestedAssetClass),
+    assetId: SEVERAL_POSITIONS.includes(account.kind ?? '') ? NO_ASSET : 0, assetClassId: byCode('ASSET_CLASS', account.suggestedAssetClass),
   })
   const holderId = form.holderId || holders.data?.[0]?.holderId || 0
   const [history, setHistory] = useState<string>('3')
@@ -248,7 +278,7 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
   const identity = useBankIdentity()(account.identity)
   const create = useWrite(() => api('POST', `/bank-sync/accounts/${account.externalAccountId}/create`, {
     name: form.name, holderId, accountTypeId: form.accountTypeId, institution: connection.name,
-    assetId: form.assetId || null, assetClassId: form.assetId ? null : form.assetClassId,
+    assetId: form.assetId > 0 ? form.assetId : null, assetClassId: form.assetId ? null : form.assetClassId, withoutAsset: form.assetId === NO_ASSET,
     historyFrom: historyFrom(history, historyDate),
   }), onDone)
   return (
@@ -271,6 +301,7 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
       <div className="row">
         <Field label={t('bank.asset')} hint={t('bank.assetHint')}>
           <select value={form.assetId} onChange={(e) => setForm({ ...form, assetId: Number(e.target.value) })}>
+            <option value={NO_ASSET}>{t('bank.noAsset')}</option>
             <option value={0}>{t('bank.newAsset')}</option>
             {assets.data?.map((a) => <option key={a.assetId} value={a.assetId}>{a.code} · {a.name}</option>)}
           </select>
