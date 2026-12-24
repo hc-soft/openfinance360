@@ -25,6 +25,8 @@
 | 8 | 08/12/2026 | Lancement du développement et dépôt en privé | Fil de développement |
 | 9 | 08/12/2026 | Documentation : README et ce journal | `README.md`, `docs/JOURNEY.md` |
 | 10 | 09/12/2026 | Vidéo de démo de 5 minutes, testée à partir d'un seul prompt | `docs/demo/openfinance360-demo.mp4` (PR 5) |
+| 11 | 14 au 24/12/2026 | Version 0.3.0 : 47 pull requests, une petite demande à la fois | [Notes de version](https://github.com/hc-soft/openfinance360/releases/tag/v0.3.0), `CHANGELOG.md` |
+| 12 | 24/12/2026 | Nouvelle démo de 10 minutes, qui sert aussi de test | Vidéo de la 0.3.0, corrections (PR 73 à 75) |
 | … | | *Étapes suivantes à ajouter ici* | |
 
 ---
@@ -199,6 +201,56 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 1. **Une démo scriptée est un test de bout en bout** : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur. C'est comme ça que le bug du DCA est sorti.
 2. **Contrôler les chiffres, pas seulement l'affichage** : le premier total, faux de près de 100 000 €, venait d'une erreur d'unité.
 3. **L'IA demande avant l'irréversible** : réinitialiser une base est le genre d'action à faire valider, même quand le prompt le demande explicitement.
+
+---
+
+## Étape 11 · Version 0.3.0 : 47 pull requests, une petite demande à la fois
+
+**Contexte.** La 0.2.0 (14 décembre) suivait des placements. En s'en servant, Hervé veut y retrouver tout son patrimoine : immobilier, prêts, comptes courants, budget, banques. Il n'y a pas de nouvelle grande spec : la version se construit par petites demandes successives.
+
+**Ce qu'on a fait.**
+
+| Thème | Contenu | PR |
+| --- | --- | --- |
+| Patrimoine net | Biens, locations, prêts et leurs changements ; vues nette, brute et financière | 43, 47, 51 |
+| Projections | 4 scénarios, types d'actif prédéfinis, DCA par an, événements ponctuels, frais | 29, 30, 44, 45, 46, 57 |
+| Comptes courants et budget | Solde prévisionnel, catégories et ventilation, tiers, RIB, import des catégories Money | 40, 41, 42, 63, 66 |
+| Banques | Détection des doublons, connexion par Woob, solde de départ | 32, 35 à 39, 60, 72 |
+| Saisie | Clavier, calculs dans le montant, recherche de catégorie | 62 |
+| Graphiques et cours | Tendance réglable, zoom par sélection, période d'affichage | 53 à 56, 68 |
+| Tableau de bord | Tableaux personnalisés, blocs masquables, gain en % du solde moyen | 67, 69, 70, 71 |
+| Interface | Icônes, boutons toujours visibles, comptes à une seule ligne | 31, 48, 50, 58, 59, 61, 64, 65 |
+
+**Comment : la même boucle à chaque fois.**
+1. Une demande courte, sur un seul sujet, issue de l'usage réel.
+2. Claude propose, pose une question quand le choix appartient à Hervé, puis réalise sur une branche au nom lisible.
+3. Les tests automatiques et la ligne de CHANGELOG sont dans la même PR.
+4. Hervé donne son accord avant la fusion.
+5. L'essai dans l'application amène la demande suivante.
+
+**Ce que les itérations ont changé.**
+- **Un chiffre juste mais inutile** (PR 71) : le gain affichait plusieurs centaines de pour cent sur un livret en partie vidé. Il se rapporte maintenant au solde moyen, partout.
+- **Un tableau mal compris** (PR 57) : dans les projections, un cumul était lu comme un montant annuel. Le tableau montre maintenant l'année, avec le cumul en dessous.
+- **Une logique de développeur** (PR 72) : le rattachement bancaire demandait une ligne, alors qu'on pense en comptes. Il demande maintenant le compte.
+- **Un essai abandonné** (PR 35, 37 puis 38) : le premier connecteur bancaire, Enable Banking, a été retiré et remplacé par Woob.
+
+**Ce que j'en retiens.** L'IA va vite, mais c'est l'usage réel qui fait avancer le produit. Les trois premiers points n'étaient pas des erreurs de code : les tests passaient. Il fallait quelqu'un devant l'écran pour dire « ce chiffre ne me sert à rien ».
+
+---
+
+## Étape 12 · La démo de 10 minutes, qui sert aussi de test
+
+**Contexte.** La vidéo de 5 minutes montrait la première version. Hervé en demande une nouvelle, d'environ 10 minutes, avec les mêmes données fictives, en profitant de l'enregistrement pour tester l'application.
+
+**Ce qu'on a fait.**
+1. Claude ajoute aux données de l'étape 10 un compte courant fictif, pour montrer le budget, puis écrit un scénario en 7 chapitres.
+2. En le déroulant comme un utilisateur, il trouve **8 bugs**. Le plus grave : une opération saisie à une date future faisait afficher le compte à 0 €.
+3. Cette première vidéo n'est pas publiée. Hervé demande les corrections, la version 0.3.0, puis une nouvelle prise.
+4. Les bugs sont corrigés le jour même (PR 73 à 75), la 0.3.0 est publiée (PR 76), et la vidéo est réenregistrée sur cette version.
+
+**Livrables.** <!-- demo-fr --> Scripts dans `scripts/demo/` (PR 77).
+
+**Ce que j'en retiens.** Le constat de l'étape 10 se confirme : écrire une démo oblige à parcourir l'application de bout en bout, et montre ce que les tests automatiques ne voient pas.
 
 ---
 

@@ -30,7 +30,7 @@ The data and the recording are scripted: see [scripts/demo/](scripts/demo/README
 
 ## Goal
 
-This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md).
+This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md), and how each version is built [below](#how-it-is-built-with-claude).
 
 The application itself replaces a personal Excel workbook and a few Python scripts used to follow investments: accounts, operations, daily prices, interest on savings accounts, gains by period and a weekly summary e-mail. The target is a clean web application that several households can share on one server, each in its own isolated workspace.
 
@@ -129,6 +129,25 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
 - **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.
+
+### How it is built with Claude
+
+The project is also an experiment, shared for educational purposes: what does it take to build a real application with an AI? Version 0.3.0 is 47 pull requests merged between 14 and 24 December 2026, each made the same way:
+
+1. **One short request, on one subject**, usually born from using the app for real.
+2. **Claude proposes, Hervé decides**: Claude asks when a choice belongs to the user, then builds on a branch with a readable name.
+3. **Tests and a changelog line in the same pull request**: backend, frontend, end-to-end and bank bridge tests run on each one.
+4. **Nothing is merged without Hervé's approval.**
+5. **Using the result leads to the next request.**
+
+What the iterations changed:
+
+- **A correct figure can be useless** ([#71](https://github.com/hc-soft/openfinance360/pull/71)): the gain read several hundred percent on a savings account partly emptied. It is now relative to the average balance.
+- **A label can mislead** ([#57](https://github.com/hc-soft/openfinance360/pull/57)): a running total was read as a yearly amount in Projections. The table now shows the year, with the total below.
+- **An attempt can be dropped** ([#35](https://github.com/hc-soft/openfinance360/pull/35), [#38](https://github.com/hc-soft/openfinance360/pull/38)): the first bank connector, Enable Banking, was replaced by Woob.
+- **The demo is a test** ([#73](https://github.com/hc-soft/openfinance360/pull/73), [#74](https://github.com/hc-soft/openfinance360/pull/74), [#75](https://github.com/hc-soft/openfinance360/pull/75)): playing the scenario of the video revealed 8 bugs, fixed before the video was recorded again.
+
+The full story, step by step, is in [docs/JOURNEY.md](docs/JOURNEY.md) (in French).
 
 ### Roadmap
 
