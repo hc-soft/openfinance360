@@ -18,19 +18,22 @@
 
 ## Demo
 
-A 5-minute walkthrough of the app with fictitious data: dashboards and periods, accounts, adding a new asset to a PEA with a buy, adding a price, a €500 monthly DCA on two life insurance contracts, the detailed view, a custom dashboard and the lists.
+A 10-minute tour of version 0.3.0 with fictitious data, in 7 chapters: dashboard and net worth, custom dashboards, a PEA with a buy, prices and DCA, a current account with its budget, real estate and loans, projections, detailed view and settings.
 
 <p align="center">
-  <a href="https://youtu.be/Xm6M1ugZ3SA"><img src="docs/demo/demo-poster-en.png" alt="OpenFinance360 demo video, English (5 min), on YouTube" width="800"></a>
+  <a href="https://youtu.be/NI2yhCQ3sVk"><img src="docs/demo/demo-poster-0.3.0-fr.png" alt="OpenFinance360 0.3.0 demo video, in French (10 min), on YouTube" width="800"></a>
 </p>
 
-Video in English: [YouTube](https://youtu.be/Xm6M1ugZ3SA) or [MP4](docs/demo/openfinance360-demo-en.mp4) · in French: [YouTube](https://youtu.be/jDemi0ABl4g) or [MP4](docs/demo/openfinance360-demo.mp4).
+| Language | Video |
+| --- | --- |
+| French | Version 0.3.0, 10 min: [YouTube](https://youtu.be/NI2yhCQ3sVk) or [MP4](docs/demo/openfinance360-demo-0.3.0-fr.mp4) |
+| English | First version, 5 min: [YouTube](https://youtu.be/Xm6M1ugZ3SA) or [MP4](docs/demo/openfinance360-demo-en.mp4). The 0.3.0 tour in English is coming. |
 
 The data and the recording are scripted: see [scripts/demo/](scripts/demo/README.md).
 
 ## Goal
 
-This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md).
+This project was made to **learn Kotlin / Spring Boot (backend) and React (frontend) by building a real application with [Claude Code](https://claude.com/claude-code)**: specification, design, code, tests and deployment are done together with Claude. The way it was specified and designed is told in [docs/JOURNEY.md](docs/JOURNEY.md), and how each version is built [below](#how-it-is-built-with-claude).
 
 The application itself replaces a personal Excel workbook and a few Python scripts used to follow investments: accounts, operations, daily prices, interest on savings accounts, gains by period and a weekly summary e-mail. The target is a clean web application that several households can share on one server, each in its own isolated workspace.
 
@@ -46,7 +49,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
 | [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md) | Privacy policy and terms of use |
 | [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
-| [docs/demo/](docs/demo/) | Demo videos (5 min, English and French, also on YouTube: [English](https://youtu.be/Xm6M1ugZ3SA), [French](https://youtu.be/jDemi0ABl4g)) and their posters; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
+| [docs/demo/](docs/demo/) | Demo videos and their posters: [0.3.0 in French](https://youtu.be/NI2yhCQ3sVk) (10 min), [first version in English](https://youtu.be/Xm6M1ugZ3SA) (5 min); seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
 
 ## Features
 
@@ -129,6 +132,25 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Save and Cancel in the header of every form dialog**, next to the close button, so they stay visible in long forms.
 - **Asset types and operation categories are tabs of Lists**, with the other reference lists.
 - **Icons on every button**; in lists, the row actions (edit, delete…) are icons with a tooltip.
+
+### How it is built with Claude
+
+The project is also an experiment, shared for educational purposes: what does it take to build a real application with an AI? Version 0.3.0 is 47 pull requests merged between 14 and 24 December 2026, each made the same way:
+
+1. **One short request, on one subject**, usually born from using the app for real.
+2. **Claude proposes, Hervé decides**: Claude asks when a choice belongs to the user, then builds on a branch with a readable name.
+3. **Tests and a changelog line in the same pull request**: backend, frontend, end-to-end and bank bridge tests run on each one.
+4. **Nothing is merged without Hervé's approval.**
+5. **Using the result leads to the next request.**
+
+What the iterations changed:
+
+- **A correct figure can be useless** ([#71](https://github.com/hc-soft/openfinance360/pull/71)): the gain read several hundred percent on a savings account partly emptied. It is now relative to the average balance.
+- **A label can mislead** ([#57](https://github.com/hc-soft/openfinance360/pull/57)): a running total was read as a yearly amount in Projections. The table now shows the year, with the total below.
+- **An attempt can be dropped** ([#35](https://github.com/hc-soft/openfinance360/pull/35), [#38](https://github.com/hc-soft/openfinance360/pull/38)): the first bank connector, Enable Banking, was replaced by Woob.
+- **The demo is a test** ([#73](https://github.com/hc-soft/openfinance360/pull/73), [#74](https://github.com/hc-soft/openfinance360/pull/74), [#75](https://github.com/hc-soft/openfinance360/pull/75)): playing the scenario of the video revealed 8 bugs, fixed before the video was recorded again.
+
+The full story, step by step, is in [docs/JOURNEY.md](docs/JOURNEY.md) (in French).
 
 ### Roadmap
 
