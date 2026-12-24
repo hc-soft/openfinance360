@@ -351,6 +351,7 @@
     "unitPrice": "Stückpreis",
     "fees": "Gebühren",
     "computeHint": "Geben Sie zwei von Betrag, Menge und Stückpreis ein: der dritte Wert wird berechnet.",
+    "moreThanHeld": "Mehr als die {{quantity}} {{asset}} im Bestand: Die Position wird negativ. Prüfen Sie die Menge oder erfassen Sie die fehlenden Käufe.",
     "counterpart": "Verknüpfte Position (Bargeld, Gegenseite)",
     "balance": "Kontoauszugssaldo",
     "linked": "Verknüpfte Buchung",

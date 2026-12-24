@@ -351,6 +351,7 @@
     "unitPrice": "Prix unitaire",
     "fees": "Frais",
     "computeHint": "Saisissez deux valeurs parmi montant, quantité et prix unitaire : la troisième est calculée.",
+    "moreThanHeld": "Quantité supérieure aux {{quantity}} {{asset}} détenus : la ligne deviendra négative. Vérifiez la quantité, ou saisissez les achats manquants.",
     "counterpart": "Ligne liée (espèces, contrepartie)",
     "balance": "Solde du relevé",
     "linked": "Opération liée",

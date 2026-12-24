@@ -240,6 +240,33 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `an occurrence confirmed twice is recorded once`() {
+        val admin = newWorkspace()
+        val fund = position(admin, account(admin, "AV"), "FE", "EURO_FUND", "DAILY")
+        val due = LocalDate.now().minusDays(1)
+        val template = post(admin, "/api/v1/recurring", mapOf(
+            "positionId" to fund, "operationTypeId" to listId(admin, "OPERATION_TYPE", "DEPOSIT"), "amount" to "90",
+            "frequency" to "MONTHLY", "nextDate" to due.toString(),
+        ), 201)["recurringTemplateId"].asLong()
+        val statuses = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        // The refused requests fail the helper's status check.
+        (1..4).map { Thread { statuses += runCatching { post(admin, "/api/v1/recurring/$template/confirm", mapOf("occurrence" to due.toString()), 201) }.isSuccess } }
+            .onEach { it.start() }.forEach { it.join() }
+        assertEquals(1, statuses.count { it })
+        assertEquals(1, get(admin, "/api/v1/operations?positionId=$fund").size())
+        post(admin, "/api/v1/recurring/$template/confirm", mapOf("occurrence" to due.toString()), 409)
+    }
+
+    @Test
+    fun `pending recompute until the queue is processed`() {
+        val admin = newWorkspace()
+        op(admin, position(admin, account(admin, "Compte", "SAVINGS"), "CC", "SAVINGS"), "2026-01-05", "DEPOSIT", "10")
+        assertEquals(1, get(admin, "/api/v1/history/pending")["pending"].asInt())
+        history.processQueue()
+        assertEquals(0, get(admin, "/api/v1/history/pending")["pending"].asInt())
+    }
+
+    @Test
     fun `confirming a recurring deposit on a euro fund records no units`() {
         val admin = newWorkspace()
         val fund = position(admin, account(admin, "AV"), "FE", "EURO_FUND", "DAILY")

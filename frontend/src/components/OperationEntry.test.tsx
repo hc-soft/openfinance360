@@ -103,3 +103,20 @@ describe('OperationForm by keyboard', () => {
     expect(posted()[0].splits).toEqual([{ categoryId: 2, amount: 60, memo: null }, { categoryId: 4, amount: 40, memo: null }])
   })
 })
+
+describe('units sold', () => {
+  const shares = { positionId: 8, accountName: 'PEA', assetCode: 'TTE', valuationMode: 'MARKET_PRICE', currency: 'EUR', categoriesEnabled: false } as Position
+  it('warns above the quantity held', async () => {
+    api.mockImplementation(async (_: string, path: string) => (path === '/positions/8' ? { summary: { quantity: '244' } } : []))
+    render(<QueryClientProvider client={new QueryClient()}><OperationForm positions={[shares]} positionId={8} onDone={vi.fn()} /></QueryClientProvider>)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Type'), 'WITHDRAWAL')
+    await user.type(screen.getByLabelText('Quantity'), '244')
+    await waitFor(() => expect(api).toHaveBeenCalledWith('GET', '/positions/8'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    await user.type(screen.getByLabelText('Quantity'), '0')
+    expect(await screen.findByRole('alert')).toHaveTextContent('244 TTE')
+    await user.click(screen.getByRole('button', { name: /In/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+})

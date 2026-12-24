@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api, download } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
@@ -36,9 +36,18 @@ export function DueTemplates({ positionIds }: { positionIds?: number[] }) {
   const [open, setOpen] = useState<number | null>(null)
   const [units, setUnits] = useState({ quantity: '', unitPrice: '' })
   const confirm = useWrite(
-    (id: number) => api('POST', `/recurring/${id}/confirm`, id === open ? { quantity: units.quantity ? Number(units.quantity) : null, unitPrice: units.unitPrice ? Number(units.unitPrice) : null } : {}),
+    // The occurrence tells the server which date is confirmed: a second request for the same one is refused.
+    ({ recurringTemplateId: id, nextDate }: RecurringTemplate) => api('POST', `/recurring/${id}/confirm`, { occurrence: nextDate, ...(id === open ? { quantity: units.quantity ? Number(units.quantity) : null, unitPrice: units.unitPrice ? Number(units.unitPrice) : null } : {}) }),
     () => { setOpen(null); setUnits({ quantity: '', unitPrice: '' }) },
   )
+  // Sent and not refused: the button stays off until the list comes back with the next date, so a double click counts once.
+  const sent = useRef(new Set<string>())
+  const occurrence = (r: RecurringTemplate) => `${r.recurringTemplateId}:${r.nextDate}`
+  const send = (r: RecurringTemplate) => {
+    if (sent.current.has(occurrence(r))) return
+    sent.current.add(occurrence(r))
+    confirm.mutate(r, { onError: () => { sent.current.delete(occurrence(r)); due.refetch() } })
+  }
   const rows = (due.data ?? []).filter((r) => !positionIds || positionIds.includes(r.positionId))
   if (!rows.length) return null
   const name = (id: number) => positions.data?.find((p) => p.positionId === id)
@@ -55,10 +64,10 @@ export function DueTemplates({ positionIds }: { positionIds?: number[] }) {
             <span className="num" style={{ fontWeight: 500 }}>{app.fmt.money(r.amount, undefined, OP_DIGITS)}</span>
             {isMarket(r) && open !== r.recurringTemplateId
               ? <Button icon="check" small primary onClick={() => { setOpen(r.recurringTemplateId); setUnits({ quantity: '', unitPrice: '' }) }}>{t('ops.confirm')}</Button>
-              : open !== r.recurringTemplateId && <Button icon="check" small primary disabled={confirm.isPending} onClick={() => confirm.mutate(r.recurringTemplateId)}>{t('ops.confirm')}</Button>}
+              : open !== r.recurringTemplateId && <Button icon="check" small primary disabled={confirm.isPending || sent.current.has(occurrence(r))} onClick={() => send(r)}>{t('ops.confirm')}</Button>}
           </div>
           {open === r.recurringTemplateId && (
-            <form className="form" onSubmit={(e) => { e.preventDefault(); confirm.mutate(r.recurringTemplateId) }}>
+            <form className="form" onSubmit={(e) => { e.preventDefault(); send(r) }}>
               <p className="small muted" style={{ margin: 0 }}>{t('ops.confirmUnitsHint')}</p>
               <div className="row">
                 <Field label={t('ops.quantity')}><input type="number" step="any" min="0" value={units.quantity} onChange={(e) => setUnits({ ...units, quantity: e.target.value })} /></Field>

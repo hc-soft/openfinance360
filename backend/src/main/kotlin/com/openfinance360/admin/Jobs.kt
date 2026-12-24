@@ -18,6 +18,7 @@ import org.springframework.scheduling.config.ScheduledTaskRegistrar
 import org.springframework.scheduling.support.CronExpression
 import org.springframework.scheduling.support.CronTrigger
 import org.springframework.stereotype.Component
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -119,6 +120,15 @@ class Scheduler(
             return slot
         }
     }
+}
+
+data class PendingRecompute(val pending: Int)
+
+/** Tells the interface when the figures changed by a write are up to date. */
+@RestController
+class HistoryController(private val history: HistoryService) {
+    @GetMapping("/api/v1/history/pending")
+    fun pending(ws: Ws) = PendingRecompute(history.pending(ws.workspaceId))
 }
 
 data class RecomputeRequest(val from: LocalDate? = null)
