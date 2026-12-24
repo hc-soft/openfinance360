@@ -18,13 +18,16 @@
 
 ## Demo
 
-A 5-minute walkthrough of the app with fictitious data: dashboards and periods, accounts, adding a new asset to a PEA with a buy, adding a price, a €500 monthly DCA on two life insurance contracts, the detailed view, a custom dashboard and the lists.
+A 10-minute tour of version 0.3.0 with fictitious data, in 7 chapters: dashboard and net worth, custom dashboards, a PEA with a buy, prices and DCA, a current account with its budget, real estate and loans, projections, detailed view and settings.
 
 <p align="center">
-  <a href="https://youtu.be/Xm6M1ugZ3SA"><img src="docs/demo/demo-poster-en.png" alt="OpenFinance360 demo video, English (5 min), on YouTube" width="800"></a>
+  <a href="https://youtu.be/NI2yhCQ3sVk"><img src="docs/demo/demo-poster-0.3.0-fr.png" alt="OpenFinance360 0.3.0 demo video, in French (10 min), on YouTube" width="800"></a>
 </p>
 
-Video in English: [YouTube](https://youtu.be/Xm6M1ugZ3SA) or [MP4](docs/demo/openfinance360-demo-en.mp4) · in French: [YouTube](https://youtu.be/jDemi0ABl4g) or [MP4](docs/demo/openfinance360-demo.mp4).
+| Language | Video |
+| --- | --- |
+| French | Version 0.3.0, 10 min: [YouTube](https://youtu.be/NI2yhCQ3sVk) or [MP4](docs/demo/openfinance360-demo-0.3.0-fr.mp4) |
+| English | First version, 5 min: [YouTube](https://youtu.be/Xm6M1ugZ3SA) or [MP4](docs/demo/openfinance360-demo-en.mp4). The 0.3.0 tour in English is coming. |
 
 The data and the recording are scripted: see [scripts/demo/](scripts/demo/README.md).
 
@@ -46,7 +49,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 | [deploy/INSTALL.md](deploy/INSTALL.md) | Installation with Docker Compose, OAuth setup per provider, HTTPS, backups |
 | [PRIVACY.md](PRIVACY.md), [TERMS.md](TERMS.md) | Privacy policy and terms of use |
 | [docs/DEBUG-WINDOWS.md](docs/DEBUG-WINDOWS.md) | Running, debugging and testing on a Windows development PC |
-| [docs/demo/](docs/demo/) | Demo videos (5 min, English and French, also on YouTube: [English](https://youtu.be/Xm6M1ugZ3SA), [French](https://youtu.be/jDemi0ABl4g)) and their posters; seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
+| [docs/demo/](docs/demo/) | Demo videos and their posters: [0.3.0 in French](https://youtu.be/NI2yhCQ3sVk) (10 min), [first version in English](https://youtu.be/Xm6M1ugZ3SA) (5 min); seed and recording scripts in [scripts/demo/](scripts/demo/README.md) |
 
 ## Features
 

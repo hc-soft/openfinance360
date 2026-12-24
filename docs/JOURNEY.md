@@ -24,9 +24,9 @@
 | 7 | 08/12/2026 | Tout dans le dépôt, PR fusionnée | PR 1 fusionnée |
 | 8 | 08/12/2026 | Lancement du développement et dépôt en privé | Fil de développement |
 | 9 | 08/12/2026 | Documentation : README et ce journal | `README.md`, `docs/JOURNEY.md` |
-| 10 | 09/12/2026 | Vidéo de démo de 5 minutes, testée à partir d'un seul prompt | `docs/demo/openfinance360-demo.mp4` (PR 5) |
+| 10 | 09/12/2026 | Vidéo de démo de 5 minutes, testée à partir d'un seul prompt | [Vidéo](https://youtu.be/jDemi0ABl4g) (PR 5) |
 | 11 | 14 au 24/12/2026 | Version 0.3.0 : 47 pull requests, une petite demande à la fois | [Notes de version](https://github.com/hc-soft/openfinance360/releases/tag/v0.3.0), `CHANGELOG.md` |
-| 12 | 24/12/2026 | Nouvelle démo de 10 minutes, qui sert aussi de test | Vidéo de la 0.3.0, corrections (PR 73 à 75) |
+| 12 | 24/12/2026 | Nouvelle démo de 10 minutes, qui sert aussi de test | [Vidéo](https://youtu.be/NI2yhCQ3sVk), corrections (PR 73 à 75) |
 | … | | *Étapes suivantes à ajouter ici* | |
 
 ---
@@ -195,7 +195,7 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 
 **Le bug trouvé.** En préparant le DCA, Claude a remarqué que confirmer une échéance récurrente sur un ETF enregistre le montant **sans la quantité de parts** : la ligne afficherait alors une perte. La vidéo ne confirme donc que les échéances du fonds euro, et la correction est traitée dans un fil séparé.
 
-**Livrables.** `docs/demo/openfinance360-demo.mp4` (en ligne sur YouTube : https://youtu.be/jDemi0ABl4g), `scripts/demo/seed_demo.py` (données), `scripts/demo/record_demo.js` (vidéo), PR 5.
+**Livrables.** La vidéo d'origine (https://youtu.be/jDemi0ABl4g), remplacée depuis par celle de l'étape 12, `scripts/demo/seed_demo.py` (données), `scripts/demo/record_demo.js` (vidéo), PR 5.
 
 **Ce que j'en retiens.**
 1. **Une démo scriptée est un test de bout en bout** : elle se rejoue à l'identique après chaque version, et l'écrire oblige à parcourir l'application comme un utilisateur. C'est comme ça que le bug du DCA est sorti.
@@ -248,7 +248,7 @@ La règle « ne doit pas ressembler à de l'IA » a été écrite noir sur blanc
 3. Cette première vidéo n'est pas publiée. Hervé demande les corrections, la version 0.3.0, puis une nouvelle prise.
 4. Les bugs sont corrigés le jour même (PR 73 à 75), la 0.3.0 est publiée (PR 76), et la vidéo est réenregistrée sur cette version.
 
-**Livrables.** <!-- demo-fr --> Scripts dans `scripts/demo/` (PR 77).
+**Livrables.** `docs/demo/openfinance360-demo-0.3.0-fr.mp4` (en ligne sur YouTube : https://youtu.be/NI2yhCQ3sVk), scripts dans `scripts/demo/` (PR 77).
 
 **Ce que j'en retiens.** Le constat de l'étape 10 se confirme : écrire une démo oblige à parcourir l'application de bout en bout, et montre ce que les tests automatiques ne voient pas.
 
@@ -290,4 +290,4 @@ Jalons prévus par la spec (§7) :
 5. **Écrire ce qu'on ne veut pas** (« ne doit pas ressembler à de l'IA ») est aussi utile que ce qu'on veut.
 6. **Garder la main** : sauvegardes avant correction, vérification des affirmations de l'IA, les actions sensibles (visibilité du dépôt, fusion) restent validées par l'humain.
 
-**Visuels possibles** : la vidéo de démo de 5 minutes (`docs/demo/`), capture de la revue de préparation, tableau des décisions, maquette du tableau de bord, planche des 4 logos, diagramme d'architecture du README.
+**Visuels possibles** : la vidéo de démo (`docs/demo/`), capture de la revue de préparation, tableau des décisions, maquette du tableau de bord, planche des 4 logos, diagramme d'architecture du README.
