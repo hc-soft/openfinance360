@@ -50,12 +50,16 @@ class HistoryService(
     fun summary(workspaceId: Long, p: Position, asOf: LocalDate = today(workspaceId)): PositionSummary =
         PositionCalculator.summary(input(workspaceId, p), asOf)
 
-    /** Recomputes one position from [from] (null = from its first operation) to today. */
+    /**
+     * Recomputes one position from [from] (null = from its first operation) to today. After a change dated in the
+     * future, today is recomputed: no rows at all must only mean that nothing happened up to today.
+     */
     fun recompute(workspaceId: Long, positionId: Long, from: LocalDate?) {
         val p = runCatching { positions.find(workspaceId, positionId) }.getOrNull() ?: return
         val to = today(workspaceId)
-        val rows = PositionCalculator.daily(input(workspaceId, p), from, to)
-        val deleteFrom = if (rows.isEmpty()) null else from
+        val start = from?.let { minOf(it, to) }
+        val rows = PositionCalculator.daily(input(workspaceId, p), start, to)
+        val deleteFrom = if (rows.isEmpty()) null else start
         tx.executeWithoutResult {
             jdbc.sql("delete from daily_position_value where position_id = ? and (?::date is null or value_date >= ?)")
                 .args(positionId, deleteFrom, deleteFrom).update()

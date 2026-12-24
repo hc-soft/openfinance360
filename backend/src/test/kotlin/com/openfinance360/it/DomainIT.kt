@@ -36,6 +36,43 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `an operation or a price dated in the future keeps the history up to today`() {
+        val admin = newWorkspace()
+        val current = position(admin, account(admin, "Compte", "SAVINGS"), "CC", "SAVINGS")
+        val etf = position(admin, account(admin, "PEA", "PEA"), "WORLD", "ETF_EQUITY")
+        val etfAsset = get(admin, "/api/v1/positions/$etf")["position"]["assetId"].asLong()
+        val start = LocalDate.now().minusDays(10)
+        op(admin, current, start.toString(), "DEPOSIT", "1000")
+        op(admin, etf, start.toString(), "DEPOSIT", "500", "5")
+        history.processQueue()
+        fun points() = get(admin, "/api/v1/dashboard/global?period=ALL").let { it["series"].size() to dec(it["summary"]["value"]) }
+        val before = points()
+        assertEquals(BigDecimal("1500").stripTrailingZeros(), before.second)
+
+        val later = LocalDate.now().plusDays(20).toString()
+        val planned = op(admin, current, later, "WITHDRAWAL", "-50")[0]["operationId"].asLong()
+        post(admin, "/api/v1/prices", mapOf("assetId" to etfAsset, "priceDate" to later, "price" to "200"), 201)
+        history.processQueue()
+        assertEquals(before, points())
+
+        delete(admin, "/api/v1/operations/$planned")
+        history.processQueue()
+        assertEquals(before, points())
+    }
+
+    @Test
+    fun `deleting the only past operation clears the history, a planned one left or not`() {
+        val admin = newWorkspace()
+        val current = position(admin, account(admin, "Compte", "SAVINGS"), "CC", "SAVINGS")
+        val past = op(admin, current, LocalDate.now().minusDays(10).toString(), "DEPOSIT", "1000")[0]["operationId"].asLong()
+        op(admin, current, LocalDate.now().plusDays(10).toString(), "DEPOSIT", "20")
+        history.processQueue()
+        delete(admin, "/api/v1/operations/$past")
+        history.processQueue()
+        assertEquals(0, dec(get(admin, "/api/v1/dashboard/summary?period=ALL")["value"]).signum())
+    }
+
+    @Test
     fun `gain percentages are on the average balance, the same everywhere`() {
         val admin = newWorkspace()
         val acc = account(admin, "Livret", "SAVINGS")

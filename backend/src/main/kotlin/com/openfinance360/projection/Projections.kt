@@ -506,9 +506,11 @@ class ProjectionService(
                     assetRates[pos.assetId].orEmpty().map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) } +
                     type?.let { typeRates[it.id] }.orEmpty().map { RateStep(it.effectiveDate, it.endDate, it.annualRate.toDouble()) })
             } else emptyList()
+            // The value already includes the estimated interest: it is taken out of the capital, not added again.
+            val accrued = if (kind == ProjectionKind.RATE) line.accruedInterestNet.toDouble() else 0.0
             ProjectedPosition(
-                pos.positionId, pos.assetClassId.toString(), kind, line.value.toDouble(),
-                accrued = if (kind == ProjectionKind.RATE) line.accruedInterestNet.toDouble() else 0.0,
+                pos.positionId, pos.assetClassId.toString(), kind, line.value.toDouble() - accrued,
+                accrued = accrued,
                 steps = steps,
                 growth = (s?.growth() ?: ScenarioValues.NONE).orElse(type?.values?.growth() ?: ScenarioValues.NONE).orElse(d.growth),
                 yield = (s?.yield() ?: ScenarioValues.NONE).orElse(type?.values?.yield() ?: ScenarioValues.NONE).orElse(d.yield),
