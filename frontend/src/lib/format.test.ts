@@ -11,16 +11,23 @@ describe('makeFmt', () => {
   })
 
   it('signs gains with an arrow and a sign, never colour alone', () => {
-    expect(en.signedMoney(30)).toBe('▲ +€30')
-    expect(en.signedMoney(-30)).toBe('▼ −€30')
+    expect(en.signedMoney(30)).toBe('▲\u00a0+€30')
+    expect(en.signedMoney(-30)).toBe('▼\u00a0−€30')
     expect(en.signedMoney(0)).toBe('€0')
     expect(en.signedMoney(-30, 'EUR', 0, false)).toBe('−€30')
   })
 
   it('keeps the cents for operation amounts', () => {
-    expect(en.signedMoney('-1234.5600', 'EUR', OP_DIGITS)).toBe('▼ −€1,234.56')
+    expect(en.signedMoney('-1234.5600', 'EUR', OP_DIGITS)).toBe('▼\u00a0−€1,234.56')
     expect(en.money('0.0700', 'EUR', OP_DIGITS)).toBe('€0.07')
     expect(en.number('12.345678', UNIT_PRICE_DIGITS)).toBe('12.345678')
+  })
+
+  it('writes negative amounts with the minus sign, prices with at least two decimals', () => {
+    expect(fr.money(-1234).replace(/\s/g, ' ')).toBe('−1 234 €')
+    expect(en.compact(-7500)).toBe('−7.5K')
+    expect(en.price('34.1')).toBe('34.10')
+    expect(en.price('34.12345')).toBe('34.1235')
   })
 
   it('formats percentages with two decimals', () => {
@@ -32,7 +39,7 @@ describe('makeFmt', () => {
   it('masks amounts but not percentages in privacy mode', () => {
     const hidden = makeFmt('en', 'EUR', true)
     expect(hidden.money(1000)).toBe('•••')
-    expect(hidden.signedMoney(5)).toBe('▲ •••')
+    expect(hidden.signedMoney(5)).toBe('▲\u00a0•••')
     expect(hidden.pct(0.1)).toBe('+10.00%')
   })
 })

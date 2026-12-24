@@ -160,7 +160,7 @@ export function GainsStrip({ d }: { d: GlobalDashboard }) {
             <div key={p}>
               <p className="k">{label}</p>
               <p className={`v num ${tone(g?.gain)}`}>{fmt.signedMoney(g?.gain)}</p>
-              <p className={`small num ${tone(g?.twr)}`}>{fmt.pct(g?.twr)}</p>
+              <p className={`small num ${tone(g?.pct)}`} title={t('dash.periodGainPctHint')}>{fmt.pct(g?.pct)}</p>
               <HideButton row id={key} label={label} />
             </div>
           )

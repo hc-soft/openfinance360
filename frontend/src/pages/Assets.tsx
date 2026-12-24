@@ -50,7 +50,7 @@ export default function Assets() {
                   <td className="left">{a.assetTypeId ? <Link to={`/lists/asset-types?open=${a.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{a.assetTypeName}</Link> : <span className="muted">—</span>}</td>
                   <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
                   <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
-                  <td>{a.lastPrice != null ? `${app.fmt.number(a.lastPrice, 4)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
+                  <td>{a.lastPrice != null ? `${app.fmt.price(a.lastPrice)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
                   <PriceChangeCell change={changeOf.get(a.assetId)} />
                   <td className="muted">{a.positionCount}</td>
                 </tr>
@@ -69,7 +69,7 @@ export default function Assets() {
 function PriceChangeCell({ change: c }: { change?: PriceChange }) {
   const app = useApp()
   if (c?.change == null) return <td className="muted">—</td>
-  return <td className={tone(c.change)}>{app.fmt.pct(c.change)}<span className="sub">{app.fmt.number(c.startPrice, 4)} · {app.fmt.date(c.startDate, 'short')}</span></td>
+  return <td className={tone(c.change)}>{app.fmt.pct(c.change)}<span className="sub">{app.fmt.price(c.startPrice)} · {app.fmt.date(c.startDate, 'short')}</span></td>
 }
 
 /** All prices with filters (asset, ISIN, key, source, dates). */
@@ -96,7 +96,7 @@ function PriceHistory() {
         <tbody>
           {(q.data ?? []).map((p) => (
             <tr key={p.assetPriceId}>
-              <td>{app.fmt.date(p.priceDate, 'short')}</td><td className="left">{p.assetCode}</td><td>{app.fmt.number(p.price, 4)}</td>
+              <td>{app.fmt.date(p.priceDate, 'short')}</td><td className="left">{p.assetCode}</td><td>{app.fmt.price(p.price)}</td>
               <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
             </tr>
           ))}
