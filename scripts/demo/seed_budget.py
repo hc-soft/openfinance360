@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Add a fictitious current account with a budget to a workspace seeded by seed_demo.py (French data).
+"""Add a fictitious current account with a budget to a workspace seeded by seed_demo.py.
 
 Shows what the first demo data does not have: payees, budget categories and splits, a planned
 operation (forecast balance), bank details, and the purpose / risk categories of the assets.
 
-    python3 scripts/demo/seed_budget.py [--url http://localhost:8080] [--email demo@example.com]
+    python3 scripts/demo/seed_budget.py [--url http://localhost:8080] [--email demo@example.com] [--lang en]
 """
 import argparse
 import random
@@ -16,6 +16,7 @@ p = argparse.ArgumentParser()
 p.add_argument("--url", default="http://localhost:8080")
 p.add_argument("--email", default="demo@example.com")
 p.add_argument("--name", default="Demo")
+p.add_argument("--lang", default="fr", choices=["fr", "en"], help="Language of the data, the same as for seed_demo.py")
 p.add_argument("--today", default=date.today().isoformat())
 args = p.parse_args()
 TODAY = date.fromisoformat(args.today)
@@ -36,7 +37,28 @@ def call(method, path, body=None):
     return r.json() if r.content else None
 
 
-ACCOUNT = "Compte courant"
+ENGLISH = {
+    "Compte courant": "Current account", "Alimentation": "Food", "Courses": "Groceries", "Restaurant": "Restaurant",
+    "Logement": "Home", "Prêt immobilier": "Mortgage", "Énergie": "Energy", "Internet et mobile": "Internet and mobile",
+    "Entretien": "Upkeep", "Transports": "Transport", "Carburant": "Fuel", "Train": "Train",
+    "Crédit auto": "Car loan", "Loisirs": "Leisure", "Sorties": "Outings", "Livres et jeux": "Books and games",
+    "Vacances": "Holidays", "Santé": "Health", "Pharmacie": "Pharmacy", "Mutuelle": "Health insurance",
+    "Revenus": "Income", "Salaire": "Salary", "Remboursements": "Refunds", "Solde de départ": "Opening balance",
+    "Électricité Verte": "Green Power", "Mutuelle Azur": "Azur Health", "Atelier Nova": "Nova Studio", "Auto Crédit": "Auto Credit",
+    "Bistrot du Marché": "Market Bistro", "Station du Pont": "Bridge Station", "Librairie Papier": "Paper Bookshop", "Pharmacie du Centre": "Central Pharmacy",
+    "Cinéma Lumière": "Lumière Cinema", "Marché Bio": "Organic Market", "Gîte des Pins": "Pine Cottage", "Une semaine en juillet": "A week in July",
+    "Courses et cadeaux": "Groceries and gifts", "Jeu de société": "Board game",
+}
+
+
+def tr(fr):
+    """French text, or its English version with --lang en; "Category:Subcategory" is translated part by part."""
+    if args.lang == "fr" or not fr:
+        return fr
+    return ":".join(ENGLISH.get(part, part) for part in fr.split(":"))
+
+
+ACCOUNT = tr("Compte courant")
 if any(a["account"]["name"] == ACCOUNT for a in call("GET", "/accounts")):
     raise SystemExit("The current account already exists.")
 lists = call("GET", "/lists")
@@ -63,10 +85,10 @@ CATEGORIES = [  # kind, name, expense family, subcategories
 ]
 CAT = {}
 for i, (kind, name, family, subs) in enumerate(CATEGORIES):
-    parent = call("POST", "/categories", {"name": name, "kind": kind, "familyId": EXPENSE_FAMILY.get(family), "sortOrder": (i + 1) * 10})["categoryId"]
+    parent = call("POST", "/categories", {"name": tr(name), "kind": kind, "familyId": EXPENSE_FAMILY.get(family), "sortOrder": (i + 1) * 10})["categoryId"]
     CAT[name] = parent
     for j, sub in enumerate(subs):
-        CAT[f"{name}:{sub}"] = call("POST", "/categories", {"name": sub, "kind": kind, "parentId": parent, "sortOrder": (j + 1) * 10})["categoryId"]
+        CAT[f"{name}:{sub}"] = call("POST", "/categories", {"name": tr(sub), "kind": kind, "parentId": parent, "sortOrder": (j + 1) * 10})["categoryId"]
 
 # --- Current account ---------------------------------------------------------------------------
 opened = date(TODAY.year, 1, 2)
@@ -80,7 +102,7 @@ def op(d, amount, payee, category=None, comment=None, splits=None):
     if splits is None:
         splits = [{"categoryId": CAT[category]}] if category else None
     call("POST", "/operations", {"positionId": pos, "operationDate": d.isoformat(), "operationTypeId": OP["DEPOSIT" if amount > 0 else "WITHDRAWAL"],
-                                 "amount": amount, "payee": payee, "comment": comment, "splits": splits})
+                                 "amount": amount, "payee": tr(payee), "comment": tr(comment), "splits": splits})
 
 
 rng = random.Random(24)
@@ -105,7 +127,7 @@ for month in range(1, TODAY.month + 1):
             op(d, a, who, cat, comment)
 d = TODAY - timedelta(days=6)
 op(d, -148.30, "Hyper Plaine", comment="Courses et cadeaux", splits=[
-    {"categoryId": CAT["Alimentation:Courses"], "amount": -96.40}, {"categoryId": CAT["Loisirs:Livres et jeux"], "amount": -39.90, "memo": "Jeu de société"},
+    {"categoryId": CAT["Alimentation:Courses"], "amount": -96.40}, {"categoryId": CAT["Loisirs:Livres et jeux"], "amount": -39.90, "memo": tr("Jeu de société")},
     {"categoryId": CAT["Santé:Pharmacie"], "amount": -12.00}])
 # Planned: counts in the forecast balance only.
 op(TODAY + timedelta(days=10), -590.42, "Banque Horizon", "Logement:Prêt immobilier")

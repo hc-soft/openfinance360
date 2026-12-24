@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the chapters of record_tour.js: caption strip under the page, chapter marks, one MP4.
 
-    python3 scripts/demo/build_tour.py TOUR_DIR OUTPUT.mp4
+    python3 scripts/demo/build_tour.py TOUR_DIR OUTPUT.mp4 [en]
 """
 import json
 import subprocess
@@ -11,6 +11,8 @@ from pathlib import Path
 src, out = Path(sys.argv[1]), sys.argv[2]
 TITLES = {"1": "Tableau de bord", "2": "Tableaux personnalisés", "3": "PEA, cours et DCA", "4": "Compte courant et budget",
           "5": "Immobilier et prêts", "6": "Projections", "7": "Vue détaillée et réglages"}
+if sys.argv[3:] == ["en"]:
+    TITLES = dict(zip(TITLES, ("Dashboard", "Custom dashboards", "PEA, prices and DCA", "Current account and budget", "Real estate and loans", "Projections", "Detailed view and settings")))
 W, PAGE, H = 1600, 806, 900
 chapters = [c for c in TITLES if (src / f"{c}.mp4").exists()]
 

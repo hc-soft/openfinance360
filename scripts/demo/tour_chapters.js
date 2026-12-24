@@ -7,7 +7,7 @@ module.exports = {
   // ---------------------------------------------------------------- dashboard
   1: async (u) => {
     const { p, wait, cap, click, moveTo, btn, card } = u;
-    cap('OpenFinance360', 'Suivi de patrimoine auto-hébergé · visite de la version actuelle, avec des données fictives');
+    cap('OpenFinance360', 'Suivi de patrimoine auto-hébergé · visite de la version 0.3.0, avec des données fictives');
     await wait(4000);
     await u.type(p.getByLabel('E-mail'), EMAIL);
     await click(btn('Se connecter'), 1800);
@@ -166,6 +166,17 @@ module.exports = {
     await u.keys('livres', 700); await u.press('Enter', 1500);
     await click(btn('Enregistrer', d()), 1800);
     await u.scroll(300, 600); await wait(2200);
+    cap('Prévoir une dépense', 'Une opération à date future ne change que le solde prévisionnel');
+    await u.press('n', 700);
+    await u.select(d().getByLabel('Type'), 'Retrait', 300);
+    const next = new Date(u.today.getFullYear(), u.today.getMonth() + 1, 15);
+    await moveTo(d().getByLabel('Date d\'opération'));
+    await d().getByLabel('Date d\'opération').fill(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-15`); await wait(500);
+    await u.type(d().getByLabel('Tiers'), 'Garage du Centre', 150);
+    await u.type(d().getByLabel(/^Montant(?! \d)/), '250', 500);
+    await click(btn('Enregistrer', d()), 1000);
+    await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    await moveTo(p.getByText('Solde prévisionnel')); await wait(4000);
     cap('Importer un relevé', 'QIF, OFX ou CSV');
     await click(btn('Importer'), 600);
     await u.select(d().getByLabel(/^Format(?! de)/), 'QIF', 400);

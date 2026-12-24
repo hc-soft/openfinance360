@@ -1,4 +1,5 @@
-// Records the ~10 minute tour of OpenFinance360 (French UI, fictitious data), chapter by chapter.
+// Records the ~10 minute tour of OpenFinance360 (fictitious data), chapter by chapter.
+// French UI by default; DEMO_LANG=en for the English one, on data seeded with --lang en.
 // Run against a stack seeded with seed_demo.py then seed_budget.py, frontend on localhost:5173:
 //   NODE_PATH=frontend/node_modules node scripts/demo/record_tour.js OUT_DIR [chapter ...]
 // Each chapter gives OUT_DIR/<n>.mp4 (page only) and OUT_DIR/<n>.json (caption times); build_tour.py assembles them.
@@ -11,6 +12,7 @@ const BASE = process.env.BASE || 'http://localhost:5173';
 const [OUT = 'tour', ...only] = process.argv.slice(2);
 const SPEED = Number(process.env.SPEED || 1), RECORD = process.env.RECORD !== '0';
 const EMAIL = process.env.DEMO_EMAIL || 'demo@example.com';
+const EN = process.env.DEMO_LANG === 'en', LOCALE = EN ? 'en-GB' : 'fr-FR';
 const W = 1600, H = 806; // build_tour.py adds the caption strip below: 1600 x 900
 fs.mkdirSync(OUT, { recursive: true });
 const STATE = path.join(OUT, 'state.json');
@@ -54,7 +56,7 @@ async function recorder(ctx, p, file) {
 
 async function chapter(browser, id, run) {
   const ctx = await browser.newContext({
-    viewport: { width: W, height: H }, locale: 'fr-FR', timezoneId: 'Europe/Paris', permissions: ['clipboard-read', 'clipboard-write'],
+    viewport: { width: W, height: H }, locale: LOCALE, timezoneId: 'Europe/Paris', permissions: ['clipboard-read', 'clipboard-write'],
     ...(fs.existsSync(STATE) && id !== '1' ? { storageState: STATE } : {}),
   });
   await ctx.addInitScript(cursor);
@@ -102,7 +104,7 @@ async function chapter(browser, id, run) {
   };
   // Load the app before recording, so that a chapter does not start on a blank page.
   await p.goto(BASE + (id === '1' ? '/login' : '/'));
-  if (id !== '1' && !fs.existsSync(STATE)) { await p.getByLabel('E-mail').fill(EMAIL); await p.getByRole('button', { name: 'Se connecter' }).click() }
+  if (id !== '1' && !fs.existsSync(STATE)) { await p.getByLabel('E-mail').fill(EMAIL); await p.getByRole('button', { name: EN ? 'Sign in' : 'Se connecter' }).click() }
   await p.getByRole(id === '1' ? 'button' : 'navigation').first().waitFor();
   await p.waitForTimeout(1500);
   rec = await recorder(ctx, p, path.join(OUT, `${id}.mp4`));
@@ -117,9 +119,9 @@ async function chapter(browser, id, run) {
   return ok;
 }
 
-const chapters = require('./tour_chapters.js');
+const chapters = require(EN ? './tour_chapters_en.js' : './tour_chapters.js');
 (async () => {
-  const browser = await chromium.launch({ args: ['--lang=fr-FR'], env: { ...process.env, LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr', DEMO_EMAIL: EMAIL } });
+  const browser = await chromium.launch({ args: [`--lang=${LOCALE}`], env: { ...process.env, LANG: `${LOCALE.replace('-', '_')}.UTF-8`, LANGUAGE: LOCALE.slice(0, 2), DEMO_EMAIL: EMAIL } });
   for (const id of only.length ? only : Object.keys(chapters)) if (!(await chapter(browser, id, chapters[id]))) { process.exitCode = 1; break }
   await browser.close();
 })();
