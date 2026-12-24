@@ -73,7 +73,7 @@ export default function AccountDetail() {
               return (
                 <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
                   <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
-                  {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.number(l.price, 2)}` : '—'}</td>}
+                  {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.price(l.price)}` : '—'}</td>}
                   <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
                   {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
                   {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub" title={t('dash.totalGainPctHint')}>{app.fmt.pct(l?.totalGainPct)}</span></td>}
@@ -126,7 +126,7 @@ export default function AccountDetail() {
       ) : (
       <section aria-label={t('accounts.value')} className="figures">
         <div><p className="k">{t('accounts.value')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p>
-          {market && summary && <p className="s muted num">{app.fmt.number(summary.quantity, 4)} × {app.fmt.number(summary.price, 4)}</p>}</div>
+          {market && summary && <p className="s muted num">{app.fmt.number(summary.quantity, 4)} × {app.fmt.price(summary.price)}</p>}</div>
         <div><p className="k">{t('accounts.netDeposits')}</p><p className="v num">{app.fmt.money(f.netDeposits, a.currency)}</p></div>
         <div><p className="k">{t('dash.totalGain')}</p><p className={`v num ${tone(f.totalGain)}`}>{app.fmt.signedMoney(f.totalGain, a.currency)}</p><p className={`s num ${tone(f.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{app.fmt.pct(f.totalGainPct)}</p></div>
         <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>

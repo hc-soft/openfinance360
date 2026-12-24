@@ -72,7 +72,7 @@ export default function AssetDetail() {
               {points.length > 1 && <ExpandChart title={`${asset.name} · ${t('assets.prices')}`} zeroToggle trend={trend}>{(h) => <PriceChart points={points} trend={trend} height={h} />}</ExpandChart>}
             </div>
           </div>
-          {points.length > 1 ? <PriceChart points={points} trend={trend} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : 'assets.noPrice')}</p>}
+          {points.length > 1 ? <PriceChart points={points} trend={trend} /> : <p className="muted">{t(all.length > 1 ? 'assets.noPriceInPeriod' : all.length ? 'assets.onePrice' : 'assets.noPrice')}</p>}
           {asset.priceSource !== 'MANUAL' && canEdit && (
             <form className="row" style={{ alignItems: 'end', marginTop: 16 }} onSubmit={(e) => { e.preventDefault(); backfill.mutate(undefined) }}>
               <Field label={t('app.from')}><input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></Field>
@@ -89,7 +89,7 @@ export default function AssetDetail() {
           <tbody>
             {rows.map((p) => (
               <tr key={p.assetPriceId}>
-                <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.number(p.price, 4)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.number(p.subscriptionPrice, 4) : ''}</td>
+                <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.price(p.price)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.price(p.subscriptionPrice) : ''}</td>
                 <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>{canEdit && <>
                   <IconButton icon="edit" label={t('app.edit')} onClick={() => setPrice({ id: p.assetPriceId, priceDate: p.priceDate, price: String(p.price), subscriptionPrice: p.subscriptionPrice != null ? String(p.subscriptionPrice) : '', comment: p.comment ?? '' })} />

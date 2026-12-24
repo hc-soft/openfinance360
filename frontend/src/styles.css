@@ -104,7 +104,7 @@ button { cursor: pointer; }
 .user-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .brand-block { padding-bottom: 20px; }
 .brand-block .brand { padding-bottom: 0; }
-.app-version { padding: 2px 8px 0 46px; font-size: 11px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.app-version { padding: 2px 8px 0 46px; font-size: 11px; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap; }
 .user-menu select { min-height: 34px; border: 1px solid var(--input); border-radius: 8px; background: var(--surface); padding: 0 8px; }
 
 main.content { --pad-x: 40px; flex: 1 1 auto; min-width: 0; padding: 28px var(--pad-x) 48px; display: flex; flex-direction: column; gap: 24px; max-width: 1240px; }
@@ -214,7 +214,8 @@ td .icon-btn.sm { margin: -5px 0; vertical-align: middle; }
 
 /* ---------------------------------------------------------------- surfaces */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; min-width: 0; }
-.card.flush { padding: 0; overflow-x: auto; }
+/* Positioned: hidden texts for screen readers scroll with a wide table instead of widening the page. */
+.card.flush { position: relative; padding: 0; overflow-x: auto; }
 .card h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

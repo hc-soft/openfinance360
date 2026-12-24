@@ -4,6 +4,9 @@ export const num = (v: Dec | null | undefined): number => (v == null ? 0 : typeo
 
 const MASK = '•••'
 
+/** Intl writes negative numbers with a hyphen in most languages: use the minus sign, as signed amounts do. */
+const minus = (s: string) => s.replace('-', '−')
+
 /** Operations show the exact amount (cents) and the unit price as stored; other figures are rounded to the unit. */
 export const OP_DIGITS = 2
 export const UNIT_PRICE_DIGITS = 6
@@ -13,6 +16,8 @@ export interface Fmt {
   signedMoney: (v: Dec | null | undefined, currency?: string, digits?: number, arrow?: boolean) => string
   pct: (v: Dec | null | undefined, signed?: boolean) => string
   number: (v: Dec | null | undefined, digits?: number) => string
+  /** Price of an asset: 2 to 4 decimals. */
+  price: (v: Dec | null | undefined) => string
   date: (iso: string | null | undefined, style?: 'short' | 'medium' | 'long') => string
   compact: (v: number) => string
 }
@@ -22,13 +27,13 @@ export function makeFmt(locale: string, defaultCurrency: string, hidden: boolean
   const moneyFmt = (currency: string, digits: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency, maximumFractionDigits: digits, minimumFractionDigits: digits })
   const money = (v: Dec | null | undefined, currency = defaultCurrency, digits = 0) =>
-    v == null ? '—' : hidden ? MASK : moneyFmt(currency, digits).format(num(v))
+    v == null ? '—' : hidden ? MASK : minus(moneyFmt(currency, digits).format(num(v)))
   return {
     money,
     signedMoney: (v, currency = defaultCurrency, digits = 0, withArrow = true) => {
       if (v == null) return '—'
       const n = num(v)
-      const arrow = !withArrow ? '' : n > 0 ? '▲ ' : n < 0 ? '▼ ' : ''
+      const arrow = !withArrow ? '' : n > 0 ? '▲\u00a0' : n < 0 ? '▼\u00a0' : ''
       if (hidden) return arrow + MASK
       const s = moneyFmt(currency, digits).format(Math.abs(n))
       return `${arrow}${n > 0 ? '+' : n < 0 ? '−' : ''}${s}`
@@ -40,9 +45,10 @@ export function makeFmt(locale: string, defaultCurrency: string, hidden: boolean
       return signed ? `${n > 0 ? '+' : n < 0 ? '−' : ''}${s}` : s
     },
     number: (v, digits = 4) =>
-      v == null ? '—' : hidden ? MASK : new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(num(v)),
+      v == null ? '—' : hidden ? MASK : minus(new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(num(v))),
+    price: (v) => (v == null ? '—' : hidden ? MASK : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(num(v))),
     date: (iso, style = 'medium') => (iso ? new Intl.DateTimeFormat(locale, { dateStyle: style }).format(new Date(iso + 'T00:00:00')) : '—'),
-    compact: (v) => (hidden ? MASK : new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(v)),
+    compact: (v) => (hidden ? MASK : minus(new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(v))),
   }
 }
 

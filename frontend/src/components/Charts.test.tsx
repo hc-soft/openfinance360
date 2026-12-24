@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
-import { ExpandChart } from './Charts'
+import { ExpandChart, signPart } from './Charts'
 
 afterEach(cleanup)
 
@@ -55,5 +55,13 @@ describe('TrendToggle', () => {
     await i18n.changeLanguage('en')
     render(<ExpandChart title="Prices" trend="OFF">{() => <p>chart</p>}</ExpandChart>)
     expect(screen.queryByRole('button', { name: 'Show the trend' })).toBeNull()
+  })
+})
+
+describe('signPart', () => {
+  it('keeps a value in one stack only, whole without signs', () => {
+    expect([5, -5, 0].map((v) => signPart(v, 1))).toEqual([5, 0, 0])
+    expect([5, -5, 0].map((v) => signPart(v, -1))).toEqual([0, -5, 0])
+    expect(signPart(-5, 0)).toBe(-5)
   })
 })

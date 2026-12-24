@@ -47,7 +47,7 @@ export default function Accounts() {
           </table>
         </section>
       )}
-      <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('accounts.closed')}</label>
+      <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('accounts.showClosed')}</label>
       <Modal title={t('accounts.new')} open={creating} onClose={() => setCreating(false)}>
         <AccountForm onDone={() => setCreating(false)} />
       </Modal>

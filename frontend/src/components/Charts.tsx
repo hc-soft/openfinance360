@@ -18,7 +18,7 @@ function useAxis() {
   const { fmt, lang } = useApp()
   const date = (iso: string) => new Intl.DateTimeFormat(lang, { month: 'short', year: '2-digit' }).format(new Date(iso + 'T00:00:00'))
   const day = (iso: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short' }).format(new Date(iso + 'T00:00:00'))
-  /** X axis props: one tick per month (or per few days on short ranges), never two identical labels. */
+  /** X axis props: one tick per month (or per few days on short ranges), never two identical labels, fewer when the chart is narrow. */
   const xAxis = (dates: string[]) => {
     if (dates.length < 2) return { tickFormatter: date }
     const spanDays = (Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86_400_000
@@ -28,7 +28,7 @@ function useAxis() {
     // The first point may fall just before a month start (e.g. 31 May then 1 June): its label would overlap the next one.
     if (firsts.length > 1 && (Date.parse(firsts[1]) - Date.parse(firsts[0])) / 86_400_000 < 15) firsts.shift()
     const step = Math.ceil(firsts.length / 8)
-    return { tickFormatter: date, ticks: firsts.filter((_, i) => i % step === 0), interval: 0 as const }
+    return { tickFormatter: date, ticks: firsts.filter((_, i) => i % step === 0), interval: 'equidistantPreserveStart' as const, minTickGap: 12 }
   }
   return { fmt, date, xAxis }
 }
@@ -253,10 +253,14 @@ export function NetWorthChart({ points, view, trend, height = CHART_HEIGHT }: { 
   )
 }
 
+/** The part of a value above zero (sign 1) or below it (-1); all of it with 0. */
+export const signPart = (v: number, sign: number) => (sign === 0 || Math.sign(v) === sign ? v : 0)
+
 /**
  * Stacked areas: one series per group (gain by class, value by family).
- * Positive and negative values are stacked apart (above and below zero), so a losing class does not hide a winning one;
- * the tooltip gives each group and the total.
+ * Positive and negative values are stacked apart (above and below zero), so a losing class does not hide a winning one:
+ * a group is drawn as two areas, since a single one would jump from one stack to the other each time it crosses zero.
+ * The tooltip gives each group and the total.
  */
 export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked = true }: { series: GroupSeries[]; labelOf: (k: string) => string; height?: number; stacked?: boolean }) {
   const { t } = useTranslation()
@@ -276,6 +280,7 @@ export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked =
   }))
   const zoom = useChartZoom(all)
   const data = zoom.rows
+  const signs = stacked && data.some((row) => series.some((s) => num(row[s.key] as number) < 0)) ? [1, -1] : [0]
   return (
     <>
       <div className="legend" style={{ marginBottom: 12 }}>
@@ -283,19 +288,19 @@ export function StackedChart({ series, labelOf, height = CHART_HEIGHT, stacked =
       </div>
       <ZoomArea zoom={zoom}>
         <ResponsiveContainer width="100%" height={height}>
-          <AreaChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }} stackOffset={stacked ? 'sign' : undefined}>
+          <AreaChart data={data} margin={{ top: 8, right: RIGHT_MARGIN, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="var(--line-soft)" />
             <XAxis dataKey="d" tickLine={false} axisLine={false} minTickGap={40} {...xAxis(data.map((r) => String(r.d)))} />
             <YAxis tickFormatter={(v) => fmt.compact(v)} tickLine={false} axisLine={false} width={Y_AXIS_WIDTH} />
             <Tooltip content={({ active, payload }) => active && payload?.length ? (
               <div className="chart-tip num">
                 <p>{fmt.date(String(payload[0].payload.d))}</p>
-                {payload.map((p) => <p key={String(p.dataKey)}>{labelOf(String(p.dataKey))}: {fmt.money(p.value as number)}</p>)}
-                {stacked && payload.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
+                {series.map((s) => <p key={s.key}>{labelOf(s.key)}: {fmt.money(payload[0].payload[s.key] as number)}</p>)}
+                {stacked && series.length > 1 && <p style={{ fontWeight: 600 }}>{t('dash.total')}: {fmt.money(series.reduce((sum, s) => sum + num(payload[0].payload[s.key] as number), 0))}</p>}
               </div>) : null} />
-            {series.map((s, i) => (
-              <Area key={s.key} type="monotone" dataKey={s.key} stackId={stacked ? '1' : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
-            ))}
+            {signs.flatMap((sign) => series.map((s, i) => (
+              <Area key={`${s.key}:${sign}`} type="monotone" dataKey={(row) => signPart(num(row[s.key]), sign)} stackId={stacked ? `stack${sign}` : undefined} stroke={colorAt(i)} fill={colorAt(i)} fillOpacity={stacked ? 0.35 : 0.06} strokeWidth={stacked ? 1 : 1.75} isAnimationActive={false} />
+            )))}
           </AreaChart>
         </ResponsiveContainer>
       </ZoomArea>
@@ -328,7 +333,7 @@ export function PriceChart({ points, trend, height = 220 }: { points: { d: strin
             <Tooltip content={({ active, payload }) => active && payload?.length ? (
               <div className="chart-tip num">
                 <p>{fmt.date(String(payload[0].payload.d))}</p>
-                <p>{t('assets.price')}: {fmt.number(payload[0].payload.p, 4)}</p>
+                <p>{t('assets.price')}: {fmt.price(payload[0].payload.p)}</p>
                 {showTrend && payload[0].payload.m != null && <p style={{ color: TREND_COLOR }}>{t('app.trend')}: {fmt.number(payload[0].payload.m, 4)}</p>}
               </div>) : null} />
             <Line type="monotone" dataKey="p" stroke="var(--accent)" dot={false} strokeWidth={2} isAnimationActive={false} />
