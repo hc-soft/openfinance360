@@ -42,3 +42,25 @@ ffmpeg -i ../demo-video/*.webm -c:v libx264 -crf 22 -pix_fmt yuv420p -movflags +
 The script logs in, tours the dashboards, adds a new asset (Danone) to the PEA with a buy, adds a price,
 confirms the euro-fund DCA occurrences, and shows the detailed view, a custom dashboard and the lists,
 with captions (French or English) and a visible cursor.
+
+## 4. Record the 10-minute tour
+
+A longer tour in 7 chapters, in French or in English: dashboards, PEA and DCA, current account and budget, real estate and loans,
+projections, detailed view and settings. It starts from the seed above, plus a made-up current account:
+
+```bash
+python3 scripts/demo/seed_budget.py                       # current account, categories, payees, split, bank details
+SPEED=1.3 node scripts/demo/record_tour.js /tmp/tour      # one MP4 per chapter, in real time
+python3 scripts/demo/build_tour.py /tmp/tour tour.mp4     # captions under the page, chapter marks
+```
+
+The English version needs its own database, seeded with `--lang en`:
+
+```bash
+python3 scripts/demo/seed_demo.py --lang en && python3 scripts/demo/seed_budget.py --lang en
+DEMO_LANG=en SPEED=1.3 node scripts/demo/record_tour.js /tmp/tour-en
+python3 scripts/demo/build_tour.py /tmp/tour-en tour-en.mp4 en
+```
+
+The scenario is in `tour_chapters.js`, and its English twin in `tour_chapters_en.js`: change both. The tour changes the data (purchase, DCA, import, loan), so dump the database
+before a take and restore it before the next one. `SPEED=0.1 RECORD=0` checks the scenario in about two minutes.
