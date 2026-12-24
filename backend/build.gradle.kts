@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.openfinance360"
-version = "0.2.0"
+version = "0.3.0"
 
 java {
     toolchain { languageVersion = JavaLanguageVersion.of(25) }
@@ -56,8 +56,8 @@ tasks.withType<Test> {
     testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
-// Version shown in the app. A release build (CI on a v* tag) passes RELEASE_VERSION and shows "0.2.0";
-// any other build shows the base version plus its build time in UTC, e.g. "0.2.0+20261221-1130".
+// Version shown in the app. A release build (CI on a v* tag) passes RELEASE_VERSION and shows "0.3.0";
+// any other build shows the base version plus its build time in UTC, e.g. "0.3.0+20261221-1130".
 // The commit, from GIT_COMMIT (Docker builds) or git itself (local builds), stays in /api/v1/version.
 val releaseVersion = providers.environmentVariable("RELEASE_VERSION").orNull?.trim()?.removePrefix("v")?.ifBlank { null }
 val gitCommit = (providers.environmentVariable("GIT_COMMIT").orNull?.trim()?.ifBlank { null }

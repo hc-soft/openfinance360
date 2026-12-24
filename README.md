@@ -11,9 +11,9 @@
 
 ---
 
-> **Status: version 0.2.0.** The first release, 0.0.1, covered the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
-> (investments and savings, on-premise with Docker Compose). Since 0.2.0, the main branch also brings bank synchronisation,
-> current accounts and budget categories, real estate and loans, net worth and detailed projections (see [below](#since-020-not-released-yet)).
+> **Status: version 0.3.0.** The first release, 0.0.1, covered the whole "Version 1" scope of the [specification](INITIAL-PROMPT.md)
+> (investments and savings, on-premise with Docker Compose). Version 0.3.0 adds bank synchronisation,
+> current accounts and budget categories, real estate and loans, net worth and detailed projections (see [below](#new-in-030)).
 > Every change: [CHANGELOG.md](CHANGELOG.md).
 
 ## Demo
@@ -90,7 +90,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Weekly summary e-mail** (day and frequency configurable, SMTP per workspace, "send now").
 - Light and dark themes, responsive, WCAG AA, gains and losses shown with sign and arrow, not colour alone.
 
-### Since 0.2.0 (not released yet)
+### New in 0.3.0
 
 **Bank synchronisation**
 - **Bank connections through [Woob](https://woob.tech)** (new `woob` container): online-banking logins stored encrypted, SMS or app validation asked in the page, each bank account linked to an account of the app or created from it (balance only, or transactions on a chosen position, when the account has several), transactions fetched every morning or on demand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.
@@ -226,7 +226,7 @@ scripts/demo/         demo seed data and scripted recording
 
 ## Installation
 
-Version 0.2.0 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
+Version 0.3.0 targets **on-premise** deployment with Docker Compose. Full guide, including the OAuth registration for each provider and the HTTPS reverse proxy: [deploy/INSTALL.md](deploy/INSTALL.md).
 
 ```bash
 git clone https://github.com/hc-soft/openfinance360.git
