@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, TrendMode } from '../api/types'
+import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, PositionDetail, TrendMode } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { TREND_MODES } from '../lib/trend'
@@ -403,6 +403,16 @@ export function PositionForm({ accountId, position, onDone }: { accountId: numbe
 // ------------------------------------------------------------------ operation
 const DEFAULT_SIGN: Record<string, 1 | -1> = { DEPOSIT: 1, BUY: 1, INTEREST: 1, DIVIDEND: 1, WITHDRAWAL: -1, SELL: -1, FEE: -1, TAX: -1 }
 
+/** Selling (or moving out) more units than held is recorded, since the purchases may still be missing, but not silently. */
+function HeldWarning({ position, quantity, given = 0 }: { position: Position | undefined; quantity: number; /** Units of the edited operation, already counted in what is held. */ given?: number }) {
+  const app = useApp()
+  const { t } = useTranslation()
+  const market = position?.valuationMode === 'MARKET_PRICE' && quantity > 0
+  const held = useGet<PositionDetail>(market ? `/positions/${position.positionId}` : null).data?.summary?.quantity
+  if (!market || held == null || quantity <= num(held) + given + 1e-8) return null
+  return <div className="alert warn" role="alert">{t('ops.moreThanHeld', { quantity: app.fmt.number(num(held) + given, 4), asset: position.assetCode })}</div>
+}
+
 export function OperationForm({ positions, positionId, operation, onDone }: { positions: Position[]; positionId?: number; operation?: Operation; onDone: () => void }) {
   const app = useApp()
   const { t } = useTranslation()
@@ -509,6 +519,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
         {market && !isValuation && <Field label={t('ops.unitPrice')}><AmountInput digits={6} value={f.unitPrice} placeholder={computed.unitPrice} onChange={(v) => setF({ ...f, unitPrice: v })} /></Field>}
       </div>
       {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
+      {sign < 0 && !isValuation && <HeldWarning position={pos} quantity={Math.abs(num(f.quantity))} given={operation?.positionId === f.positionId ? -num(operation.quantity) : 0} />}
       {pos?.categoriesEnabled && !isValuation && (
         <SplitEditor lines={lines} onChange={setLines} total={Math.abs(parseFloat(f.amount)) || 0} currency={pos.currency} />
       )}
@@ -567,6 +578,7 @@ export function TransferForm({ positions, from, onDone }: { positions: Position[
           {toPos?.valuationMode === 'MARKET_PRICE' && <Field label={`${t('ops.quantity')} · ${toPos.assetCode}`}><AmountInput digits={8} value={f.toQuantity} onChange={(v) => setF({ ...f, toQuantity: v })} /></Field>}
         </div>
       )}
+      <HeldWarning position={fromPos} quantity={Math.abs(num(f.fromQuantity))} />
       <Field label={t('app.comment')}><input value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       <FormActions busy={save.isPending} />
     </form>

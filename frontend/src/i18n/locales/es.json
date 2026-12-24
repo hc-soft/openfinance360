@@ -351,6 +351,7 @@
     "unitPrice": "Precio unitario",
     "fees": "Comisiones",
     "computeHint": "Introduce dos de importe, cantidad y precio unitario: el tercero se calcula.",
+    "moreThanHeld": "Cantidad superior a los {{quantity}} {{asset}} en cartera: la posición quedará en negativo. Compruebe la cantidad o introduzca las compras que faltan.",
     "counterpart": "Posición vinculada (efectivo, contrapartida)",
     "balance": "Saldo del extracto",
     "linked": "Operación vinculada",

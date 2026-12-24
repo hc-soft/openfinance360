@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Builds the calculation input of a position and stores its daily history (daily_position_value). */
 @Service
@@ -31,6 +32,10 @@ class HistoryService(
     private val tx: TransactionTemplate,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val running = AtomicInteger()
+
+    /** Positions whose figures are still to be updated, those being recomputed included (taken off the queue already). */
+    fun pending(workspaceId: Long): Int = queue.pending(workspaceId) + running.get()
 
     fun today(workspaceId: Long): LocalDate = LocalDate.now(ZoneId.of(workspaces.get(workspaceId).timezone))
 
@@ -96,14 +101,20 @@ class HistoryService(
     /** Processes the queue. Returns the number of positions recomputed. */
     fun processQueue(): Int {
         var n = 0
-        while (true) {
-            val batch = queue.take()
-            if (batch.isEmpty()) return n
-            for (r in batch) {
-                runCatching { recompute(r.workspaceId, r.positionId, r.from) }
-                    .onFailure { log.error("History recompute failed for position {}", r.positionId, it) }
-                n++
+        // Counted before leaving the queue, so that [pending] never misses a position between the two.
+        running.incrementAndGet()
+        try {
+            while (true) {
+                val batch = queue.take()
+                if (batch.isEmpty()) return n
+                for (r in batch) {
+                    runCatching { recompute(r.workspaceId, r.positionId, r.from) }
+                        .onFailure { log.error("History recompute failed for position {}", r.positionId, it) }
+                    n++
+                }
             }
+        } finally {
+            running.decrementAndGet()
         }
     }
 

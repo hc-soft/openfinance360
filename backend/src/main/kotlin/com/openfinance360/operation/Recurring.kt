@@ -4,6 +4,7 @@ import com.openfinance360.account.PositionService
 import com.openfinance360.asset.PriceService
 import com.openfinance360.calc.OpType
 import com.openfinance360.calc.ValuationMode
+import com.openfinance360.common.ApiException
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
@@ -13,14 +14,15 @@ import com.openfinance360.common.longOrNull
 import com.openfinance360.list.ListService
 import com.openfinance360.security.PermissionService
 import com.openfinance360.security.Ws
-import org.springframework.jdbc.core.simple.JdbcClient
-import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.util.TreeMap
+import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 
 data class RecurringTemplate(
     val recurringTemplateId: Long, val positionId: Long, val operationTypeId: Long, val operationTypeCode: String,
@@ -48,6 +50,8 @@ data class RecurringRequest(
  * asset's last known price on that date.
  */
 data class ConfirmRequest(
+    /** The occurrence being confirmed (the template's next date as displayed): refused if it is already recorded. */
+    val occurrence: LocalDate? = null,
     val operationDate: LocalDate? = null,
     val amount: BigDecimal? = null,
     val quantity: BigDecimal? = null,
@@ -116,7 +120,13 @@ class RecurringService(
     /** Records the occurrence and moves the template to its next date. */
     @Transactional
     fun confirm(ws: Ws, id: Long, c: ConfirmRequest): List<Operation> {
+        // One confirmation at a time per template: a second click waits, then finds the occurrence recorded.
+        jdbc.sql("select 1 from recurring_template where recurring_template_id = ? and workspace_id = ? for update").args(id, ws.workspaceId)
+            .query(Int::class.java).optional()
         val t = get(ws, id)
+        if (c.occurrence != null && c.occurrence != t.nextDate) {
+            throw ApiException(HttpStatus.CONFLICT, "already_confirmed", "This occurrence is already recorded")
+        }
         val date = c.operationDate ?: t.nextDate
         val amount = (c.amount ?: t.amount).abs()
         val ops = if (t.operationTypeCode == OpType.DIVIDEND && t.destinationPositionId != null) {

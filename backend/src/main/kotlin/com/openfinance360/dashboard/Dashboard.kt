@@ -6,7 +6,6 @@ import com.openfinance360.account.PositionService
 import com.openfinance360.asset.CategoryService
 import com.openfinance360.asset.PriceJob
 import com.openfinance360.history.HistoryService
-import com.openfinance360.history.RecomputeQueue
 import com.openfinance360.security.Ws
 import com.openfinance360.workspace.WorkspaceService
 import org.springframework.stereotype.Service
@@ -104,7 +103,6 @@ class DashboardService(
     private val history: HistoryService,
     private val workspaces: WorkspaceService,
     private val priceJob: PriceJob,
-    private val queue: RecomputeQueue,
     private val categories: CategoryService,
 ) {
     private val mc = MathContext.DECIMAL64
@@ -158,7 +156,7 @@ class DashboardService(
             estimatedInterestNet = netAccruedInterest(ps, latest),
             otherCurrencies = all.map { it.currency }.filter { it != cur }.distinct().sorted(),
             priceWarnings = priceJob.failures(ws.workspaceId).filter { a -> ps.any { it.assetId == a.assetId } }.map { it.code },
-            pendingRecompute = queue.pending(ws.workspaceId),
+            pendingRecompute = history.pending(ws.workspaceId),
         )
     }
 
