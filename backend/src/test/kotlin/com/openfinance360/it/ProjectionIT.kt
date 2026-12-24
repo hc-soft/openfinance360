@@ -250,6 +250,21 @@ class ProjectionIT : IntegrationTest() {
     }
 
     @Test
+    fun `the projection starts from the dashboard's value, estimated interest counted once`() {
+        val admin = newWorkspace()
+        val fund = position(admin, account(admin, "AV"), "FE", "EURO_FUND", "DAILY") // workspace rate (17.2 %)
+        val start = LocalDate.now().minusDays(40)
+        post(admin, "/api/v1/positions/$fund/rates", mapOf("annualRate" to "0.03", "effectiveDate" to start.toString()), 201)
+        op(admin, fund, start.toString(), "DEPOSIT", "36500")
+        history.processQueue()
+        val summary = get(admin, "/api/v1/dashboard/summary?period=ALL")
+        assertTrue(BigDecimal(summary["estimatedInterestNet"].asString()) > BigDecimal("50"))
+        for (s in get(admin, "/api/v1/projection?years=5")["scenarios"]) {
+            assertEquals(summary["value"].asString().toDouble(), s["points"].first()["total"].asString().toDouble(), 0.01)
+        }
+    }
+
+    @Test
     fun `new workspaces get the predefined asset types, an existing type of the same name is kept`() {
         val admin = newWorkspace()
         val types = get(admin, "/api/v1/asset-types")
