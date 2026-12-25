@@ -59,7 +59,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 **Workspaces, users and permissions**
 - Multi-tenant **workspaces**: each household or person is fully isolated, with its own admin, users, lists and parameters (including SMTP).
-- A **server admin** creates workspaces; a **workspace admin** manages everything inside one.
+- A **server admin** (`SERVER_ADMIN_EMAILS`) creates workspaces, and gets a default one at sign-in when they have none; a **workspace admin** manages everything inside one.
 - Roles per workspace: `ADMIN`, `USER`, `READER`.
 - **Holder (owner) is distinct from user**: an account belongs to a holder (a person, or "Joint") who does not need to log in. Default owner is the current user, changeable from a list.
 - Only an admin creates or deletes accounts; the owner can then edit them. Per-account `READ` / `WRITE` grants; dashboards only add up what the user can see.
@@ -257,7 +257,7 @@ cp .env.example .env        # public URL, database password, secrets, server adm
 docker compose up -d --wait # starts database, backend, frontend and the woob bank bridge
 ```
 
-Then open the public URL and sign in with the server admin account: a first workspace is created for you.
+Then open the public URL and sign in with the server admin account: a default workspace is created for you.
 
 **Backup and restore**: `deploy/backup.sh` and `deploy/restore.sh` wrap `pg_dump` / `pg_restore`.
 

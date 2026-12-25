@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Default workspace for server administrators**: an e-mail listed in `SERVER_ADMIN_EMAILS` that belongs to no workspace gets one of its own at sign-in, as its administrator, instead of the *No workspace yet* page. Until now only the first administrator of an empty server did. Existing workspaces and their members do not change. [#79](https://github.com/hc-soft/openfinance360/pull/79)
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

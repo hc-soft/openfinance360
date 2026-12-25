@@ -21,8 +21,9 @@ class LoginService(
      * Finds or creates the user for an external identity.
      * - Known identity: that user.
      * - Known e-mail (invited by a workspace admin): links the identity.
-     * - Server admin e-mail: created; the very first one also gets a first workspace.
+     * - Server admin e-mail: created.
      * - Otherwise only when self-registration is on: created with a personal workspace.
+     * A server admin who belongs to no workspace, new or not, gets a default one at sign-in.
      */
     @Transactional
     fun login(provider: String, subject: String, email: String?, name: String?, locale: String?): AppUser {
@@ -32,9 +33,7 @@ class LoginService(
         val existing = users.findByEmail(email)
         val user = when {
             existing != null -> existing
-            email.lowercase() in props.serverAdminEmails() -> users.create(email, displayName, locale, "system").also {
-                if (workspaces.count() == 0) workspaces.create("$displayName", it.userId, "system")
-            }
+            email.lowercase() in props.serverAdminEmails() -> users.create(email, displayName, locale, "system")
             params.flag("auth.self_registration") -> users.create(email, displayName, locale, "system").also {
                 workspaces.create(displayName, it.userId, "system")
             }
@@ -47,6 +46,17 @@ class LoginService(
     private fun checkActive(user: AppUser): AppUser {
         if (!user.active) throw LoginRefusedException("inactive")
         users.touchLogin(user.userId)
+        ensureDefaultWorkspace(user)
         return user
+    }
+
+    /**
+     * Gives a server admin without an active workspace one of their own. Existing workspaces are never joined: they hold
+     * other people's data. touchLogin has just locked the user's row, so two sign-ins at once create a single workspace.
+     */
+    private fun ensureDefaultWorkspace(user: AppUser) {
+        if (user.email.lowercase() !in props.serverAdminEmails()) return
+        if (users.memberships(user.userId).any { it.active }) return
+        workspaces.create(user.name, user.userId, "system")
     }
 }
