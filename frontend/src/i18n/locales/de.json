@@ -92,7 +92,10 @@
     "error_not_invited": "Diese E-Mail wurde in keinen Bereich eingeladen.",
     "error_inactive": "Dieses Konto ist deaktiviert.",
     "error_email_missing": "Der Anbieter hat Ihre E-Mail-Adresse nicht übermittelt.",
-    "error_oauth_failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen."
+    "error_oauth_failed": "Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
+    "error_wrong_address": "Dieser Server akzeptiert keine Anmeldung über {{address}}. Öffnen Sie ihn unter der Adresse aus PUBLIC_URL in deploy/.env, oder setzen Sie PUBLIC_URL auf {{address}} und starten Sie neu.",
+    "error_cookies": "Der Browser hat das Sitzungs-Cookie nicht gespeichert. Erlauben Sie Cookies für diese Seite; bei einfachem http setzen Sie COOKIE_SECURE=false in deploy/.env.",
+    "error_server_unavailable": "Der Server antwortet nicht. Vielleicht startet er noch: Versuchen Sie es in einer Minute erneut."
   },
   "noWorkspace": {
     "title": "Noch kein Bereich",

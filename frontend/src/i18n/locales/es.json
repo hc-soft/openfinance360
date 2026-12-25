@@ -92,7 +92,10 @@
     "error_not_invited": "Este correo no ha sido invitado a ningún espacio.",
     "error_inactive": "Esta cuenta está desactivada.",
     "error_email_missing": "El proveedor no ha compartido tu correo electrónico.",
-    "error_oauth_failed": "No se pudo iniciar sesión. Inténtalo de nuevo."
+    "error_oauth_failed": "No se pudo iniciar sesión. Inténtalo de nuevo.",
+    "error_wrong_address": "Este servidor no acepta inicios de sesión desde {{address}}. Ábrelo en la dirección indicada en PUBLIC_URL en deploy/.env, o pon {{address}} en PUBLIC_URL y reinicia.",
+    "error_cookies": "El navegador no ha guardado la cookie de sesión. Permite las cookies para este sitio; con http simple, pon COOKIE_SECURE=false en deploy/.env.",
+    "error_server_unavailable": "El servidor no responde. Puede que aún esté arrancando: inténtalo de nuevo en un minuto."
   },
   "noWorkspace": {
     "title": "Aún no hay ningún espacio",

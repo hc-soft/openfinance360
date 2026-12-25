@@ -3,12 +3,15 @@ package com.openfinance360.it
 import com.openfinance360.auth.LoginRefusedException
 import com.openfinance360.auth.LoginService
 import com.openfinance360.workspace.Role
+import jakarta.servlet.http.Cookie
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.context.TestPropertySource
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import kotlin.test.assertEquals
@@ -17,7 +20,13 @@ import kotlin.test.assertTrue
 
 private const val ADMIN = "default-ws@example.com"
 
-@TestPropertySource(properties = ["of360.server-admins=root@example.com, Default-WS@example.com"])
+@TestPropertySource(
+    properties = [
+        "of360.server-admins=root@example.com, Default-WS@example.com",
+        "of360.dev-login-enabled=true",
+        "of360.frontend-url=http://localhost:5173",
+    ],
+)
 class DefaultWorkspaceIT : IntegrationTest() {
     @Autowired lateinit var login: LoginService
     @Autowired lateinit var jdbc: JdbcClient
@@ -89,5 +98,25 @@ class DefaultWorkspaceIT : IntegrationTest() {
         assertTrue(users.memberships(id).isEmpty())
         assertThrows<LoginRefusedException> { signIn("stranger@example.com") }
         assertNull(users.findByEmail("stranger@example.com"))
+    }
+
+    private fun devLogin(email: String, origin: String) = mvc.perform(
+        MockMvcRequestBuilders.post("/api/v1/auth/dev-login").header("Origin", origin)
+            .cookie(Cookie("XSRF-TOKEN", "t")).header("X-XSRF-TOKEN", "t")
+            .contentType(MediaType.APPLICATION_JSON).content("""{"email":"$email"}"""),
+    ).andReturn().response
+
+    /** The login page turns these answers into messages (frontend/src/pages/Login.tsx). */
+    @Test
+    fun `a refused sign-in tells why`() {
+        val refused = devLogin("stranger@example.com", "http://localhost:5173")
+        assertEquals(403, refused.status)
+        assertEquals("not_invited", mapper.readTree(refused.contentAsString)["code"].asString())
+
+        val wrongAddress = devLogin(ADMIN, "http://other.example.com")
+        assertEquals(403, wrongAddress.status)
+        assertEquals("Invalid CORS request", wrongAddress.contentAsString)
+
+        assertEquals(204, devLogin(ADMIN, "http://localhost:5173").status)
     }
 }

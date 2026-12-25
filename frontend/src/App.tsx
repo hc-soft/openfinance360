@@ -48,13 +48,17 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null)
 
   const load = useCallback(async () => {
-    if (!(await refresh())) return setState('out')
     try {
-      setMe(await api<Me>('GET', '/me'))
-      setState('in')
+      if (await refresh()) {
+        setMe(await api<Me>('GET', '/me'))
+        setState('in')
+        return true
+      }
     } catch {
-      setState('out')
+      /* signed out */
     }
+    setState('out')
+    return false
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -64,7 +68,7 @@ export default function App() {
     <BrowserRouter>
       {state === 'out' || !me ? (
         <Routes>
-          <Route path="*" element={<Login onLogin={() => { window.history.replaceState(null, '', '/'); load() }} />} />
+          <Route path="*" element={<Login onLogin={() => { window.history.replaceState(null, '', '/'); return load() }} />} />
         </Routes>
       ) : (
         <AppProvider me={me} onMeChange={load}>
