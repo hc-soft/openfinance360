@@ -57,7 +57,7 @@ Edit `.env`:
 | `PUBLIC_URL` | The HTTPS address users open, e.g. `https://finances.example.org` |
 | `HTTP_PORT` | Host port of the frontend container, the one your reverse proxy targets (default 8080) |
 | `DB_PASSWORD` | A long random password |
-| `SERVER_ADMIN_EMAILS` | Your e-mail. Server administrators create workspaces; the first one gets a workspace at first sign-in |
+| `SERVER_ADMIN_EMAILS` | Your e-mail. Server administrators create workspaces; one who has none gets a default workspace at sign-in |
 | `JWT_SECRET`, `ENCRYPTION_KEY` | Two different values from `openssl rand -base64 48`. Keep `ENCRYPTION_KEY` safe: it decrypts the stored SMTP passwords |
 | `IMAGE_TAG` | A released version (e.g. `0.3.0`, published when the `v0.3.0` git tag is pushed) rather than `latest` |
 | `*_CLIENT_ID`, `*_CLIENT_SECRET` | The providers you use. A provider with an empty client id is disabled |
@@ -224,7 +224,7 @@ Do not use `tailscale funnel`: it publishes the app on the internet.
 
 ## 6. First sign-in
 
-1. Open `PUBLIC_URL` and sign in with an e-mail listed in `SERVER_ADMIN_EMAILS`. A first workspace is created for you.
+1. Open `PUBLIC_URL` and sign in with an e-mail listed in `SERVER_ADMIN_EMAILS`. If you have no workspace yet, a default one is created with you as its administrator.
 2. In **Users and holders**, add the other people by e-mail and choose their role (Administrator, User, Reader).
    They can sign in with any enabled provider that gives the same e-mail.
 3. In **Parameters**, set the summary e-mail and the default social charges rate (each asset can have its own, e.g. 0 % for Livret A, LDDS and LEP).

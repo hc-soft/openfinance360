@@ -100,7 +100,7 @@ What the settings do:
 |---|---|
 | `DEV_LOGIN_ENABLED=true` | Adds an e-mail-only login form, so you need no OAuth application to work. **Never in production.** |
 | `COOKIE_SECURE=false` | Lets the sign-in cookie work over plain `http://localhost`. |
-| `SERVER_ADMIN_EMAILS` | The e-mail you will type in the dev login. The first server administrator who signs in gets a workspace. |
+| `SERVER_ADMIN_EMAILS` | The e-mail you will type in the dev login. A server administrator without a workspace gets one at sign-in. |
 | `PRICE_JOB_ENABLED=false` | Optional: stops the scheduled Yahoo price update while you debug. Prices can still be fetched from the UI. |
 | profile `debug` | Enables Swagger UI at http://localhost:8080/swagger-ui.html. **Never in production.** |
 

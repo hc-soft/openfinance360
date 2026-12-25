@@ -115,6 +115,4 @@ class WorkspaceService(private val jdbc: JdbcClient) {
     fun delete(id: Long) {
         jdbc.sql("delete from workspace where workspace_id = ?").param(id).update()
     }
-
-    fun count(): Int = jdbc.sql("select count(*) from workspace").query(Int::class.java).single()
 }
