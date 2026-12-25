@@ -1,14 +1,17 @@
 package com.openfinance360.auth
 
 import com.openfinance360.admin.ServerParameters
+import com.openfinance360.common.ApiException
 import com.openfinance360.common.AppProperties
 import com.openfinance360.workspace.AppUser
 import com.openfinance360.workspace.UserRepository
 import com.openfinance360.workspace.WorkspaceService
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
-class LoginRefusedException(val reason: String) : RuntimeException(reason)
+/** The reason is also the error code of the API; the login page shows a message for each (login.error_<reason>). */
+class LoginRefusedException(val reason: String) : ApiException(HttpStatus.FORBIDDEN, reason, "Sign-in refused: $reason")
 
 @Service
 class LoginService(

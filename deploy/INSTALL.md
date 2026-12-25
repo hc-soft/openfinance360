@@ -291,6 +291,7 @@ An Enable Banking connector was tried first (licensed PSD2 provider, no password
 ## 10. Troubleshooting
 
 - `docker compose logs backend` shows sign-in, price update and e-mail errors.
+- "This server does not accept sign-ins from …" on the login page (`Invalid CORS request` in the API answer): the address in the browser is not the one in `PUBLIC_URL`. On a Windows PC used locally, set `PUBLIC_URL=http://localhost:8080` and `COOKIE_SECURE=false`, then run `openfinance360.bat` again.
 - Sign-in loops back to the login page: check `PUBLIC_URL` (scheme and host) and that the proxy sends `X-Forwarded-Proto https`.
 - "This e-mail has not been invited": an administrator must add the user first.
 - Prices: the Yahoo connector runs on the schedule set in **Server**; failures are listed on the dashboard and in **Assets and prices**.

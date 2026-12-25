@@ -92,7 +92,10 @@
     "error_not_invited": "Cet e-mail n'a été invité dans aucun espace.",
     "error_inactive": "Ce compte est désactivé.",
     "error_email_missing": "Le fournisseur n'a pas transmis votre adresse e-mail.",
-    "error_oauth_failed": "La connexion a échoué. Réessayez."
+    "error_oauth_failed": "La connexion a échoué. Réessayez.",
+    "error_wrong_address": "Ce serveur refuse les connexions depuis {{address}}. Ouvrez-le à l'adresse indiquée par PUBLIC_URL dans deploy/.env, ou mettez {{address}} dans PUBLIC_URL et relancez.",
+    "error_cookies": "Le navigateur n'a pas gardé le cookie de session. Autorisez les cookies pour ce site ; en http simple, mettez COOKIE_SECURE=false dans deploy/.env.",
+    "error_server_unavailable": "Le serveur ne répond pas. Il est peut-être en cours de démarrage : réessayez dans une minute."
   },
   "noWorkspace": {
     "title": "Aucun espace pour l'instant",
