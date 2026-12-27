@@ -89,6 +89,8 @@ data class SyncResult(
     val accounts: Int, val created: Int, val linked: Int, val errors: List<String>, val prompt: WoobPrompt? = null,
     /** Lines the bank sent for the linked accounts, those already known included. */
     val read: Int = 0,
+    /** Money only: lines recorded earlier and changed in Money since, left as they are in the app. */
+    val changed: Int = 0,
 )
 
 data class NewConnection(val module: String, val name: String? = null, val params: Map<String, String> = emptyMap())
@@ -113,7 +115,7 @@ data class CreateFromBank(
 data class CreatedFromBank(val accountId: Long, val positionId: Long?)
 
 /**
- * Bank connections through Woob: the login is stored encrypted, the bridge signs in to the bank's
+ * Bank connections through Woob (Microsoft Money files: see [MoneySyncService]): the login is stored encrypted, the bridge signs in to the bank's
  * website. A bank account is linked to an account of the app; its history is recorded on the account's
  * balance position when it has only that one, otherwise on the position chosen, or not at all. Administrators only.
  */
@@ -272,6 +274,14 @@ class BankSyncService(
         if (target != null && target.accountId != account) throw BadRequestException("invalid_position", "The position belongs to another account")
         if (target != null && target.valuationMode != ValuationMode.BALANCE) throw BadRequestException("not_balance", "Bank transactions can only be recorded on a balance position")
         val recorded = target ?: account?.let { solePosition(openPositions(ws.workspaceId)[it].orEmpty()) }
+        // Recorded elsewhere from now on: the Money file is compared with the new position from scratch.
+        jdbc.sql(
+            """update external_account e set synced_until = null, history_from = null from bank_connection c
+               where e.external_account_id = ? and e.workspace_id = ? and c.bank_connection_id = e.bank_connection_id and c.connector = 'MONEY'
+               and e.position_id is distinct from ?""",
+        ).args(externalAccountId, ws.workspaceId, recorded?.positionId).update().let { moved ->
+            if (moved > 0) jdbc.sql("delete from money_line where external_account_id = ?").args(externalAccountId).update()
+        }
         val n = jdbc.sql(
             "update external_account set account_id = ?, position_id = ?, ignored = ?, updated_at = now(), updated_by = ? where external_account_id = ? and workspace_id = ?",
         ).args(account, recorded?.positionId, ignored, ws.actor, externalAccountId, ws.workspaceId).update()
@@ -346,6 +356,14 @@ class BankSyncService(
     private fun followsBank(workspaceId: Long, positionId: Long): Boolean {
         val accountId = positions.find(workspaceId, positionId).accountId
         return solePosition(openPositions(workspaceId)[accountId].orEmpty())?.positionId == positionId
+    }
+
+    /** After the first sync of an account created from the bank's: what came before the lines read. */
+    internal fun firstOpeningBalance(ws: Ws, externalAccountId: Long, positionId: Long, balance: BigDecimal) {
+        if (followsBank(ws.workspaceId, positionId)) {
+            runCatching { tx.execute { openingBalance(ws, positionId, balance) } }.onFailure { log.warn("Opening balance of position {}: {}", positionId, it.message) }
+        }
+        jdbc.sql("update external_account set reconcile_pending = false where external_account_id = ?").args(externalAccountId).update()
     }
 
     private fun openingBalance(ws: Ws, positionId: Long, bankBalance: BigDecimal): BigDecimal {
@@ -441,25 +459,7 @@ class BankSyncService(
                 return SyncResult(0, 0, 0, listOf(result.message ?: result.kind ?: "Error"))
             }
         }
-        tx.executeWithoutResult {
-            for (a in result.accounts) {
-                jdbc.sql(
-                    """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date,
-                       iban, number, owner_name, ownership, opening_date, created_by, updated_by)
-                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                       on conflict (bank_connection_id, external_id) do update set label = excluded.label, kind = excluded.kind, currency = excluded.currency,
-                       iban = coalesce(excluded.iban, external_account.iban), number = coalesce(excluded.number, external_account.number),
-                       owner_name = coalesce(excluded.owner_name, external_account.owner_name),
-                       ownership = coalesce(excluded.ownership, external_account.ownership),
-                       opening_date = coalesce(excluded.opening_date, external_account.opening_date),
-                       last_balance = coalesce(excluded.last_balance, external_account.last_balance),
-                       last_balance_date = case when excluded.last_balance is null then external_account.last_balance_date else excluded.last_balance_date end,
-                       updated_at = now(), updated_by = excluded.updated_by""",
-                ).args(workspaceId, connectionId, a.id.take(100), a.label.take(200), a.type?.take(40), a.currency?.take(3), a.balance,
-                    a.balance?.let { LocalDate.now() }, a.iban?.replace(" ", "")?.take(34), a.number?.take(60), a.owner?.take(300), a.ownership?.take(20),
-                    a.openingDate, ACTOR, ACTOR).update()
-            }
-        }
+        tx.executeWithoutResult { saveAccounts(workspaceId, connectionId, result.accounts) }
         var read = 0; var created = 0; var linkedCount = 0
         val errors = mutableListOf<String>()
         val byId = result.accounts.associateBy { it.id }
@@ -480,10 +480,7 @@ class BankSyncService(
                 val counts = tx.execute { ingest(ws, positionId, txs, runId) }!!
                 jdbc.sql("update external_account set synced_until = current_date, updated_at = now() where external_account_id = ?").args(a.id).update()
                 val balance = byId[a.externalId]?.balance
-                if (a.reconcilePending && balance != null) {
-                    if (followsBank(workspaceId, positionId)) runCatching { tx.execute { openingBalance(ws, positionId, balance) } }.onFailure { log.warn("Opening balance of position {}: {}", positionId, it.message) }
-                    jdbc.sql("update external_account set reconcile_pending = false where external_account_id = ?").args(a.id).update()
-                }
+                if (a.reconcilePending && balance != null) firstOpeningBalance(ws, a.id, positionId, balance)
                 syncLog.finishRun(runId, counts, true, null)
                 read += counts.read; created += counts.created; linkedCount += counts.linked
             } catch (e: Exception) {
@@ -495,7 +492,28 @@ class BankSyncService(
         return SyncResult(linked.size, created, linkedCount, errors, read = read)
     }
 
-    private fun status(connectionId: Long, status: String, error: String?, prompt: WoobPrompt?, synced: Boolean = false) {
+    /** Records the accounts the bank (or the Money file) lists, new or already known. */
+    internal fun saveAccounts(workspaceId: Long, connectionId: Long, accounts: List<WoobAccount>) {
+        for (a in accounts) {
+            jdbc.sql(
+                """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date,
+                   iban, number, owner_name, ownership, opening_date, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   on conflict (bank_connection_id, external_id) do update set label = excluded.label, kind = excluded.kind, currency = excluded.currency,
+                   iban = coalesce(excluded.iban, external_account.iban), number = coalesce(excluded.number, external_account.number),
+                   owner_name = coalesce(excluded.owner_name, external_account.owner_name),
+                   ownership = coalesce(excluded.ownership, external_account.ownership),
+                   opening_date = coalesce(excluded.opening_date, external_account.opening_date),
+                   last_balance = coalesce(excluded.last_balance, external_account.last_balance),
+                   last_balance_date = case when excluded.last_balance is null then external_account.last_balance_date else excluded.last_balance_date end,
+                   updated_at = now(), updated_by = excluded.updated_by""",
+            ).args(workspaceId, connectionId, a.id.take(100), a.label.take(200), a.type?.take(40), a.currency?.take(3), a.balance,
+                a.balance?.let { LocalDate.now() }, a.iban?.replace(" ", "")?.take(34), a.number?.take(60), a.owner?.take(300), a.ownership?.take(20),
+                a.openingDate, ACTOR, ACTOR).update()
+        }
+    }
+
+    internal fun status(connectionId: Long, status: String, error: String?, prompt: WoobPrompt?, synced: Boolean = false) {
         val patch = mapper.writeValueAsString(listOfNotNull(error?.let { "lastError" to it.take(500) }, prompt?.let { "prompt" to it }).toMap())
         jdbc.sql(
             """update bank_connection set status = ?, settings = settings - 'lastError' - 'prompt' || ?::jsonb,

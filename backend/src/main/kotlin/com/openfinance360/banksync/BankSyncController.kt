@@ -17,17 +17,17 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
-data class BankSyncStatus(val woobConfigured: Boolean)
+data class BankSyncStatus(val woobConfigured: Boolean, val moneyConfigured: Boolean)
 /** [accountId]: the app's account. [positionId]: where to record the transactions, for an account with several positions. */
 data class AccountLink(val accountId: Long? = null, val positionId: Long? = null, val ignored: Boolean = false)
 
 @RestController
 @RequestMapping("/api/v1/bank-sync")
-class BankSyncController(private val service: BankSyncService) {
+class BankSyncController(private val service: BankSyncService, private val money: MoneySyncService) {
     @GetMapping("/status")
     fun status(ws: Ws): BankSyncStatus {
         ws.requireAdmin()
-        return BankSyncStatus(service.configured)
+        return BankSyncStatus(service.configured, money.configured)
     }
 
     /** The banks offered and the login fields each one asks for. */

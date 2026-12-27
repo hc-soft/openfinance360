@@ -93,6 +93,10 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 - **Weekly summary e-mail** (day and frequency configurable, SMTP per workspace, "send now").
 - Light and dark themes, responsive, WCAG AA, gains and losses shown with sign and arrow, not colour alone.
 
+### Since 0.3.0 (not released yet)
+
+- **Synchronisation from Microsoft Money**: a button reads the Money file (`.mny`, password stored encrypted) from a folder of the server and adds only the new operations, with their categories and splits. The first time, the app shows what it will add; operations already there are recognised, even redated by hand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3.
+
 ### New in 0.3.0
 
 **Bank synchronisation**
@@ -163,6 +167,7 @@ The full story, step by step, is in [docs/JOURNEY.md](docs/JOURNEY.md) (in Frenc
 | v3 | Configurable content of the summary e-mail | To do |
 | v3 / v4 | Budget, taxes, salary, projections | Projections and budget categories done; budgets, taxes and salary to do |
 | Later | Direct bank connections | Done, through Woob |
+| Later | Synchronisation from Microsoft Money | Done |
 
 ## Architecture
 
@@ -183,6 +188,7 @@ flowchart LR
     yahoo["Yahoo Finance<br/>(PriceConnector plug-in)"]
     smtp["SMTP server<br/>(per workspace)"]
     banks["Bank websites"]
+    money["Microsoft Money file<br/>(folder, read-only)"]
 
     user -->|HTTPS| front
     front -->|JSON + JWT| back
@@ -194,6 +200,7 @@ flowchart LR
     jobs -->|weekly summary| smtp
     back -->|bank sync| woob
     woob -->|online banking| banks
+    back -.->|on demand| money
 ```
 
 ```mermaid

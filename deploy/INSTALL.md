@@ -284,7 +284,19 @@ The app signs in to your banks' websites with [Woob](https://woob.tech), an open
 
 An Enable Banking connector was tried first (licensed PSD2 provider, no password stored). With Crédit Agricole it only exposed current accounts: PSD2 obliges banks to open payment accounts only, not savings, life insurance or PEA. It was removed in favour of Woob.
 
-### 9.3 File import (always available)
+### 9.3 Microsoft Money
+
+The app reads a Microsoft Money file (`.mny`, with or without a password) and adds the operations it does not have yet.
+
+1. In `deploy/.env`, set `MONEY_DIR` to the folder that holds the file. On Windows, write the path with forward slashes: `MONEY_DIR=C:/Users/me/Documents/Money`. The folder is mounted **read-only** in the backend container. Without `MONEY_DIR`, the app looks in `deploy/money`.
+2. `docker compose up -d --build` (or `openfinance360.bat`) recreates the backend with the folder.
+3. **Bank connections › Link Microsoft Money** (workspace administrators): choose the file, type its password, and list the accounts to leave out, if any (part of their name is enough; they are then never listed nor read).
+4. Link each Money account to an account of the app, or **Create** it. Accounts closed in Money start as ignored; nothing is read from an account that is not linked.
+5. **Synchronise from Money**. For an account never synchronised, the app first shows what it will add. Check the list, and the date before which missing lines are left out, then confirm.
+
+The synchronisation runs only when you click. Close Money first: it may lock the file, and only what it has saved can be read. A file kept in OneDrive must be available on this device. Operations already in the app are never modified: when one is changed in Money later, the log at the bottom of the page says so and you correct it by hand. The password is stored encrypted with `ENCRYPTION_KEY`, like the bank logins.
+
+### 9.4 File import (always available)
 
 **Account page › Operations › Import**: CSV (with a saved column mapping per institution), QIF or OFX. Lines already imported are recognised by their transaction id or fingerprint; a line that matches an operation typed by hand can be **matched** to it instead of imported twice.
 

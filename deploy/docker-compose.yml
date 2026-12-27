@@ -60,6 +60,10 @@ services:
       # Bank synchronisation through the woob container (deploy/INSTALL.md, section 9).
       WOOB_URL: http://woob:8090
       WOOB_BRIDGE_TOKEN: ${WOOB_BRIDGE_TOKEN:-}
+      # Folder of the Microsoft Money file, mounted read-only below (deploy/INSTALL.md, section 9.3).
+      MONEY_PATH: /data/money
+    volumes:
+      - ${MONEY_DIR:-./money}:/data/money:ro
 
   # Signs in to the banks' websites with Woob for the backend; no port is published.
   woob:

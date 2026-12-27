@@ -70,3 +70,4 @@ of360:
     woob:
       url: ${WOOB_URL:}
       token: ${WOOB_BRIDGE_TOKEN:}
+    money-path: ${MONEY_PATH:}
