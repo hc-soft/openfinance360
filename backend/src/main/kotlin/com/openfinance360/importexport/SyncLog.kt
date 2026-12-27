@@ -80,11 +80,11 @@ class SyncLog(private val jdbc: JdbcClient) {
     }
 
     /** Opens a run of a bank connector; [finishRun] records what it did. */
-    fun startRun(ws: Ws, connectionId: Long, positionId: Long?): Long =
+    fun startRun(ws: Ws, connectionId: Long, positionId: Long?, fileName: String? = null): Long =
         jdbc.sql(
-            """insert into sync_run (workspace_id, bank_connection_id, position_id, kind, created_by, updated_by)
-               values (?, ?, ?, 'SYNC', ?, ?) returning sync_run_id""",
-        ).args(ws.workspaceId, connectionId, positionId, ws.actor, ws.actor).query(Long::class.java).single()
+            """insert into sync_run (workspace_id, bank_connection_id, position_id, kind, file_name, created_by, updated_by)
+               values (?, ?, ?, 'SYNC', ?, ?, ?) returning sync_run_id""",
+        ).args(ws.workspaceId, connectionId, positionId, fileName?.take(255), ws.actor, ws.actor).query(Long::class.java).single()
 
     fun finishRun(runId: Long, counts: RunCounts, success: Boolean, message: String?) {
         jdbc.sql(

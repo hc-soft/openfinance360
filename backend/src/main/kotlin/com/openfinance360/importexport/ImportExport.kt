@@ -6,7 +6,6 @@ import com.openfinance360.asset.AssetService
 import com.openfinance360.asset.PriceFilter
 import com.openfinance360.asset.PriceService
 import com.openfinance360.calc.OpType
-import com.openfinance360.category.CategoryKind
 import com.openfinance360.category.OperationCategoryService
 import com.openfinance360.common.BadRequestException
 import com.openfinance360.common.args
@@ -14,7 +13,6 @@ import com.openfinance360.list.ListService
 import com.openfinance360.operation.OperationFilter
 import com.openfinance360.operation.OperationRequest
 import com.openfinance360.operation.OperationService
-import com.openfinance360.operation.SplitRequest
 import com.openfinance360.security.PermissionService
 import com.openfinance360.security.Ws
 import org.springframework.http.HttpHeaders
@@ -87,7 +85,7 @@ class ImportController(
     private val mapper: ObjectMapper,
     private val syncLog: SyncLog,
     private val positions: PositionService,
-    private val categories: OperationCategoryService,
+    private val importedCategories: ImportedCategories,
 ) {
     /** Reads a file (CSV with a mapping, QIF, OFX/QFX) and flags operations that already exist. */
     @PostMapping("/preview", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -158,7 +156,7 @@ class ImportController(
         val categorised = positions.find(ws.workspaceId, req.positionId).categoriesEnabled
         val cache = mutableMapOf<String, Long>()
         for (r in toCreate) {
-            val splits = if (categorised) importSplits(ws, r, cache) else null
+            val splits = if (categorised) importedCategories.splits(ws, r.amount, r.category, r.splits.orEmpty(), cache) else null
             val created = operations.create(
                 ws, OperationRequest(req.positionId, r.date, null, r.operationTypeId, r.amount, r.quantity, splits = splits,
                     payee = r.payee, comment = r.comment ?: "import".takeIf { r.payee.isNullOrBlank() }),
@@ -169,7 +167,7 @@ class ImportController(
         var categorisedCount = 0
         if (categorised && (req.fillCategories || toCategorise.isNotEmpty())) {
             for (r in (if (req.fillCategories) toLink else emptyList()) + toCategorise) {
-                val splits = importSplits(ws, r, cache) ?: continue
+                val splits = importedCategories.splits(ws, r.amount, r.category, r.splits.orEmpty(), cache) ?: continue
                 if (operations.get(ws, r.matchedOperationId!!).positionId != req.positionId) {
                     throw BadRequestException("unknown_operation", "The matched operation is not on this position")
                 }
@@ -178,23 +176,6 @@ class ImportController(
         }
         req.accountRef?.let { syncLog.rememberFileAccount(ws, it, req.positionId) }
         return mapOf("created" to toCreate.size, "linked" to toLink.size, "categorised" to categorisedCount)
-    }
-
-    /**
-     * Category lines of an imported line: its QIF splits (a remainder line keeps the total right when
-     * the file's splits do not add up), else its single category. Missing categories are created, as
-     * income for money in and expense for money out.
-     */
-    private fun importSplits(ws: Ws, r: PreviewRow, cache: MutableMap<String, Long>): List<SplitRequest>? {
-        fun kind(a: BigDecimal) = if (a.signum() > 0) CategoryKind.INCOME else CategoryKind.EXPENSE
-        val splits = r.splits.orEmpty()
-        if (splits.isNotEmpty()) {
-            val lines = splits.map { SplitRequest(it.category?.let { c -> categories.resolveQifField(ws, c, kind(it.amount), cache) }, it.amount, it.memo) }
-            val rest = r.amount - splits.fold(BigDecimal.ZERO) { a, s -> a + s.amount }
-            return if (rest.setScale(2, java.math.RoundingMode.HALF_EVEN).signum() == 0) lines else lines + SplitRequest(null, rest, null)
-        }
-        val c = r.category ?: return null
-        return listOf(SplitRequest(categories.resolveQifField(ws, c, kind(r.amount), cache), null, null))
     }
 
     @GetMapping("/mappings")

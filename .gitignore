@@ -38,6 +38,8 @@ deploy/.env
 *.pfx
 deploy/secrets/
 deploy/backups/
+deploy/money/
+*.mny
 deploy/.built-commit
 .idea/
 .vscode/*

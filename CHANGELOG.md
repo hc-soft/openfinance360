@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Synchronisation from Microsoft Money** (migration V25): *Bank connections* links a Money file (`.mny`), sent from the browser or read in a folder of the server (`MONEY_DIR`), and *Synchronise from Money* reads it and adds only the new operations, with payee, memo, categories and splits. A file sent is stored encrypted and, as chosen when linking it, deleted once synchronised (the default) or kept to synchronise again. The file of the folder is never changed, and the password is stored encrypted. Each Money account is linked to an account of the app, or creates it; accounts can be left out by name and are then never listed. The first synchronisation of an account shows what it will add: operations already in the app are recognised (typed by hand, imported from a QIF file or synchronised with the bank), even when their date was changed by up to 60 days, and older lines missing from the app are left out, before a date that can be changed. Each line of the file is looked at once, so an operation deleted or redated in the app does not come back. Operations already recorded are never modified; lines changed in Money since are listed in the log. API: `/api/v1/money-sync`. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3. [#81](https://github.com/hc-soft/openfinance360/pull/81)
+
 ### Changed
 
 - **Default workspace for server administrators**: an e-mail listed in `SERVER_ADMIN_EMAILS` that belongs to no workspace gets one of its own at sign-in, as its administrator, instead of the *No workspace yet* page. Until now only the first administrator of an empty server did. Existing workspaces and their members do not change. [#79](https://github.com/hc-soft/openfinance360/pull/79)

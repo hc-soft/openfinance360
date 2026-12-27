@@ -315,4 +315,16 @@ export interface SyncRun {
   syncRunId: number; bankConnectionId: number | null; positionId: number | null; kind: 'FILE' | 'SYNC'; fileName: string | null; startedAt: string
   readCount: number; createdCount: number; linkedCount: number; skippedCount: number; success: boolean; message: string | null
 }
-export interface SyncResult { accounts: number; read: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null }
+export interface SyncResult { accounts: number; read: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null
+  /** Money only: lines changed in Money since they were recorded, left as they are. */ changed: number
+}
+/** The `fields` of a Microsoft Money connection; `stored`: an uploaded file is on the server now. */
+export interface MoneyFields { file: string; excluded: string; source: 'UPLOAD' | 'FOLDER'; keepFile: 'true' | 'false'; stored: 'true' | 'false' }
+export interface MoneyFileInfo { name: string; size: number; modifiedAt: string }
+export interface MoneyPreviewLine { date: string; amount: Dec; label: string }
+/** What a synchronisation from Money would do for a linked account. */
+export interface MoneyAccountPlan {
+  externalAccountId: number; label: string | null; currency: string | null; first: boolean
+  /** First sync: older lines missing from the app are left out. */ since?: string | null
+  read: number; newLines: MoneyPreviewLine[]; matched: number; leftOut: number; changed: MoneyPreviewLine[]
+}

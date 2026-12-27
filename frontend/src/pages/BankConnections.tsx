@@ -8,14 +8,18 @@ import { Collapsible, Confirm, ErrorBox, Field, FormActions, Loading, Modal, Mon
 import { useApp } from '../lib/app'
 import { historyFrom } from '../lib/format'
 import { Button } from '../components/Button'
+import { MoneyFileState, MoneyForm, MoneyPreview, MoneyTools } from '../components/MoneySync'
 
 const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR: 'loss', PENDING: 'muted', DISABLED: 'muted' }
 
 /** Remembers in the browser that the bank accounts not synchronised are hidden. */
 const HIDE_KEY = 'of360.bankHideUnsynced'
+const isMoney = (c: BankConnection) => c.connector === 'MONEY'
+/** An account of the Money file whose lines were never compared with the app: the first sync shows what it will add. */
+const neverCompared = (a: ExternalAccount) => isSynced(a) && a.positionId != null && a.syncedUntil == null
 const isSynced = (a: ExternalAccount) => a.accountId != null && !a.ignored
 
-/** Bank connections through Woob: login, codes asked by the bank, bank account to account links, sync and the import log. */
+/** Bank connections through Woob, and the Microsoft Money file: login, codes asked by the bank, bank account to account links, sync and the import log. */
 export default function BankConnections() {
   const app = useApp()
   const { t } = useTranslation()
@@ -28,11 +32,16 @@ export default function BankConnections() {
   const [editing, setEditing] = useState<BankConnection | null>(null)
   const [removing, setRemoving] = useState<BankConnection | null>(null)
   const [creating, setCreating] = useState<{ c: BankConnection; a: ExternalAccount } | null>(null)
+  const [addingMoney, setAddingMoney] = useState(false)
+  const [moneyFileError, setMoneyFileError] = useState<unknown>(null)
+  const [previewing, setPreviewing] = useState<BankConnection | null>(null)
   const [hideUnsynced, setHideUnsyncedState] = useState(() => localStorage.getItem(HIDE_KEY) === '1')
   const setHideUnsynced = (v: boolean) => { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); setHideUnsyncedState(v) }
   const [result, setResult] = useState<SyncResult | null>(null)
+  const [moneyResult, setMoneyResult] = useState<SyncResult | null>(null)
   const sync = useWrite((v: { id: number; answers?: Record<string, string> }) => api<SyncResult>('POST', `/bank-sync/connections/${v.id}/sync`, { answers: v.answers ?? {} }),
     (r) => setResult(r.prompt ? null : r))
+  const moneySync = useWrite((id: number) => api<SyncResult>('POST', `/money-sync/connections/${id}/sync`), (r) => { setPreviewing(null); setMoneyResult(r) })
   const link = useWrite((v: { id: number; accountId: number | null; positionId: number | null; ignored: boolean }) =>
     api('PUT', `/bank-sync/accounts/${v.id}`, { accountId: v.accountId, positionId: v.positionId, ignored: v.ignored }))
   const remove = useWrite((id: number) => api('DELETE', `/bank-sync/connections/${id}`), () => setRemoving(null))
@@ -51,14 +60,23 @@ export default function BankConnections() {
     <>
       <header className="page-head">
         <h1>{t('bank.title')}</h1>
-        {configured && <Button icon="link" primary onClick={() => setAdding(true)}>{t('bank.connect')}</Button>}
+        <div className="card-tools">
+          {connections.data && !connections.data.some(isMoney) && <Button icon="link" onClick={() => setAddingMoney(true)}>{t('money.connect')}</Button>}
+          {configured && <Button icon="link" primary onClick={() => setAdding(true)}>{t('bank.connect')}</Button>}
+        </div>
       </header>
       <p className="muted">{t('bank.intro')}</p>
       {status.data && !configured && <div className="alert warn">{t('bank.notConfigured')}</div>}
-      <ErrorBox error={sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
+      <ErrorBox error={moneyFileError ?? (previewing ? null : moneySync.error) ?? sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
       {result && (
         <div className={`alert${result.errors.length ? ' warn' : ''}`} role="status" onClick={() => setResult(null)}>
           {t('bank.syncResult', { read: result.read, created: result.created, linked: result.linked })}{result.errors.length > 0 && ` · ${result.errors.join(' · ')}`}
+        </div>
+      )}
+      {moneyResult && (
+        <div className={`alert${moneyResult.errors.length ? ' warn' : ''}`} role="status" onClick={() => setMoneyResult(null)}>
+          {[t('money.syncResult', { read: moneyResult.read, created: moneyResult.created, linked: moneyResult.linked }),
+            moneyResult.changed > 0 && t('money.changed', { n: moneyResult.changed }), ...moneyResult.errors].filter(Boolean).join(' · ')}
         </div>
       )}
       {connections.data?.length === 0 && configured && <p className="muted">{t('bank.none')}</p>}
@@ -74,6 +92,7 @@ export default function BankConnections() {
                 <span className={statusTone[c.status]}>{t(`bank.status${c.status}`)}</span>
                 <span className="muted"> · {c.lastSyncAt ? t('bank.lastSync', { date: app.fmt.date(c.lastSyncAt.slice(0, 10), 'short') }) : t('bank.neverSynced')}</span>
               </div>
+              {isMoney(c) && <MoneyFileState connection={c} />}
               {c.lastError && <div className="small loss">{c.lastError}</div>}
             </div>
             <div className="card-tools">
@@ -82,10 +101,15 @@ export default function BankConnections() {
                   {t(hideUnsynced ? 'bank.showUnsynced' : 'bank.hideUnsynced', { n: unsynced })}
                 </Button>
               )}
-              <Button icon="refresh" small disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
-                {sync.isPending && sync.variables?.id === c.bankConnectionId ? t('bank.syncing') : t('bank.syncNow')}
-              </Button>
-              <Button icon="key" small ghost onClick={() => setEditing(c)}>{t('bank.credentials')}</Button>
+              {isMoney(c) ? (
+                <MoneyTools connection={c} busy={moneySync.isPending} canSync={c.accounts.some(isSynced)} onError={setMoneyFileError}
+                  onSync={() => (c.accounts.some(neverCompared) ? setPreviewing(c) : moneySync.mutate(c.bankConnectionId))} />
+              ) : (
+                <Button icon="refresh" small disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
+                  {sync.isPending && sync.variables?.id === c.bankConnectionId ? t('bank.syncing') : t('bank.syncNow')}
+                </Button>
+              )}
+              <Button icon={isMoney(c) ? 'edit' : 'key'} small ghost onClick={() => setEditing(c)}>{t(isMoney(c) ? 'money.settings' : 'bank.credentials')}</Button>
               <Button icon="trash" small ghost danger onClick={() => setRemoving(c)}>{t('bank.delete')}</Button>
             </div>
           </div>
@@ -140,7 +164,7 @@ export default function BankConnections() {
               {runs.data!.map((r) => (
                 <tr key={r.syncRunId}>
                   <td>{app.fmt.date(r.startedAt.slice(0, 10), 'short')}</td>
-                  <td className="left">{t(`bank.runKind${r.kind}`)}</td>
+                  <td className="left">{connections.data?.some((c) => isMoney(c) && c.bankConnectionId === r.bankConnectionId) ? 'Money' : t(`bank.runKind${r.kind}`)}</td>
                   <td className="left">{positionName(r.positionId)}{r.fileName && <span className="sub muted">{r.fileName}</span>}</td>
                   <td>{r.readCount}</td><td>{r.createdCount}</td><td>{r.linkedCount}</td><td>{r.skippedCount}</td>
                   <td className={`left small ${r.success ? 'muted' : 'loss'}`}>{r.message}</td>
@@ -154,8 +178,15 @@ export default function BankConnections() {
       <Modal title={t('bank.connect')} open={adding} onClose={() => setAdding(false)}>
         {adding && <ConnectForm onDone={() => setAdding(false)} />}
       </Modal>
-      <Modal title={t('bank.credentials')} open={!!editing} onClose={() => setEditing(null)}>
-        {editing && <ConnectForm connection={editing} onDone={() => setEditing(null)} />}
+      <Modal title={t('money.connect')} open={addingMoney} onClose={() => setAddingMoney(false)}>
+        {addingMoney && <MoneyForm onDone={() => setAddingMoney(false)} />}
+      </Modal>
+      <Modal title={t('money.previewTitle')} open={!!previewing} wide onClose={() => setPreviewing(null)}>
+        {previewing && <MoneyPreview connection={previewing} busy={moneySync.isPending} error={moneySync.error} onConfirm={() => moneySync.mutate(previewing.bankConnectionId)} />}
+      </Modal>
+      <Modal title={t(editing && isMoney(editing) ? 'money.settings' : 'bank.credentials')} open={!!editing} onClose={() => setEditing(null)}>
+        {editing && isMoney(editing) && <MoneyForm connection={editing} onDone={() => setEditing(null)} />}
+        {editing && !isMoney(editing) && <ConnectForm connection={editing} onDone={() => setEditing(null)} />}
       </Modal>
       <Modal title={t('bank.createAccount')} open={!!creating} onClose={() => setCreating(null)}>
         {creating && <CreateAccountForm connection={creating.c} account={creating.a} onDone={() => setCreating(null)} />}
@@ -273,11 +304,11 @@ function CreateAccountForm({ connection, account, onDone }: { connection: BankCo
     assetId: SEVERAL_POSITIONS.includes(account.kind ?? '') ? NO_ASSET : 0, assetClassId: byCode('ASSET_CLASS', account.suggestedAssetClass),
   })
   const holderId = form.holderId || holders.data?.[0]?.holderId || 0
-  const [history, setHistory] = useState<string>('3')
+  const [history, setHistory] = useState<string>(isMoney(connection) ? 'ALL' : '3')
   const [historyDate, setHistoryDate] = useState('')
   const identity = useBankIdentity()(account.identity)
   const create = useWrite(() => api('POST', `/bank-sync/accounts/${account.externalAccountId}/create`, {
-    name: form.name, holderId, accountTypeId: form.accountTypeId, institution: connection.name,
+    name: form.name, holderId, accountTypeId: form.accountTypeId, institution: isMoney(connection) ? null : connection.name,
     assetId: form.assetId > 0 ? form.assetId : null, assetClassId: form.assetId ? null : form.assetClassId, withoutAsset: form.assetId === NO_ASSET,
     historyFrom: historyFrom(history, historyDate),
   }), onDone)

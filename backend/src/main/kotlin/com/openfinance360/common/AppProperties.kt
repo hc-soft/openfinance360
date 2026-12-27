@@ -33,7 +33,11 @@ data class AppProperties(
     data class Auth(val providers: Map<String, Provider> = emptyMap())
     data class Prices(val enabled: Boolean = true, val yahooBaseUrl: String = "https://query1.finance.yahoo.com")
     data class Jobs(val enabled: Boolean = true)
-    data class BankSync(val woob: Woob = Woob())
+    data class BankSync(
+        val woob: Woob = Woob(),
+        /** Folder of the server holding the Microsoft Money files (.mny), only ever read; empty = off. */
+        val moneyPath: String = "",
+    )
 
     /** The Woob bridge container (woob-bridge/), reachable on the Compose network only; empty url = off. */
     data class Woob(val url: String = "", val token: String = "") {

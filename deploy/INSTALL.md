@@ -284,7 +284,21 @@ The app signs in to your banks' websites with [Woob](https://woob.tech), an open
 
 An Enable Banking connector was tried first (licensed PSD2 provider, no password stored). With Crédit Agricole it only exposed current accounts: PSD2 obliges banks to open payment accounts only, not savings, life insurance or PEA. It was removed in favour of Woob.
 
-### 9.3 File import (always available)
+### 9.3 Microsoft Money
+
+The app reads a Microsoft Money file (`.mny`, with or without a password) and adds the operations it does not have yet. Nothing to set up on the server: the file is sent from the browser.
+
+1. Close Money, so that the file holds your last changes.
+2. **Bank connections › Link Microsoft Money** (workspace administrators): choose the file (100 MB at most) and type its password.
+3. Choose what happens to it **after the synchronisation**: *delete it from the server* (the next synchronisation asks for the file again) or *keep it* encrypted, to synchronise again without sending it, for instance after linking another account. List the accounts to leave out, if any (part of their name is enough; they are then never listed nor read).
+4. Link each Money account to an account of the app, or **Create** it. Accounts closed in Money start as ignored; nothing is read from an account that is not linked.
+5. **Synchronise from Money**. For an account never synchronised, the app first shows what it will add. Check the list, and the date before which missing lines are left out, then confirm.
+
+The synchronisation runs only when you click. Operations already in the app are never modified: when one is changed in Money later, the log at the bottom of the page says so and you correct it by hand. The password is stored encrypted with `ENCRYPTION_KEY`, like the bank logins; so is the file while it is on the server. A database backup made in the meantime contains it too. Behind your own reverse proxy, allow requests of 100 MB.
+
+**Without sending the file each time.** The app can read it in a folder of the server instead: set `MONEY_DIR` in `deploy/.env` to the folder that holds it (on Windows with forward slashes: `MONEY_DIR=C:/Users/me/Documents/Money`; `deploy/money` by default), run `docker compose up -d` or `openfinance360.bat`, then choose *In the server's folder* when linking it. The folder is mounted **read-only**: that file is never changed nor deleted. A file in OneDrive must be available on this device.
+
+### 9.4 File import (always available)
 
 **Account page › Operations › Import**: CSV (with a saved column mapping per institution), QIF or OFX. Lines already imported are recognised by their transaction id or fingerprint; a line that matches an operation typed by hand can be **matched** to it instead of imported twice.
 
