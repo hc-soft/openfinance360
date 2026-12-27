@@ -283,7 +283,7 @@ export interface Loan {
 
 // ---------------------------------------------------------------- bank synchronisation
 export type BankConnectionStatus = 'PENDING' | 'OK' | 'TO_RENEW' | 'ERROR' | 'DISABLED'
-export interface BankSyncStatus { woobConfigured: boolean; moneyConfigured: boolean }
+export interface BankSyncStatus { woobConfigured: boolean }
 export interface WoobField { name: string; label: string; secret: boolean; required: boolean; default: string | null; choices: { value: string; label: string }[] | null; regexp: string | null }
 export interface WoobModule { name: string; label: string; fields: WoobField[] }
 /** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
@@ -318,6 +318,8 @@ export interface SyncRun {
 export interface SyncResult { accounts: number; read: number; created: number; linked: number; errors: string[]; prompt: WoobPrompt | null
   /** Money only: lines changed in Money since they were recorded, left as they are. */ changed: number
 }
+/** The `fields` of a Microsoft Money connection; `stored`: an uploaded file is on the server now. */
+export interface MoneyFields { file: string; excluded: string; source: 'UPLOAD' | 'FOLDER'; keepFile: 'true' | 'false'; stored: 'true' | 'false' }
 export interface MoneyFileInfo { name: string; size: number; modifiedAt: string }
 export interface MoneyPreviewLine { date: string; amount: Dec; label: string }
 /** What a synchronisation from Money would do for a linked account. */

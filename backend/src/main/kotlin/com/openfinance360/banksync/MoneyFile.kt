@@ -8,6 +8,7 @@ import com.healthmarketscience.jackcess.crypt.CryptCodecProvider
 import com.healthmarketscience.jackcess.crypt.InvalidCredentialsException
 import com.openfinance360.importexport.ParsedSplit
 import com.openfinance360.importexport.Parsers
+import java.io.InputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.nio.file.Files
@@ -59,12 +60,14 @@ object MoneyFile {
     const val OPENING_LABEL = "Solde d'ouverture Money"
 
     /** The accounts of the file, except those whose name contains one of [excluded] (case and accents ignored). */
-    fun read(file: Path, password: String, excluded: List<String> = emptyList()): List<MoneyAccount> {
+    fun read(file: Path, password: String, excluded: List<String> = emptyList()): List<MoneyAccount> = read({ Files.newInputStream(file) }, password, excluded)
+
+    fun read(source: () -> InputStream, password: String, excluded: List<String> = emptyList()): List<MoneyAccount> {
         // Read from a copy: Money or OneDrive may write to the file meanwhile. The copy stays encrypted.
         val copy = Files.createTempFile("money", ".mny")
         try {
             try {
-                Files.copy(file, copy, StandardCopyOption.REPLACE_EXISTING)
+                source().use { Files.copy(it, copy, StandardCopyOption.REPLACE_EXISTING) }
             } catch (e: java.io.IOException) {
                 throw MoneyFileException("The Money file cannot be read: close Money and try again", e)
             }

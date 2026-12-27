@@ -128,7 +128,7 @@ export function ErrorBox({ error }: { error: unknown }) {
   // Save sits in the dialog's header: bring the message into view when the form is scrolled down.
   useEffect(() => { if (error && inModal) ref.current?.scrollIntoView?.({ block: 'nearest' }) }, [error, inModal])
   if (!error) return null
-  const msg = error instanceof ApiError ? t(`apiError.${error.code}`, { defaultValue: error.message }) : t('app.error')
+  const msg = error instanceof ApiError ? t(`apiError.${error.code ?? `http_${error.status}`}`, { defaultValue: error.message }) : t('app.error')
   return <div ref={ref} className="alert warn" role="alert">{msg}</div>
 }
 

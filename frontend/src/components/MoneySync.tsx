@@ -1,35 +1,65 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { BankConnection, MoneyAccountPlan, MoneyFileInfo } from '../api/types'
+import type { BankConnection, MoneyAccountPlan, MoneyFields, MoneyFileInfo } from '../api/types'
 import { useApp } from '../lib/app'
+import { Button } from './Button'
 import { ErrorBox, Field, FormActions, Loading } from './Ui'
 
-/** The Money file, its password and the accounts to leave out: a new link, or changes to [connection]. */
+/** The Money file (sent from the browser or read in the server's folder), its password and the accounts to leave out: a new link, or changes to [connection]. */
 export function MoneyForm({ connection, onDone }: { connection?: BankConnection; onDone: () => void }) {
   const app = useApp()
   const { t } = useTranslation()
   const files = useGet<MoneyFileInfo[]>('/money-sync/files')
-  const [chosen, setChosen] = useState(connection?.fields.file ?? '')
+  const fields = connection?.fields as unknown as MoneyFields | undefined
+  const [source, setSource] = useState(fields?.source)
+  const [upload, setUpload] = useState<File | null>(null)
+  const [keepFile, setKeepFile] = useState(fields?.keepFile === 'true')
+  const [chosen, setChosen] = useState(fields?.file ?? '')
   const [password, setPassword] = useState('')
-  const [excluded, setExcluded] = useState(connection?.fields.excluded ?? '')
-  const file = chosen || files.data?.[0]?.name || ''
+  const [excluded, setExcluded] = useState(fields?.excluded ?? '')
+  const inFolder = files.data ?? []
+  const uploading = (source ?? (inFolder.length ? 'FOLDER' : 'UPLOAD')) === 'UPLOAD'
+  const file = chosen || inFolder[0]?.name || ''
   const save = useWrite(() => {
-    const body = { file, password: password || null, excluded: excluded.split('\n') }
-    return connection ? api('PUT', `/money-sync/connections/${connection.bankConnectionId}`, body) : api('POST', '/money-sync/connections', body)
+    const body = { file: uploading ? null : file, password: password || null, excluded: excluded.split('\n'), keepFile }
+    if (connection) return api('PUT', `/money-sync/connections/${connection.bankConnectionId}`, body)
+    if (!uploading) return api('POST', '/money-sync/connections', body)
+    const form = new FormData()
+    form.append('settings', new Blob([JSON.stringify(body)], { type: 'application/json' }))
+    form.append('file', upload!)
+    return api('POST', '/money-sync/connections', form)
   }, onDone)
   if (files.isLoading) return <Loading />
-  if (!files.data?.length) return <><ErrorBox error={files.error} /><p className="muted">{t('money.noFile')}</p></>
   return (
     <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
-      <ErrorBox error={save.error} />
-      <Field label={t('money.file')}>
-        <select value={file} onChange={(e) => setChosen(e.target.value)}>
-          {!files.data.some((f) => f.name === file) && <option value={file}>{file}</option>}
-          {files.data.map((f) => <option key={f.name} value={f.name}>{f.name} · {app.fmt.date(f.modifiedAt.slice(0, 10), 'short')}</option>)}
-        </select>
-      </Field>
+      <ErrorBox error={save.error ?? files.error} />
+      {!connection && (
+        <Field label={t('money.source')}>
+          <select value={uploading ? 'UPLOAD' : 'FOLDER'} onChange={(e) => setSource(e.target.value as MoneyFields['source'])}>
+            <option value="UPLOAD">{t('money.sourceUpload')}</option>
+            <option value="FOLDER">{t('money.sourceFolder')}</option>
+          </select>
+        </Field>
+      )}
+      {uploading && !connection && <Field label={t('money.choose')}><input type="file" accept=".mny" onChange={(e) => setUpload(e.target.files?.[0] ?? null)} /></Field>}
+      {uploading && (
+        <Field label={t('money.after')}>
+          <select value={keepFile ? 'KEEP' : 'DELETE'} onChange={(e) => setKeepFile(e.target.value === 'KEEP')}>
+            <option value="DELETE">{t('money.afterDelete')}</option>
+            <option value="KEEP">{t('money.afterKeep')}</option>
+          </select>
+        </Field>
+      )}
+      {!uploading && (inFolder.length === 0 ? <p className="muted">{t('money.noFile')}</p> : (
+        <Field label={t('money.file')}>
+          <select value={file} onChange={(e) => setChosen(e.target.value)}>
+            {!inFolder.some((f) => f.name === file) && <option value={file}>{file}</option>}
+            {inFolder.map((f) => <option key={f.name} value={f.name}>{f.name} · {app.fmt.date(f.modifiedAt.slice(0, 10), 'short')}</option>)}
+          </select>
+        </Field>
+      ))}
       <Field label={t('money.password')} hint={t(connection ? 'money.passwordKeep' : 'money.passwordHint')}>
         <input type="password" autoComplete="off" value={password} placeholder={connection ? t('bank.keepValue') : undefined} onChange={(e) => setPassword(e.target.value)} />
       </Field>
@@ -37,9 +67,59 @@ export function MoneyForm({ connection, onDone }: { connection?: BankConnection;
         <textarea rows={2} value={excluded} onChange={(e) => setExcluded(e.target.value)} />
       </Field>
       <p className="small muted">{t('money.formHint')}</p>
-      <FormActions busy={save.isPending} label={connection ? undefined : t('money.open')} />
+      <FormActions busy={save.isPending} disabled={!connection && (uploading ? !upload : !file)} label={connection ? undefined : t('money.open')} />
     </form>
   )
+}
+
+/**
+ * Buttons of the Money connection. Its file is asked for when the server has none; once sent, the
+ * synchronisation goes on by itself ([onSync]).
+ */
+export function MoneyTools({ connection, busy, canSync, onSync, onError }: {
+  connection: BankConnection; busy: boolean; canSync: boolean; onSync: () => void; onError: (e: unknown) => void
+}) {
+  const { t } = useTranslation()
+  const picker = useRef<HTMLInputElement>(null)
+  const { source, stored } = connection.fields as unknown as MoneyFields
+  const path = `/money-sync/connections/${connection.bankConnectionId}/file`
+  const send = useWrite((file: File) => {
+    onError(null)
+    const form = new FormData()
+    form.append('file', file)
+    return api('PUT', path, form)
+  }, () => { if (canSync) onSync() })
+  const remove = useWrite(() => api('DELETE', path))
+  const { error: sendError } = send
+  const { error: removeError } = remove
+  useEffect(() => { onError(sendError ?? removeError) }, [sendError, removeError]) // eslint-disable-line react-hooks/exhaustive-deps
+  const working = busy || send.isPending || remove.isPending
+  const missing = source === 'UPLOAD' && stored !== 'true'
+  return (
+    <>
+      <Button icon="refresh" small disabled={working || (!canSync && !missing)} onClick={() => (missing ? picker.current?.click() : onSync())}>
+        {busy || send.isPending ? t('bank.syncing') : t('money.sync')}
+      </Button>
+      {source === 'UPLOAD' && (
+        <input ref={picker} type="file" accept=".mny" hidden aria-label={t('money.choose')}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send.mutate(f) }} />
+      )}
+      {source === 'UPLOAD' && !missing && (
+        <>
+          <Button icon="upload" small ghost disabled={working} onClick={() => picker.current?.click()}>{t('money.send')}</Button>
+          <Button icon="trash" small ghost disabled={working} onClick={() => remove.mutate(undefined)}>{t('money.deleteFile')}</Button>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Where the file of an uploaded Money connection stands. */
+export function MoneyFileState({ connection }: { connection: BankConnection }) {
+  const { t } = useTranslation()
+  const { source, stored, keepFile, file } = connection.fields as unknown as MoneyFields
+  if (source !== 'UPLOAD') return null
+  return <div className="small muted">{stored !== 'true' ? t('money.gone') : t(keepFile === 'true' ? 'money.kept' : 'money.waiting', { file })}</div>
 }
 
 const MAX_LINES = 100

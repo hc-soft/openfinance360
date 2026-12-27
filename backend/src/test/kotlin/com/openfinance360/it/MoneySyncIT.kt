@@ -1,11 +1,15 @@
 package com.openfinance360.it
 
 import com.openfinance360.banksync.MoneyFixture
+import com.openfinance360.security.WORKSPACE_HEADER
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.http.HttpMethod
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.mock.web.MockMultipartFile
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders
 import tools.jackson.databind.JsonNode
 import java.math.BigDecimal
 import java.nio.file.Files
@@ -136,6 +140,70 @@ class MoneySyncIT : IntegrationTest() {
         put(admin, "/api/v1/money-sync/connections/$id", mapOf("file" to money.file.fileName.toString(), "excluded" to listOf("courant", "zoé")), 204)
         assertEquals(listOf("Vieux livret"), accounts(admin).toList().map { it["label"].asString() })
         assertEquals(3, ops(admin, pos).size)
+    }
+
+    /** A multipart request with the file and, for a creation, the settings; returns the answer. */
+    private fun send(c: Caller, method: HttpMethod, path: String, m: MoneyFixture, settings: Map<String, Any?>? = null, expect: Int = 200): JsonNode {
+        val req = MockMvcRequestBuilders.multipart(method, path).file(MockMultipartFile("file", "C:\\Users\\me\\comptes.mny", null, Files.readAllBytes(m.file)))
+        settings?.let { req.file(MockMultipartFile("settings", "", "application/json", mapper.writeValueAsBytes(it))) }
+        val res = mvc.perform(req.header("Authorization", "Bearer ${c.token}").header(WORKSPACE_HEADER, c.workspaceId.toString())).andReturn().response
+        assertEquals(expect, res.status, res.contentAsString)
+        return if (res.contentAsString.isBlank()) mapper.nullNode() else mapper.readTree(res.contentAsString)
+    }
+    private fun fields(c: Caller) = get(c, "/api/v1/bank-sync/connections").single()["fields"]
+    private fun uploads(id: Long) = jdbc.sql("select content from money_upload where bank_connection_id = ?").param(id).query(ByteArray::class.java).list()
+
+    @Test
+    fun `an uploaded file is stored encrypted, then deleted once synchronised`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Livret A", "SAVINGS"), "LA", "SAVINGS")
+        val money = newFile()
+        money.edit { account(10, "Livret"); line(1, 10, d(20), "50") }
+        val settings = mapOf("password" to MoneyFixture.PASSWORD, "keepFile" to false)
+        assertEquals("money_password", send(admin, HttpMethod.POST, "/api/v1/money-sync/connections", money, settings + ("password" to "no"), 400)["code"].asString())
+        val id = send(admin, HttpMethod.POST, "/api/v1/money-sync/connections", money, settings)["bankConnectionId"].asLong()
+        assertEquals(listOf("comptes.mny", "UPLOAD", "true"), listOf("file", "source", "stored").map { fields(admin)[it].asString() })
+        val plain = Files.readAllBytes(money.file)
+        assertTrue(uploads(id).single()!!.let { it.size > plain.size && !it.copyOfRange(12, 1012).contentEquals(plain.copyOf(1000)) })
+
+        // Nothing linked yet: nothing was read, the file stays.
+        sync(admin, id)
+        assertEquals(1, uploads(id).size)
+        link(admin, "Livret", pos)
+        assertEquals(1, get(admin, "/api/v1/money-sync/connections/$id/preview").single()["newLines"].size())
+        assertEquals(1, sync(admin, id)["created"].asInt())
+        assertEquals(0, uploads(id).size)
+        assertEquals("false", fields(admin)["stored"].asString())
+        assertEquals("money_upload_needed", post(admin, "/api/v1/money-sync/connections/$id/sync", null, 400)["code"].asString())
+
+        // A newer file adds only what is new.
+        money.edit { line(2, 10, d(3), "70") }
+        send(admin, HttpMethod.PUT, "/api/v1/money-sync/connections/$id/file", money, expect = 204)
+        assertEquals(1, sync(admin, id)["created"].asInt())
+        assertEquals(2, ops(admin, pos).size)
+        assertEquals(0, uploads(id).size)
+        send(newWorkspace(), HttpMethod.PUT, "/api/v1/money-sync/connections/$id/file", money, expect = 404)
+    }
+
+    @Test
+    fun `an uploaded file can be kept, until it is deleted or no longer wanted`() {
+        val admin = newWorkspace()
+        val pos = position(admin, account(admin, "Livret A", "SAVINGS"), "LA", "SAVINGS")
+        val money = newFile()
+        money.edit { account(10, "Livret"); line(1, 10, d(20), "50") }
+        val id = send(admin, HttpMethod.POST, "/api/v1/money-sync/connections", money, mapOf("password" to MoneyFixture.PASSWORD, "keepFile" to true))["bankConnectionId"].asLong()
+        link(admin, "Livret", pos)
+        assertEquals(1, sync(admin, id)["created"].asInt())
+        assertEquals(0, sync(admin, id)["created"].asInt())
+        assertEquals(1, uploads(id).size)
+        delete(admin, "/api/v1/money-sync/connections/$id/file")
+        assertEquals(0, uploads(id).size)
+
+        send(admin, HttpMethod.PUT, "/api/v1/money-sync/connections/$id/file", money, expect = 204)
+        sync(admin, id)
+        put(admin, "/api/v1/money-sync/connections/$id", mapOf("keepFile" to false), 204)
+        assertEquals(0, uploads(id).size, "already synchronised: deleted at once")
+        assertEquals(1, ops(admin, pos).size)
     }
 
     @Test

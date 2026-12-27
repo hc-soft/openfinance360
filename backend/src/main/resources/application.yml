@@ -14,7 +14,10 @@ spring:
   threads.virtual.enabled: true
   jackson:
     default-property-inclusion: non_null
-  servlet.multipart.max-file-size: 10MB
+  # Money files; nginx limits the other uploads to 10 MB.
+  servlet.multipart:
+    max-file-size: 100MB
+    max-request-size: 101MB
 
 server:
   forward-headers-strategy: framework

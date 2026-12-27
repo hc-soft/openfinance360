@@ -95,7 +95,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 ### Since 0.3.0 (not released yet)
 
-- **Synchronisation from Microsoft Money**: a button reads the Money file (`.mny`, password stored encrypted) from a folder of the server and adds only the new operations, with their categories and splits. The first time, the app shows what it will add; operations already there are recognised, even redated by hand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3.
+- **Synchronisation from Microsoft Money**: a button reads the Money file (`.mny`, password stored encrypted) sent from the browser (deleted once read, or kept encrypted) or placed in a folder of the server, and adds only the new operations, with their categories and splits. The first time, the app shows what it will add; operations already there are recognised, even redated by hand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3.
 
 ### New in 0.3.0
 
@@ -188,7 +188,7 @@ flowchart LR
     yahoo["Yahoo Finance<br/>(PriceConnector plug-in)"]
     smtp["SMTP server<br/>(per workspace)"]
     banks["Bank websites"]
-    money["Microsoft Money file<br/>(folder, read-only)"]
+    money["Microsoft Money file<br/>(sent, or folder)"]
 
     user -->|HTTPS| front
     front -->|JSON + JWT| back

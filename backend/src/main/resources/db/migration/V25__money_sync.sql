@@ -15,3 +15,11 @@ create table money_line (
     primary key (external_account_id, line_id)
 );
 create index ix_money_line_operation on money_line (operation_id) where operation_id is not null;
+
+-- The Money file sent from the browser, encrypted with ENCRYPTION_KEY; deleted once synchronised unless
+-- the connection keeps it. A connection that reads the server's folder has none.
+create table money_upload (
+    bank_connection_id bigint primary key references bank_connection (bank_connection_id) on delete cascade,
+    content            bytea not null,
+    uploaded_at        timestamptz not null default now()
+);

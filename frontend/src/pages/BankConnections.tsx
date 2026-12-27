@@ -8,7 +8,7 @@ import { Collapsible, Confirm, ErrorBox, Field, FormActions, Loading, Modal, Mon
 import { useApp } from '../lib/app'
 import { historyFrom } from '../lib/format'
 import { Button } from '../components/Button'
-import { MoneyForm, MoneyPreview } from '../components/MoneySync'
+import { MoneyFileState, MoneyForm, MoneyPreview, MoneyTools } from '../components/MoneySync'
 
 const statusTone: Record<string, string> = { OK: 'gain', TO_RENEW: 'loss', ERROR: 'loss', PENDING: 'muted', DISABLED: 'muted' }
 
@@ -33,6 +33,7 @@ export default function BankConnections() {
   const [removing, setRemoving] = useState<BankConnection | null>(null)
   const [creating, setCreating] = useState<{ c: BankConnection; a: ExternalAccount } | null>(null)
   const [addingMoney, setAddingMoney] = useState(false)
+  const [moneyFileError, setMoneyFileError] = useState<unknown>(null)
   const [previewing, setPreviewing] = useState<BankConnection | null>(null)
   const [hideUnsynced, setHideUnsyncedState] = useState(() => localStorage.getItem(HIDE_KEY) === '1')
   const setHideUnsynced = (v: boolean) => { localStorage.setItem(HIDE_KEY, v ? '1' : '0'); setHideUnsyncedState(v) }
@@ -60,13 +61,13 @@ export default function BankConnections() {
       <header className="page-head">
         <h1>{t('bank.title')}</h1>
         <div className="card-tools">
-          {status.data?.moneyConfigured && connections.data && !connections.data.some(isMoney) && <Button icon="link" onClick={() => setAddingMoney(true)}>{t('money.connect')}</Button>}
+          {connections.data && !connections.data.some(isMoney) && <Button icon="link" onClick={() => setAddingMoney(true)}>{t('money.connect')}</Button>}
           {configured && <Button icon="link" primary onClick={() => setAdding(true)}>{t('bank.connect')}</Button>}
         </div>
       </header>
       <p className="muted">{t('bank.intro')}</p>
       {status.data && !configured && <div className="alert warn">{t('bank.notConfigured')}</div>}
-      <ErrorBox error={(previewing ? null : moneySync.error) ?? sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
+      <ErrorBox error={moneyFileError ?? (previewing ? null : moneySync.error) ?? sync.error ?? link.error ?? remove.error ?? reconcile.error ?? connections.error} />
       {result && (
         <div className={`alert${result.errors.length ? ' warn' : ''}`} role="status" onClick={() => setResult(null)}>
           {t('bank.syncResult', { read: result.read, created: result.created, linked: result.linked })}{result.errors.length > 0 && ` · ${result.errors.join(' · ')}`}
@@ -91,6 +92,7 @@ export default function BankConnections() {
                 <span className={statusTone[c.status]}>{t(`bank.status${c.status}`)}</span>
                 <span className="muted"> · {c.lastSyncAt ? t('bank.lastSync', { date: app.fmt.date(c.lastSyncAt.slice(0, 10), 'short') }) : t('bank.neverSynced')}</span>
               </div>
+              {isMoney(c) && <MoneyFileState connection={c} />}
               {c.lastError && <div className="small loss">{c.lastError}</div>}
             </div>
             <div className="card-tools">
@@ -100,10 +102,8 @@ export default function BankConnections() {
                 </Button>
               )}
               {isMoney(c) ? (
-                <Button icon="refresh" small disabled={moneySync.isPending || !c.accounts.some(isSynced)}
-                  onClick={() => (c.accounts.some(neverCompared) ? setPreviewing(c) : moneySync.mutate(c.bankConnectionId))}>
-                  {moneySync.isPending ? t('bank.syncing') : t('money.sync')}
-                </Button>
+                <MoneyTools connection={c} busy={moneySync.isPending} canSync={c.accounts.some(isSynced)} onError={setMoneyFileError}
+                  onSync={() => (c.accounts.some(neverCompared) ? setPreviewing(c) : moneySync.mutate(c.bankConnectionId))} />
               ) : (
                 <Button icon="refresh" small disabled={sync.isPending} onClick={() => sync.mutate({ id: c.bankConnectionId })}>
                   {sync.isPending && sync.variables?.id === c.bankConnectionId ? t('bank.syncing') : t('bank.syncNow')}

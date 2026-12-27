@@ -20,18 +20,23 @@ import com.openfinance360.operation.OperationService
 import com.openfinance360.security.PermissionService
 import com.openfinance360.security.Ws
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MultipartFile
 import tools.jackson.databind.ObjectMapper
+import java.io.InputStream
 import java.math.BigDecimal
 import java.nio.file.Files
 import java.nio.file.Path
@@ -49,10 +54,13 @@ import kotlin.math.abs
 data class MoneyFileInfo(val name: String, val size: Long, val modifiedAt: Instant)
 
 /**
- * [password]: null on an update keeps the stored one. [excluded]: accounts whose name contains one of these
- * are never listed nor read, e.g. those of a child.
+ * [file]: the name of a file of the server's folder; not used when the file is uploaded. [password]: null on an
+ * update keeps the stored one. [excluded]: accounts whose name contains one of these are never listed nor read, e.g.
+ * those of a child. [keepFile]: an uploaded file stays on the server, encrypted, instead of being deleted once synchronised.
  */
-data class MoneyConnectionRequest(val file: String, val password: String? = null, val excluded: List<String> = emptyList())
+data class MoneyConnectionRequest(
+    val file: String? = null, val password: String? = null, val excluded: List<String> = emptyList(), val keepFile: Boolean = false,
+)
 data class MoneyConnectionId(val bankConnectionId: Long)
 data class ReadFrom(val date: LocalDate? = null)
 
@@ -77,7 +85,7 @@ data class MoneyAccountPlan(
 )
 
 /**
- * Synchronisation from a Microsoft Money file placed in the server's folder ([AppProperties.BankSync.moneyPath]).
+ * Synchronisation from a Microsoft Money file, uploaded or placed in the server's folder ([AppProperties.BankSync.moneyPath]).
  *
  * The file always holds the whole history, so each line is looked at once and remembered (money_line). The first
  * sync of an account pairs the file with the operations of the position; what is left is recorded from [Linked.historyFrom]
@@ -101,68 +109,131 @@ class MoneySyncService(
 ) {
     private val folder: Path? = props.bankSync.moneyPath.ifBlank { null }?.let(Path::of)
 
-    val configured get() = folder?.isDirectory() == true
-
     fun files(ws: Ws): List<MoneyFileInfo> {
         ws.requireAdmin()
         return moneyFiles().map { MoneyFileInfo(it.name, it.fileSize(), it.getLastModifiedTime().toInstant()) }
     }
 
     private fun moneyFiles(): List<Path> {
-        if (!configured) return emptyList()
-        return Files.list(folder!!).use { s -> s.filter { it.isRegularFile() && it.extension.equals("mny", true) }.toList() }.sortedBy { it.name.lowercase() }
+        if (folder?.isDirectory() != true) return emptyList()
+        return Files.list(folder).use { s -> s.filter { it.isRegularFile() && it.extension.equals("mny", true) }.toList() }.sortedBy { it.name.lowercase() }
     }
 
-    private fun read(file: String, password: String, excluded: List<String>): List<MoneyAccount> {
-        // Only a name listed in the folder: never a path given by the browser.
+    /** Where the file is read: a name listed in the folder, never a path given by the browser. */
+    private fun inFolder(file: String): () -> InputStream {
         val path = moneyFiles().firstOrNull { it.name == file } ?: throw BadRequestException("money_no_file", "$file is not in the server's Money folder")
-        return try {
-            MoneyFile.read(path, password, excluded)
+        return { Files.newInputStream(path) }
+    }
+
+    private fun read(source: () -> InputStream, password: String, excluded: List<String>): List<MoneyAccount> =
+        try {
+            MoneyFile.read(source, password, excluded)
         } catch (e: MoneyPasswordException) {
             throw BadRequestException("money_password", "Wrong Money password")
         } catch (e: MoneyFileException) {
             throw BadRequestException("money_unreadable", e.message ?: "Unreadable Money file")
         }
-    }
 
-    private fun settings(file: String, excluded: List<String>) = mapper.writeValueAsString(
-        mapOf("module" to MODULE, "fields" to mapOf("file" to file, "excluded" to excluded.joinToString("\n"))),
+    /** What the page needs to know; `stored` tells whether an uploaded file is on the server. */
+    private fun settings(c: Stored) = mapper.writeValueAsString(
+        mapOf(
+            "module" to MODULE,
+            "fields" to mapOf(
+                "file" to c.file, "excluded" to c.excluded.joinToString("\n"), "source" to if (c.uploaded) "UPLOAD" else "FOLDER",
+                "keepFile" to c.keepFile.toString(), "stored" to c.stored.toString(),
+            ),
+        ),
     )
 
     private fun clean(excluded: List<String>) = excluded.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 
     /** Reads the file once to check the password, then lists its accounts; nothing is recorded until they are linked. */
-    fun create(ws: Ws, req: MoneyConnectionRequest): MoneyConnectionId {
+    fun create(ws: Ws, req: MoneyConnectionRequest, upload: MultipartFile? = null): MoneyConnectionId {
         ws.requireAdmin()
-        val excluded = clean(req.excluded)
-        val accounts = read(req.file, req.password.orEmpty(), excluded)
+        val c = Stored(fileName(upload) ?: req.file.orEmpty(), req.password.orEmpty(), clean(req.excluded), upload != null, req.keepFile, upload != null)
+        val accounts = read(if (upload != null) upload::getInputStream else inFolder(c.file), c.password, c.excluded)
         return tx.execute {
             val id = jdbc.sql(
-                """insert into bank_connection (workspace_id, name, connector, institution, status, settings, secret, last_sync_at, created_by, updated_by)
-                   values (?, 'Microsoft Money', 'MONEY', ?, 'OK', ?::jsonb, ?, null, ?, ?) returning bank_connection_id""",
-            ).args(ws.workspaceId, MODULE, settings(req.file, excluded), crypto.encrypt(req.password.orEmpty()).toByteArray(), ws.actor, ws.actor)
+                """insert into bank_connection (workspace_id, name, connector, institution, status, settings, secret, created_by, updated_by)
+                   values (?, 'Microsoft Money', 'MONEY', ?, 'OK', ?::jsonb, ?, ?, ?) returning bank_connection_id""",
+            ).args(ws.workspaceId, MODULE, settings(c), crypto.encrypt(c.password).toByteArray(), ws.actor, ws.actor)
                 .query(Long::class.java).single()
+            upload?.let { store(id, it) }
             saveAccounts(ws, id, accounts)
             MoneyConnectionId(id)
         }!!
     }
 
+    /** Changes the password, the accounts left out, the file of the folder or what happens to an uploaded file. */
     fun update(ws: Ws, connectionId: Long, req: MoneyConnectionRequest) {
         ws.requireAdmin()
-        val stored = load(ws, connectionId)
-        val password = req.password?.takeIf { it.isNotEmpty() } ?: stored.password
-        val excluded = clean(req.excluded)
-        val accounts = read(req.file, password, excluded)
+        val before = load(ws, connectionId)
+        var c = before.copy(
+            file = if (before.uploaded) before.file else req.file ?: before.file, password = req.password?.takeIf { it.isNotEmpty() } ?: before.password,
+            excluded = clean(req.excluded), keepFile = before.uploaded && req.keepFile,
+        )
+        // Without a file on the server, the password is checked with the next one sent.
+        val accounts = if (c.uploaded && !c.stored) null else read(source(connectionId, c), c.password, c.excluded)
         tx.executeWithoutResult {
-            jdbc.sql("update bank_connection set settings = ?::jsonb, secret = ?, status = 'OK', updated_at = now(), updated_by = ? where bank_connection_id = ? and workspace_id = ?")
-                .args(settings(req.file, excluded), crypto.encrypt(password).toByteArray(), ws.actor, connectionId, ws.workspaceId).update()
+            // A file kept until now and already synchronised has no reason to stay.
+            if (before.keepFile && !c.keepFile && c.stored && synchronised(connectionId)) { discard(connectionId); c = c.copy(stored = false) }
+            save(ws, connectionId, c)
             // Accounts excluded from now on disappear from the app; operations recorded from them stay.
             jdbc.sql("select external_account_id, label from external_account where bank_connection_id = ?").args(connectionId)
                 .query { rs, _ -> rs.getLong(1) to rs.getString(2).orEmpty() }.list()
-                .filter { MoneyFile.isExcluded(it.second, excluded) }
+                .filter { MoneyFile.isExcluded(it.second, c.excluded) }
                 .forEach { jdbc.sql("delete from external_account where external_account_id = ?").args(it.first).update() }
+            accounts?.let { saveAccounts(ws, connectionId, it) }
+        }
+    }
+
+    /** Replaces the uploaded file, once it is known to open with the stored password. */
+    fun upload(ws: Ws, connectionId: Long, file: MultipartFile) {
+        ws.requireAdmin()
+        val c = load(ws, connectionId)
+        if (!c.uploaded) throw BadRequestException("money_folder", "This connection reads the server's Money folder")
+        val accounts = read(file::getInputStream, c.password, c.excluded)
+        tx.executeWithoutResult {
+            store(connectionId, file)
+            save(ws, connectionId, c.copy(file = fileName(file)!!, stored = true))
             saveAccounts(ws, connectionId, accounts)
         }
+    }
+
+    /** Deletes the uploaded file from the server; the connection and what was recorded stay. */
+    fun deleteFile(ws: Ws, connectionId: Long) {
+        ws.requireAdmin()
+        val c = load(ws, connectionId)
+        tx.executeWithoutResult { discard(connectionId); save(ws, connectionId, c.copy(stored = false)) }
+    }
+
+    /** The name only: some browsers send a path. */
+    private fun fileName(upload: MultipartFile?): String? =
+        upload?.let { (it.originalFilename ?: "").substringAfterLast('/').substringAfterLast('\\').take(200).ifBlank { "money.mny" } }
+
+    private fun store(connectionId: Long, upload: MultipartFile) {
+        jdbc.sql(
+            """insert into money_upload (bank_connection_id, content) values (?, ?)
+               on conflict (bank_connection_id) do update set content = excluded.content, uploaded_at = now()""",
+        ).args(connectionId, crypto.encrypt(upload.bytes)).update()
+    }
+
+    private fun discard(connectionId: Long) = jdbc.sql("delete from money_upload where bank_connection_id = ?").args(connectionId).update()
+
+    private fun synchronised(connectionId: Long): Boolean = jdbc.sql(
+        "select count(*) from bank_connection c join money_upload u on u.bank_connection_id = c.bank_connection_id where c.bank_connection_id = ? and c.last_sync_at > u.uploaded_at",
+    ).args(connectionId).query(Long::class.java).single() > 0
+
+    private fun save(ws: Ws, connectionId: Long, c: Stored) {
+        jdbc.sql("update bank_connection set settings = ?::jsonb, secret = ?, status = 'OK', updated_at = now(), updated_by = ? where bank_connection_id = ? and workspace_id = ?")
+            .args(settings(c), crypto.encrypt(c.password).toByteArray(), ws.actor, connectionId, ws.workspaceId).update()
+    }
+
+    private fun source(connectionId: Long, c: Stored): () -> InputStream {
+        if (!c.uploaded) return inFolder(c.file)
+        val content = jdbc.sql("select content from money_upload where bank_connection_id = ?").args(connectionId).query(ByteArray::class.java).optional()
+            .orElseThrow { BadRequestException("money_upload_needed", "Send the Money file again: the last one was deleted from the server") }
+        return { crypto.decrypt(content).inputStream() }
     }
 
     private fun saveAccounts(ws: Ws, connectionId: Long, accounts: List<MoneyAccount>) {
@@ -174,13 +245,22 @@ class MoneySyncService(
         }
     }
 
-    private data class Stored(val file: String, val password: String, val excluded: List<String>)
+    private data class Stored(
+        val file: String, val password: String, val excluded: List<String>,
+        /** Sent from the browser rather than read in the server's folder; [stored]: it is on the server now. */
+        val uploaded: Boolean, val keepFile: Boolean, val stored: Boolean,
+    )
 
     private fun load(ws: Ws, connectionId: Long): Stored =
-        jdbc.sql("select settings->'fields'->>'file', settings->'fields'->>'excluded', secret from bank_connection where bank_connection_id = ? and workspace_id = ? and connector = 'MONEY'")
-            .args(connectionId, ws.workspaceId)
-            .query { rs, _ -> Stored(rs.getString(1), crypto.decrypt(String(rs.getBytes(3))), clean(rs.getString(2).orEmpty().lines())) }
-            .optional().orElseThrow { NotFoundException("Money connection") }
+        jdbc.sql(
+            """select c.settings->'fields'->>'file', c.settings->'fields'->>'excluded', c.secret, c.settings->'fields'->>'source' = 'UPLOAD',
+                      c.settings->'fields'->>'keepFile' = 'true', u.bank_connection_id is not null
+               from bank_connection c left join money_upload u on u.bank_connection_id = c.bank_connection_id
+               where c.bank_connection_id = ? and c.workspace_id = ? and c.connector = 'MONEY'""",
+        ).args(connectionId, ws.workspaceId)
+            .query { rs, _ ->
+                Stored(rs.getString(1), crypto.decrypt(String(rs.getBytes(3))), clean(rs.getString(2).orEmpty().lines()), rs.getBoolean(4), rs.getBoolean(5), rs.getBoolean(6))
+            }.optional().orElseThrow { NotFoundException("Money connection") }
 
     /** Changes where the first sync of an account starts; null = the default. */
     fun readFrom(ws: Ws, externalAccountId: Long, date: LocalDate?) {
@@ -256,7 +336,7 @@ class MoneySyncService(
     fun preview(ws: Ws, connectionId: Long): List<MoneyAccountPlan> {
         ws.requireAdmin()
         val stored = load(ws, connectionId)
-        val accounts = read(stored.file, stored.password, stored.excluded).associateBy { it.id.toString() }
+        val accounts = read(source(connectionId, stored), stored.password, stored.excluded).associateBy { it.id.toString() }
         return linked(ws, connectionId).mapNotNull { a -> accounts[a.externalId]?.let { plan(ws, a, it).view() } }
     }
 
@@ -264,7 +344,7 @@ class MoneySyncService(
     fun sync(ws: Ws, connectionId: Long): SyncResult {
         ws.requireAdmin()
         val stored = load(ws, connectionId)
-        val accounts = read(stored.file, stored.password, stored.excluded)
+        val accounts = read(source(connectionId, stored), stored.password, stored.excluded)
         tx.executeWithoutResult { saveAccounts(ws, connectionId, accounts) }
         val byId = accounts.associateBy { it.id.toString() }
         val linked = linked(ws, connectionId)
@@ -289,6 +369,10 @@ class MoneySyncService(
             }
         }
         bank.status(connectionId, if (errors.isEmpty()) "OK" else "ERROR", errors.firstOrNull(), null, synced = true)
+        // The file goes once it was of use to a linked account (its balance at least) and everything is recorded.
+        val used = jdbc.sql("select count(*) from external_account where bank_connection_id = ? and account_id is not null and not ignored")
+            .args(connectionId).query(Long::class.java).single() > 0
+        if (stored.uploaded && !stored.keepFile && used && errors.isEmpty()) deleteFile(ws, connectionId)
         return SyncResult(linked.size, created, matched, errors, read = read, changed = changedCount)
     }
 
@@ -350,8 +434,21 @@ class MoneySyncController(private val service: MoneySyncService) {
     @GetMapping("/files")
     fun files(ws: Ws) = service.files(ws)
 
-    @PostMapping("/connections")
+    @PostMapping("/connections", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(ws: Ws, @RequestBody req: MoneyConnectionRequest) = service.create(ws, req)
+
+    /** Same, with the file sent by the browser; `settings` is a JSON part. */
+    @PostMapping("/connections", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    fun createWithFile(ws: Ws, @RequestPart("settings") req: MoneyConnectionRequest, @RequestPart("file") file: MultipartFile) = service.create(ws, req, file)
+
+    /** Sends a newer file, read at the next sync. */
+    @PutMapping("/connections/{id}/file", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun upload(ws: Ws, @PathVariable id: Long, @RequestPart("file") file: MultipartFile) = service.upload(ws, id, file)
+
+    @DeleteMapping("/connections/{id}/file")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteFile(ws: Ws, @PathVariable id: Long) = service.deleteFile(ws, id)
 
     @PutMapping("/connections/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
