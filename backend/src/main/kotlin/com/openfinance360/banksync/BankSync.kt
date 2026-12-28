@@ -299,10 +299,13 @@ class BankSyncService(
         val (label, currency) = jdbc.sql("select label, currency from external_account where external_account_id = ? and workspace_id = ?")
             .args(externalAccountId, ws.workspaceId).query { rs, _ -> rs.getString(1) to rs.getString(2) }.optional()
             .orElseThrow { NotFoundException("Bank account") }
+        // A card the bank gives: paid by the account its current account is linked to, on the bank's days. Ignored on other types.
+        val card = bankCard(ws.workspaceId, externalAccountId, currency)
         return tx.execute {
             val account = accounts.create(
                 ws, AccountRequest(name = req.name.trim().ifEmpty { label ?: "Bank account" }, holderId = req.holderId, institution = req.institution,
-                    accountTypeId = req.accountTypeId, currency = currency),
+                    accountTypeId = req.accountTypeId, currency = currency, settlementAccountId = card?.payingAccountId,
+                    cardCutoffDay = card?.cutoffDay, cardDebitDay = card?.debitDay),
             )
             if (req.withoutAsset) {
                 updateAccount(ws, externalAccountId, account.accountId, null, false)
@@ -325,6 +328,19 @@ class BankSyncService(
             CreatedFromBank(account.accountId, position.positionId)
         }!!
     }
+
+    private data class BankCard(val payingAccountId: Long?, val cutoffDay: Int?, val debitDay: Int?)
+
+    /** What the bank says of a card; the paying account is null when not linked or not usable. Null for other bank accounts. */
+    private fun bankCard(workspaceId: Long, externalAccountId: Long, currency: String?): BankCard? = jdbc.sql(
+        """select a.account_id, e.card_cutoff_day, e.card_debit_day
+           from external_account e
+           left join external_account p on p.bank_connection_id = e.bank_connection_id and p.external_id = e.card_of
+           left join account a on a.account_id = p.account_id and a.workspace_id = e.workspace_id and a.currency = coalesce(?, a.currency)
+             and a.account_type_id not in (select list_value_id from list_value where code = 'DEFERRED_CARD')
+           where e.external_account_id = ? and e.workspace_id = ? and e.card_of is not null""",
+    ).args(currency, externalAccountId, workspaceId)
+        .query { rs, _ -> BankCard(rs.getObject(1) as Long?, rs.getObject(2) as Int?, rs.getObject(3) as Int?) }.optional().orElse(null)
 
     /**
      * Value of an account's open positions in the app today; null without any, or in several currencies. The interest
@@ -498,19 +514,23 @@ class BankSyncService(
         for (a in accounts) {
             jdbc.sql(
                 """insert into external_account (workspace_id, bank_connection_id, external_id, label, kind, currency, last_balance, last_balance_date,
-                   iban, number, owner_name, ownership, opening_date, created_by, updated_by)
-                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   iban, number, owner_name, ownership, opening_date, card_of, card_cutoff_day, card_debit_day, created_by, updated_by)
+                   values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    on conflict (bank_connection_id, external_id) do update set label = excluded.label, kind = excluded.kind, currency = excluded.currency,
                    iban = coalesce(excluded.iban, external_account.iban), number = coalesce(excluded.number, external_account.number),
                    owner_name = coalesce(excluded.owner_name, external_account.owner_name),
                    ownership = coalesce(excluded.ownership, external_account.ownership),
                    opening_date = coalesce(excluded.opening_date, external_account.opening_date),
+                   card_of = coalesce(excluded.card_of, external_account.card_of),
+                   card_cutoff_day = coalesce(excluded.card_cutoff_day, external_account.card_cutoff_day),
+                   card_debit_day = coalesce(excluded.card_debit_day, external_account.card_debit_day),
                    last_balance = coalesce(excluded.last_balance, external_account.last_balance),
                    last_balance_date = case when excluded.last_balance is null then external_account.last_balance_date else excluded.last_balance_date end,
                    updated_at = now(), updated_by = excluded.updated_by""",
             ).args(workspaceId, connectionId, a.id.take(100), a.label.take(200), a.type?.take(40), a.currency?.take(3), a.balance,
                 a.balance?.let { LocalDate.now() }, a.iban?.replace(" ", "")?.take(34), a.number?.take(60), a.owner?.take(300), a.ownership?.take(20),
-                a.openingDate, ACTOR, ACTOR).update()
+                a.openingDate, a.cardOf?.take(100), a.cardCutoffDay?.takeIf { it in 1..31 }, a.cardDebitDay?.takeIf { it in 1..31 },
+                ACTOR, ACTOR).update()
         }
     }
 

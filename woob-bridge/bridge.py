@@ -15,10 +15,11 @@ import re
 import sys
 import traceback
 from itertools import chain
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 log = logging.getLogger("woob-bridge")
 
@@ -204,14 +205,167 @@ def _shape(v: Any) -> Any:
     return type(v).__name__
 
 
-def _log_cragr_coming(backend: Any, account: Any) -> None:
-    """
-    Crédit Agricole gives no card accounts. Its "coming operations" of a current account have a section for immediate
-    debit cards; the Woob module skips any other one. Log how that answer is laid out, to read deferred cards from it.
-    """
-    list(backend.iter_coming(account))
-    doc = getattr(backend.browser.page, "doc", None)
-    log.info("CARTES cragr, layout of the coming operations: %s", json.dumps(_shape(doc), ensure_ascii=False))
+# Crédit Agricole: the Woob module gives no card accounts. Deferred debit cards are on a service of their own, reached
+# like the account details (single sign-on from the customer area, for one current account at a time).
+CRAGR_CARDS = "https://differecarte.credit-agricole.fr"
+JSON_ACCEPT = {"Accept": "application/json"}
+
+
+def _iso(v: Any) -> str | None:
+    """A date of the card service, ISO or French, with or without a time."""
+    s = str(v or "")
+    m = re.match(r"(\d{4})-(\d\d)-(\d\d)", s)
+    if m:
+        y, mo, d = m.groups()
+    else:
+        m = re.match(r"(\d\d)/(\d\d)/(\d{4})", s)
+        if not m:
+            return None
+        d, mo, y = m.groups()
+    return f"{y}-{mo}-{d}"
+
+
+def _amount(v: Any) -> Decimal | None:
+    try:
+        d = Decimal(re.sub(r"[\s€]", "", str(v)).replace(",", "."))
+    except ArithmeticError:
+        return None
+    return d if d.is_finite() else None
+
+
+def _cragr_open_cards(browser: Any, account: Any) -> str:
+    """Signs in to the card service for a current account; returns the root of its API."""
+    browser.sso.go(json={
+        "id_parcours": "ENCOURS-CARTE",
+        "nav_context": json.dumps({"contexte_specifique": {
+            "numero_compte": account.id,
+            "id_element_contrat": getattr(account, "_id_element_contrat", None),
+        }}),
+    })
+    context_id = browser.page.get_context_id()
+    site = f"{CRAGR_CARDS}/{browser.region}"
+    api = f"{site}/bff/api"
+    try:  # a session left by the previous account would keep showing its cards
+        browser.session.cookies.clear(CRAGR_CARDS.split("//")[1])
+    except KeyError:
+        pass
+    browser.location(f"{site}/fe/", params={"sso": "AzCode", "context_id": context_id})
+    state = browser.open(f"{api}/security/user", headers=JSON_ACCEPT).json().get("state")
+    client_id = browser.open(f"{site}/fe/configuration/app-config.json").json()["clientId"]
+    redirect = f"{site}/fe/authorize"
+    browser.authorize.go(params={
+        "client_id": client_id, "redirect_uri": redirect, "response_type": "code", "scope": "openid",
+        "marche_derive": browser.marche, "state": state,
+    })
+    code = parse_qs(urlparse(browser.url).query).get("code", [None])[0]
+    browser.open(f"{api}/security/login", params={"redirect_uri": redirect, "code": code, "state": state}, headers=JSON_ACCEPT)
+    browser.open(f"{api}/context/{context_id}", headers=JSON_ACCEPT)
+    return api
+
+
+def _debit_day(day: str | None) -> int | None:
+    """Day of the month of the debit; 31 (the last day) when the bank takes it on the last open days."""
+    if not day:
+        return None
+    d = date.fromisoformat(day)
+    return 31 if (d + timedelta(days=4)).month != d.month else d.day
+
+
+def _cragr_card(browser: Any, api: str, card: dict, since: date | None, history: bool) -> dict | None:
+    """One card of the current account: its balance not debited yet and, if asked, its purchases since `since`."""
+    key = {"date_fin_validite": card.get("date_fin_validite"), "pan_masque": card.get("pan_masque")}
+    digits = re.sub(r"\D", "", str(card.get("pan_masque") or ""))
+    if not digits:
+        return None
+    answer = browser.open(f"{api}/differes", json=key, headers=JSON_ACCEPT).json() or {}
+    pending = [p for p in (answer.get("differe_en_cours"), answer.get("differe_arrete_non_preleve")) if p]
+    debited = (answer.get("differes_preleves") or []) if history else []
+    txs: list[dict] = []
+    balance = Decimal(0)
+    for i, period in enumerate(chain(pending, debited)):
+        debit = _iso(period.get("date_prelevement"))
+        if i >= len(pending) and since and debit and debit < since.isoformat():
+            continue
+        if period.get("presence_operations") is False:
+            continue
+        lines = browser.open(f"{api}/differe/operations", json={**key, "mois_differes": period.get("id_differe")},
+                             headers=JSON_ACCEPT).json() or []
+        if isinstance(lines, dict):
+            lines = lines.get("operations") or []
+        for line in lines:
+            day, amount = _iso(line.get("date_heure_achat")), _amount(line.get("montant_impute"))
+            if not day or amount is None:
+                # Nothing is left out silently: the balance and the history would both be wrong.
+                raise ValueError(f"Card operation not understood: {json.dumps(_shape(line))}")
+            if i < len(pending):
+                balance += amount
+            if history and not (since and day < since.isoformat()):
+                label = " ".join(str(line.get("libelle") or "").split())
+                more = " ".join(str(line.get("libelle_complementaire") or "").split())
+                txs.append({
+                    "id": None, "date": day, "valueDate": None, "amount": str(amount), "label": label or more or None,
+                    "raw": " ".join(filter(None, (label, more))) or None, "type": "DEFERRED_CARD",
+                })
+    last = pending[-1] if pending else {}  # the closed period when there is one: its dates are final
+    cutoff = _iso(last.get("date_arrete"))
+    holder = " ".join(str(card.get("porteur") or "").split())
+    return {
+        "digits": digits,
+        "label": f"Carte {digits[-4:]} {holder}".strip(),
+        "number": str(card.get("pan_masque")),
+        "owner": holder or None,
+        "balance": balance,
+        "cardCutoffDay": int(cutoff[8:]) if cutoff else None,
+        "cardDebitDay": _debit_day(_iso(last.get("date_prelevement"))),
+        "transactions": txs,
+    }
+
+
+def _cragr_cards(backend: Any, accounts: list, wanted: set, since: date | None, global_errors: tuple) -> list[dict]:
+    """The deferred debit cards of the current accounts, as accounts of type CARD naming the account that pays them."""
+    browser = backend.browser
+    paying = browser.open(f"{browser.BASEURL}/bff/api/synthesis/cartes/differes", headers=JSON_ACCEPT).json() or []
+    numbers = {str(p.get("numeroCompte")) for p in paying}
+    found: list[dict] = []
+    for account in accounts:
+        if str(account.id) not in numbers:
+            continue
+        prefix = f"CARD-{account.id}-"
+        try:
+            api = _cragr_open_cards(browser, account)
+            cards = (browser.open(f"{api}/compte", headers=JSON_ACCEPT).json() or {}).get("cartes") or []
+        except global_errors:
+            raise
+        except Exception:
+            log.warning("Cards of an account not read: %s", traceback.format_exc())
+            continue
+        seen: set = set()
+        # A renewed card is listed with its old and new expiry dates: the newest one first.
+        for card in sorted(cards, key=lambda c: _iso(c.get("date_fin_validite")) or str(c.get("date_fin_validite")), reverse=True):
+            digits = re.sub(r"\D", "", str(card.get("pan_masque") or ""))
+            external_id = prefix + digits
+            if not digits or external_id in seen:
+                continue
+            seen.add(external_id)
+            acc = {
+                "id": external_id, "label": f"Carte {digits[-4:]}", "type": "CARD", "currency": "EUR", "balance": None,
+                "iban": None, "number": str(card.get("pan_masque")), "owner": None, "ownership": None, "openingDate": None,
+                "transactions": None, "error": None, "cardOf": account.id,
+            }
+            try:
+                read = _cragr_card(browser, api, card, since, external_id in wanted)
+                acc.update({k: read[k] for k in ("label", "owner", "cardCutoffDay", "cardDebitDay")})
+                acc["balance"] = str(read["balance"])
+                if external_id in wanted:
+                    acc["transactions"] = read["transactions"]
+            except global_errors:
+                raise
+            except Exception as e:
+                log.warning("A card not read: %s", traceback.format_exc())
+                acc["error"] = f"{type(e).__name__}: {e}"[:300]
+            found.append(acc)
+    log.info("Crédit Agricole deferred debit cards read: %d", len(found))
+    return found
 
 
 def fetch(req: dict) -> dict:
@@ -248,7 +402,9 @@ def fetch(req: dict) -> dict:
     result: dict
     try:
         accounts = []
+        listed = []
         for a in backend.iter_accounts():
+            listed.append(a)
             acc = {
                 "id": a.id,
                 "label": _str(a.label) or a.id,
@@ -267,17 +423,19 @@ def fetch(req: dict) -> dict:
             if a.id in wanted:
                 try:
                     acc["transactions"] = _history(backend, a, since, TransactionType, card=acc["type"] == "CARD")
-                    if name == "cragr" and acc["type"] == "CHECKING":
-                        try:
-                            _log_cragr_coming(backend, a)
-                        except Exception as e:  # only a diagnostic: the sync goes on
-                            log.warning("Layout of the coming operations not read: %s", type(e).__name__)
                 except global_errors:
                     raise
                 except Exception as e:  # the page of this account is not read well: the others still are
                     log.warning("Module %s, history of an account failed: %s", name, traceback.format_exc())
                     acc["error"] = f"{type(e).__name__}: {e}"[:300]
             accounts.append(acc)
+        if name == "cragr":
+            try:
+                accounts += _cragr_cards(backend, listed, wanted, since, global_errors)
+            except global_errors:
+                raise
+            except Exception:  # the accounts and their history are still returned
+                log.warning("Deferred debit cards not read: %s", traceback.format_exc())
         result = {"status": "OK", "accounts": accounts}
     except AppValidation as e:
         result = {"status": "NEED_INPUT", "kind": "APP", "message": str(e) or "Validate in the bank's app", "fields": ["resume"]}

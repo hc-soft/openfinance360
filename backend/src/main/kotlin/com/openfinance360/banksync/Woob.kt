@@ -39,6 +39,10 @@ data class WoobAccount(
     val openingDate: LocalDate? = null,
     /** Why its history could not be read; the other accounts are not affected. */
     val error: String? = null,
+    /** Deferred debit cards: the id of the current account that pays the card, and the days of its statement. */
+    val cardOf: String? = null,
+    val cardCutoffDay: Int? = null,
+    val cardDebitDay: Int? = null,
 )
 
 /** What the bank asks before going on: a code (SMS, e-mail) or a validation in its app. */
@@ -131,6 +135,7 @@ class HttpWoobBridge(props: AppProperties, private val mapper: ObjectMapper) : W
                     a["iban"].text(), a["number"].text(), a["owner"].text(), a["ownership"].text(),
                     a["openingDate"].text()?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
                     a["error"].text(),
+                    a["cardOf"].text(), a["cardCutoffDay"].text()?.toIntOrNull(), a["cardDebitDay"].text()?.toIntOrNull(),
                 )
             }.orEmpty(),
             r["state"]?.takeIf { !it.isNull && !it.isMissingNode }?.let { mapper.writeValueAsString(it) },

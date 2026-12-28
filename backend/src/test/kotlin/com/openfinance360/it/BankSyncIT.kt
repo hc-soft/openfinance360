@@ -29,6 +29,7 @@ class FakeWoob : WoobBridge {
     var checking: List<BankTransaction> = emptyList()
     var peaError: String? = null
     var pea: List<BankTransaction> = emptyList()
+    var cards: List<WoobAccount> = emptyList()
     val requests = mutableListOf<WoobFetch>()
     override val configured = true
     override fun modules() = listOf(
@@ -50,7 +51,7 @@ class FakeWoob : WoobBridge {
             WoobAccount("LA1", "Livret A", "LIVRET_A", "EUR", BigDecimal("1162.34"), if ("LA1" in req.accounts) transactions.filter { req.since == null || !it.bookingDate.isBefore(req.since) } else null),
             WoobAccount("PEA1", "PEA DUPONT", "PEA", "EUR", BigDecimal("2100"), if ("PEA1" in req.accounts && peaError == null) pea else null, error = peaError),
         )
-        return WoobResult("OK", null, null, null, accounts, """{"trusted":true}""")
+        return WoobResult("OK", null, null, null, accounts + cards, """{"trusted":true}""")
     }
 }
 
@@ -166,6 +167,37 @@ class BankSyncIT : IntegrationTest() {
         post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
         assertEquals("12345678901", bank.requests.last().params["login"])
         assertEquals("654321", bank.requests.last().params["password"])
+    }
+
+    @Test
+    fun `a card of the bank is paid by the account its current account is linked to`() {
+        val admin = newWorkspace()
+        bank.cards = listOf(
+            WoobAccount("CARD-CC1-1234", "Carte 1234", "CARD", "EUR", BigDecimal("-34.50"), null, cardOf = "CC1", cardCutoffDay = 18, cardDebitDay = 31),
+        )
+        try {
+            post(admin, "/api/v1/bank-sync/connections", mapOf("module" to "cragr", "params" to login))
+            val id = get(admin, "/api/v1/bank-sync/connections").single()["bankConnectionId"].asLong()
+            post(admin, "/api/v1/bank-sync/connections/$id/sync", mapOf("answers" to mapOf("code" to "4242")))
+            fun external(label: String) = get(admin, "/api/v1/bank-sync/connections").single()["accounts"].first { it["label"].asString() == label }
+            val checking = account(admin, "Compte chèque", "CASH")
+            position(admin, checking, "CC", "CASH")
+            put(admin, "/api/v1/bank-sync/accounts/${external("Compte chèque")["externalAccountId"].asLong()}", mapOf("accountId" to checking), 204)
+            val card = external("Carte 1234")
+            assertEquals("DEFERRED_CARD", card["suggestedAccountType"].asString())
+            val holder = get(admin, "/api/v1/workspace/holders").first()["holderId"].asLong()
+            val created = post(admin, "/api/v1/bank-sync/accounts/${card["externalAccountId"].asLong()}/create", mapOf(
+                "holderId" to holder, "name" to "Carte 1234", "accountTypeId" to listId(admin, "ACCOUNT_TYPE", "DEFERRED_CARD"),
+                "assetClassId" to listId(admin, "ASSET_CLASS", "CASH"),
+            ))["accountId"].asLong()
+            val overview = get(admin, "/api/v1/accounts/$created/card")
+            assertEquals(checking, overview["settlementAccountId"].asLong())
+            val saved = get(admin, "/api/v1/accounts").first { it["account"]["accountId"].asLong() == created }["account"]
+            assertEquals(18, saved["cardCutoffDay"].asInt())
+            assertEquals(31, saved["cardDebitDay"].asInt())
+        } finally {
+            bank.cards = emptyList()
+        }
     }
 
     @Test
