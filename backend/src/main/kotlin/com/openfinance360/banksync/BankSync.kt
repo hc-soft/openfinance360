@@ -317,7 +317,8 @@ class BankSyncService(
             )
             val position = positions.create(ws, account.accountId, PositionRequest(assetId = req.assetId, newAsset = newAsset))
             updateAccount(ws, externalAccountId, account.accountId, null, false)
-            val recorded = position.valuationMode == ValuationMode.BALANCE
+            // A card gets no opening balance: banks show 0 for it, with the month's purchases apart.
+            val recorded = position.valuationMode == ValuationMode.BALANCE && account.accountTypeCode != "DEFERRED_CARD"
             // The bank sends only the last months: the next sync adds the balance before them.
             jdbc.sql("update external_account set history_from = ?, reconcile_pending = ? where external_account_id = ?")
                 .args(req.historyFrom, recorded, externalAccountId).update()
@@ -574,7 +575,8 @@ class BankSyncService(
 
         /** The app's account type for a Woob account type (woob.capabilities.bank.AccountType). */
         fun suggestAccountType(woobType: String?): String = when (woobType) {
-            "CHECKING", "CARD", "JOINT" -> "CASH"
+            "CHECKING", "JOINT" -> "CASH"
+            "CARD" -> "DEFERRED_CARD"
             "SAVINGS", "LIVRET_A", "LIVRET_B", "LDDS", "CSL", "CEL", "PEL" -> "SAVINGS"
             "DEPOSIT", "CAT" -> "TERM_DEPOSIT"
             "LIFE_INSURANCE", "CAPITALISATION" -> "LIFE_INSURANCE"

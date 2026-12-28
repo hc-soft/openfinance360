@@ -295,6 +295,7 @@
     "noPlannedOps": "Aucune opération prévue",
     "balanceEvolution": "Évolution du solde"
   },
+  "card": {"paidBy": "Prélevée sur", "paidByHint": "Le compte chèque débité une fois par mois.", "paidByName": "Prélevée sur", "cutoffDay": "Jour d’arrêté des achats", "debitDay": "Jour du prélèvement", "lastDay": "Dernier jour du mois", "toDebit": "Encours à prélever", "nextDebit": "Prochain prélèvement", "debitOn": "le {{date}}", "included": "cartes à prélever : −{{amount}}", "statements": "Relevés de la carte", "choose": "Choisir le compte prélevé", "empty": "Aucun achat pour l’instant.", "cutoff": "Arrêté le", "debitDate": "Prélèvement le", "purchases": "Achats", "status": "Prélèvement", "debited": "Prélevé", "nothing": "Rien à prélever", "running": "En cours", "toRecord": "À enregistrer", "record": "Enregistrer le prélèvement", "recordHint": "Enregistre un virement de {{account}} vers la carte", "link": "Rapprocher", "linkHint": "La ligne de {{account}} devient le prélèvement de cette carte", "onAccount": "Déjà sur le compte", "remaining": "reste {{amount}} à prélever", "cards": "Cartes à débit différé", "add": "Ajouter une carte", "none": "Aucune carte n’est prélevée sur ce compte.", "nextDebitLine": "{{amount}} le {{date}}"},
   "positions": {
     "edit": "Modifier la ligne",
     "delete": "Supprimer la ligne",

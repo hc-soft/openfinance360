@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { Account, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, PositionDetail, TrendMode } from '../api/types'
+import type { Account, AccountWithFigures, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, PositionDetail, TrendMode } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { TREND_MODES } from '../lib/trend'
@@ -66,6 +66,22 @@ export function CurrencySelect({ value, onChange }: { value: string; onChange: (
 }
 
 // ------------------------------------------------------------------ account
+/** Account type of deferred debit cards. */
+export const CARD_TYPE = 'DEFERRED_CARD'
+
+/** A day of the month; 31 stands for the last one. */
+function DaySelect({ label, value, onChange }: { label: string; value: number; onChange: (d: number) => void }) {
+  const { t } = useTranslation()
+  return (
+    <Field label={label}>
+      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        {Array.from({ length: 30 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
+        <option value={31}>{t('card.lastDay')}</option>
+      </select>
+    </Field>
+  )
+}
+
 /** Trend line of the charts; with [inherited] (an account, an asset), the workspace's setting is the first choice. */
 export function TrendSelect({ value, onChange, hint, inherited = false }: { value: TrendMode | null; onChange: (m: TrendMode | null) => void; hint: string; inherited?: boolean }) {
   const app = useApp()
@@ -80,20 +96,22 @@ export function TrendSelect({ value, onChange, hint, inherited = false }: { valu
   )
 }
 
-export function AccountForm({ account, onDone }: { account?: Account; onDone: () => void }) {
+export function AccountForm({ account, preset, onDone }: { account?: Account; preset?: Partial<Account>; onDone: () => void }) {
   const app = useApp()
   const { t } = useTranslation()
   const holders = useGet<Holder[]>('/workspace/holders')
   const members = useGet<Member[]>(app.permissions?.role === 'ADMIN' ? '/workspace/members' : null)
   const [f, setF] = useState({
-    name: account?.name ?? '', holderId: account?.holderId ?? 0, institution: account?.institution ?? '',
-    accountTypeId: account?.accountTypeId ?? app.lists.ACCOUNT_TYPE?.[0]?.listValueId ?? 0,
-    currency: account?.currency ?? app.workspace?.defaultCurrency ?? 'EUR', openingDate: account?.openingDate ?? '',
+    name: account?.name ?? '', holderId: account?.holderId ?? 0, institution: account?.institution ?? preset?.institution ?? '',
+    accountTypeId: account?.accountTypeId ?? preset?.accountTypeId ?? app.lists.ACCOUNT_TYPE?.[0]?.listValueId ?? 0,
+    currency: account?.currency ?? preset?.currency ?? app.workspace?.defaultCurrency ?? 'EUR', openingDate: account?.openingDate ?? '',
+    settlementAccountId: account?.settlementAccountId ?? preset?.settlementAccountId ?? null,
+    cardCutoffDay: account?.cardCutoffDay ?? 31, cardDebitDay: account?.cardDebitDay ?? 31,
     closed: account?.closed ?? false, comment: account?.comment ?? '',
     managementFee: account?.managementFeeRate == null ? '' : String(+(num(account.managementFeeRate) * 100).toFixed(4)),
     trendMode: account?.trendMode ?? null,
   })
-  const [owner, setOwner] = useState<string>(account ? `h${account.holderId}` : `u${app.me.userId}`)
+  const [owner, setOwner] = useState<string>(account ? `h${account.holderId}` : preset?.holderId ? `h${preset.holderId}` : `u${app.me.userId}`)
   const save = useWrite(() => {
     const { managementFee, ...rest } = f
     const body = {
@@ -104,6 +122,10 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
     }
     return account ? api('PUT', `/accounts/${account.accountId}`, body) : api('POST', '/accounts', body)
   }, onDone)
+  const isCard = app.lists.ACCOUNT_TYPE?.find((v) => v.listValueId === f.accountTypeId)?.code === CARD_TYPE
+  const accounts = useGet<AccountWithFigures[]>(isCard ? '/accounts' : null)
+  const paying = (accounts.data ?? []).map((a) => a.account)
+    .filter((a) => a.accountTypeCode !== CARD_TYPE && a.currency === f.currency && a.accountId !== account?.accountId && (!a.closed || a.accountId === f.settlementAccountId))
   const userHolders = new Set((holders.data ?? []).filter((h) => h.userId).map((h) => h.userId))
   return (
     <form className="form" onSubmit={(e) => { e.preventDefault(); save.mutate(undefined) }}>
@@ -137,10 +159,22 @@ export function AccountForm({ account, onDone }: { account?: Account; onDone: ()
         <Field label={t('accounts.openingDate')}><input type="date" value={f.openingDate} onChange={(e) => setF({ ...f, openingDate: e.target.value })} /></Field>
         <label className="check" style={{ alignSelf: 'end', minHeight: 40 }}><input type="checkbox" checked={f.closed} onChange={(e) => setF({ ...f, closed: e.target.checked })} />{t('accounts.closed')}</label>
       </div>
-      <Field label={t('accounts.managementFee')} hint={t('accounts.managementFeeHint')}>
+      {isCard && <>
+        <Field label={t('card.paidBy')} hint={t('card.paidByHint')}>
+          <select required value={f.settlementAccountId ?? ''} onChange={(e) => setF({ ...f, settlementAccountId: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">—</option>
+            {paying.map((a) => <option key={a.accountId} value={a.accountId}>{a.name}{a.institution ? ` · ${a.institution}` : ''}</option>)}
+          </select>
+        </Field>
+        <div className="row">
+          <DaySelect label={t('card.cutoffDay')} value={f.cardCutoffDay} onChange={(cardCutoffDay) => setF({ ...f, cardCutoffDay })} />
+          <DaySelect label={t('card.debitDay')} value={f.cardDebitDay} onChange={(cardDebitDay) => setF({ ...f, cardDebitDay })} />
+        </div>
+      </>}
+      {!isCard && <Field label={t('accounts.managementFee')} hint={t('accounts.managementFeeHint')}>
         <input type="number" step="any" min={0} max={20} value={f.managementFee} placeholder="0"
           onChange={(e) => setF({ ...f, managementFee: e.target.value })} />
-      </Field>
+      </Field>}
       <TrendSelect inherited value={f.trendMode} onChange={(trendMode) => setF({ ...f, trendMode })} hint={t('trend.accountHint')} />
       <Field label={t('app.comment')}><textarea value={f.comment} onChange={(e) => setF({ ...f, comment: e.target.value })} /></Field>
       {account && <BankIdentityFields accountId={account.accountId} />}

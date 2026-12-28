@@ -13,6 +13,7 @@ import logging
 import os
 import sys
 import traceback
+from itertools import chain
 from datetime import date, datetime
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -158,13 +159,22 @@ def fix_boursorama(backend: Any) -> None:
 FIXES = {"boursorama": fix_boursorama}
 
 
-def _history(backend: Any, account: Any, since: date | None, transaction_type: Any) -> list[dict]:
+def _history(backend: Any, account: Any, since: date | None, transaction_type: Any, card: bool = False) -> list[dict]:
     txs = []
-    for t in backend.iter_history(account):
-        d = t.date if isinstance(t.date, (date, datetime)) else t.rdate
-        if d is None:
+    lines = backend.iter_history(account)
+    if card:
+        # The purchases of the period not debited yet are "coming" ones.
+        lines = chain(backend.iter_coming(account), lines)
+    for t in lines:
+        # A card line is dated at its debit by the bank: record it on the day of the purchase (rdate).
+        d = getattr(t, "rdate", None) if card else None
+        if not isinstance(d, (date, datetime)):
+            d = t.date if isinstance(t.date, (date, datetime)) else t.rdate
+        if not isinstance(d, (date, datetime)):
             continue
         if since and _date(d) < since.isoformat():
+            if card:
+                continue  # sorted by debit date, not by purchase date
             break  # Woob lists the history newest first
         txs.append({
             "id": _str(getattr(t, "id", None)),
@@ -230,7 +240,7 @@ def fetch(req: dict) -> dict:
             }
             if a.id in wanted:
                 try:
-                    acc["transactions"] = _history(backend, a, since, TransactionType)
+                    acc["transactions"] = _history(backend, a, since, TransactionType, card=acc["type"] == "CARD")
                 except global_errors:
                     raise
                 except Exception as e:  # the page of this account is not read well: the others still are

@@ -295,6 +295,7 @@
     "noPlannedOps": "Ninguna operación prevista",
     "balanceEvolution": "Evolución del saldo"
   },
+  "card": {"paidBy": "Cargada en", "paidByHint": "La cuenta corriente que se adeuda una vez al mes.", "paidByName": "Cargada en", "cutoffDay": "Día de cierre", "debitDay": "Día de cargo", "lastDay": "Último día del mes", "toDebit": "Pendiente de cargo", "nextDebit": "Próximo cargo", "debitOn": "el {{date}}", "included": "tarjetas por cargar: −{{amount}}", "statements": "Extractos de la tarjeta", "choose": "Elegir la cuenta de cargo", "empty": "Todavía no hay compras.", "cutoff": "Cerrado el", "debitDate": "Cargo el", "purchases": "Compras", "status": "Cargo", "debited": "Cargado", "nothing": "Nada que cargar", "running": "En curso", "toRecord": "Por registrar", "record": "Registrar el cargo", "recordHint": "Registra una transferencia de {{account}} a la tarjeta", "link": "Conciliar", "linkHint": "La línea de {{account}} pasa a ser el cargo de esta tarjeta", "onAccount": "Ya está en la cuenta", "remaining": "quedan {{amount}} por cargar", "cards": "Tarjetas de débito diferido", "add": "Añadir una tarjeta", "none": "Ninguna tarjeta se carga en esta cuenta.", "nextDebitLine": "{{amount}} el {{date}}"},
   "positions": {
     "edit": "Editar la posición",
     "delete": "Eliminar la posición",

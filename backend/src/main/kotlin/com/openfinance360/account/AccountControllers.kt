@@ -51,6 +51,7 @@ class AccountController(
     private val positions: PositionService,
     private val figures: Figures,
     private val history: HistoryService,
+    private val cards: com.openfinance360.card.CardService,
 ) {
     private fun figuresOf(ws: Ws, ps: List<Position>, period: String?, withXirr: Boolean): AccountFigures {
         val ids = ps.map { it.positionId }
@@ -98,7 +99,7 @@ class AccountController(
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    fun create(ws: Ws, @Valid @RequestBody req: AccountRequest) = accounts.create(ws, req)
+    fun create(ws: Ws, @Valid @RequestBody req: AccountRequest) = cards.create(ws, req)
 
     @PutMapping("/{id}")
     fun update(ws: Ws, @PathVariable id: Long, @Valid @RequestBody req: AccountRequest) = accounts.update(ws, id, req)
