@@ -295,6 +295,7 @@
     "noPlannedOps": "Keine geplante Buchung",
     "balanceEvolution": "Saldoverlauf"
   },
+  "card": {"paidBy": "Abgebucht von", "paidByHint": "Das Girokonto, das einmal im Monat belastet wird.", "paidByName": "Abgebucht von", "cutoffDay": "Abrechnungstag", "debitDay": "Abbuchungstag", "lastDay": "Letzter Tag des Monats", "toDebit": "Noch abzubuchen", "nextDebit": "Nächste Abbuchung", "debitOn": "am {{date}}", "included": "ausstehende Karten: −{{amount}}", "statements": "Kartenabrechnungen", "choose": "Belastungskonto wählen", "empty": "Noch keine Käufe.", "cutoff": "Abgerechnet am", "debitDate": "Abbuchung am", "purchases": "Käufe", "status": "Abbuchung", "debited": "Abgebucht", "nothing": "Nichts abzubuchen", "running": "Laufend", "toRecord": "Zu erfassen", "record": "Abbuchung erfassen", "recordHint": "Erfasst eine Umbuchung von {{account}} auf die Karte", "link": "Zuordnen", "linkHint": "Die Buchung auf {{account}} wird zur Abbuchung dieser Karte", "onAccount": "Bereits auf dem Konto", "remaining": "{{amount}} noch abzubuchen", "cards": "Karten mit Sammelabbuchung", "add": "Karte hinzufügen", "none": "Keine Karte wird von diesem Konto abgebucht.", "nextDebitLine": "{{amount}} am {{date}}"},
   "positions": {
     "edit": "Position bearbeiten",
     "delete": "Position löschen",

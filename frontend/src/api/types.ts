@@ -34,6 +34,16 @@ export interface Account {
   managementFeeRate: Dec | null
   /** Trend line of its value chart; null = as the workspace. */
   trendMode: TrendMode | null
+  /** Deferred debit cards: the account that pays them, and the days of the month (31 = last day). */
+  settlementAccountId?: number | null
+  cardCutoffDay?: number | null
+  cardDebitDay?: number | null
+}
+/** The purchases of one period of a deferred debit card. bankOperationId: the line of the current account that already paid it. */
+export interface CardStatement { cutoff: string; debitDate: string; total: Dec; remaining: Dec; closed: boolean; bankOperationId: number | null }
+export interface CardOverview {
+  accountId: number; name: string; currency: string; settlementAccountId: number | null; settlementAccountName: string | null
+  toDebit: Dec; nextDebitDate: string | null; nextDebitAmount: Dec | null; statements: CardStatement[]
 }
 /** Bank details to give to someone who pays into the account, with the complete IBAN. */
 export interface BankDetails { source: 'MANUAL' | 'BANK'; iban: string; bic: string | null; holder: string; label: string | null }

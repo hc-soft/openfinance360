@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
-import type { AccountWithFigures, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
+import type { AccountWithFigures, CardOverview, LinkedBankAccount, Member, Operation, Position, PositionDetail, PositionLine, SeriesPoint } from '../api/types'
 import { BankDetailsPanel } from '../components/BankDetails'
+import { CardStatements, LinkedCards } from '../components/Cards'
 import { ExpandChart, useTrendMode, ValueChart, ValueLegend } from '../components/Charts'
 import { ChartZoom } from '../components/ChartZoom'
-import { AccountForm, BankIdentityLine, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
+import { AccountForm, BankIdentityLine, CARD_TYPE, IncomeForm, OperationForm, PositionForm, TransferForm } from '../components/Forms'
 import { PrivacyToggle } from '../components/Layout'
 import { OperationTable } from '../components/OperationList'
 import { OperationTypeIcon } from '../components/OperationTypeIcon'
@@ -42,6 +43,11 @@ export default function AccountDetail() {
   const sole = solePosition(positions.data ?? [])
   const detail = useGet<PositionDetail>(sole ? `/positions/${sole.positionId}` : null)
   const delPosition = useWrite((positionId: number) => api('DELETE', `/positions/${positionId}`), () => { setModal(null); setTab(null) })
+  // A deferred debit card shows its statements; a current account, the cards it pays.
+  const isCard = acc.data?.account.accountTypeCode === CARD_TYPE
+  const card = useGet<CardOverview>(isCard ? `/accounts/${id}/card` : null)
+  const cards = useGet<CardOverview[]>(acc.data && !isCard ? `/accounts/${id}/cards` : null)
+  const cardsToDebit = (cards.data ?? []).reduce((sum, c) => sum + num(c.toDebit), 0)
   const trend = useTrendMode(acc.data?.account.trendMode)
   useShortcut('n', () => setModal('op'), acc.data?.account.access === 'WRITE' && (positions.data?.length ?? 0) > 0)
   if (acc.error || positions.error) return <ErrorBox error={acc.error ?? positions.error} />
@@ -111,17 +117,24 @@ export default function AccountDetail() {
         <div className="toolbar">
           <PrivacyToggle />
           {write && <Button icon="edit" onClick={() => setModal('edit')}>{t('app.edit')}</Button>}
-          {write && <Button icon="bank" onClick={() => setModal('rib')}>{t('rib.button')}</Button>}
+          {write && !isCard && <Button icon="bank" onClick={() => setModal('rib')}>{t('rib.button')}</Button>}
           {write && <Button icon="operations" onClick={() => setModal('transfer')}>{t('accounts.transfer')}</Button>}
           {write && sole && !plain && <Button icon="income" onClick={() => setModal('income')}>{t('positions.incomeAction')}</Button>}
           {write && <Button icon="plus" primary title={t('ops.newShortcut')} aria-keyshortcuts="N" disabled={accountPositions.length === 0} onClick={() => setModal('op')}>{t('accounts.newOperation')}</Button>}
         </div>
       </header>
-      {plain ? (
+      {isCard ? (
+        card.data && <section aria-label={t('card.toDebit')} className="figures">
+          <div><p className="k">{t('card.toDebit')}</p><p className="v big num">{app.fmt.money(card.data.toDebit, a.currency)}</p></div>
+          <div><p className="k">{t('card.nextDebit')}</p><p className="v num">{card.data.nextDebitDate ? app.fmt.money(card.data.nextDebitAmount, a.currency) : '—'}</p>
+            {card.data.nextDebitDate && <p className="s muted">{t('card.debitOn', { date: app.fmt.date(card.data.nextDebitDate, 'long') })}</p>}</div>
+        </section>
+      ) : plain ? (
         <section aria-label={t('accounts.balance')} className="figures">
           <div><p className="k">{t('accounts.balance')}</p><p className="v big num">{app.fmt.money(f.value, a.currency)}</p></div>
-          <div><p className="k">{t('accounts.forecastBalance')}</p><p className={`v num${forecast.value < 0 ? ' loss' : ''}`}>{app.fmt.money(forecast.value, a.currency)}</p>
-            <p className="s muted">{forecast.count ? t('accounts.plannedOps', { count: forecast.count }) : t('accounts.noPlannedOps')}</p></div>
+          <div><p className="k">{t('accounts.forecastBalance')}</p><p className={`v num${forecast.value - cardsToDebit < 0 ? ' loss' : ''}`}>{app.fmt.money(forecast.value - cardsToDebit, a.currency)}</p>
+            <p className="s muted">{forecast.count ? t('accounts.plannedOps', { count: forecast.count }) : cardsToDebit ? '' : t('accounts.noPlannedOps')}
+              {cardsToDebit !== 0 && <>{forecast.count ? ' · ' : ''}{t('card.included', { amount: app.fmt.money(cardsToDebit, a.currency) })}</>}</p></div>
         </section>
       ) : (
       <section aria-label={t('accounts.value')} className="figures">
@@ -137,6 +150,8 @@ export default function AccountDetail() {
         )}
       </section>
       )}
+      {isCard && card.data && <CardStatements card={card.data} write={write} onSetup={() => setModal('edit')} />}
+      {!isCard && <LinkedCards account={a} cards={cards.data ?? []} />}
       {series.data && series.data.length > 1 && (
         <ChartZoom>
           <section className="card">

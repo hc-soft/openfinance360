@@ -5,6 +5,7 @@ import com.openfinance360.common.ForbiddenException
 import com.openfinance360.common.NotFoundException
 import com.openfinance360.common.args
 import com.openfinance360.common.dateOrNull
+import com.openfinance360.common.longOrNull
 import com.openfinance360.list.ListService
 import com.openfinance360.security.Access
 import com.openfinance360.security.PermissionService
@@ -40,6 +41,10 @@ data class Account(
     val managementFeeRate: BigDecimal? = null,
     /** Trend line of its value chart; null = as the workspace. */
     val trendMode: TrendMode? = null,
+    /** Deferred debit cards only: the account that pays the card, and the days of the month (31 = last day). */
+    val settlementAccountId: Long? = null,
+    val cardCutoffDay: Int? = null,
+    val cardDebitDay: Int? = null,
 )
 
 data class AccountRequest(
@@ -57,6 +62,10 @@ data class AccountRequest(
     val managementFeeRate: BigDecimal? = null,
     /** Trend line of its value chart; null = as the workspace. */
     val trendMode: TrendMode? = null,
+    /** Deferred debit cards only; ignored on other types. Days default to the last day of the month. */
+    val settlementAccountId: Long? = null,
+    val cardCutoffDay: Int? = null,
+    val cardDebitDay: Int? = null,
 )
 
 data class AccountPermission(val userId: Long, val email: String, val name: String, val accessLevel: Access)
@@ -78,6 +87,7 @@ class AccountService(
         rs.getString("institution"), rs.getLong("account_type_id"), rs.getString("type_code"), rs.getString("currency"),
         rs.dateOrNull("opening_date"), rs.getBoolean("closed"), rs.getString("comment"), access,
         rs.getBigDecimal("management_fee_rate"), rs.getString("trend_mode")?.let(TrendMode::valueOf),
+        rs.longOrNull("settlement_account_id"), rs.getObject("card_cutoff_day") as Int?, rs.getObject("card_debit_day") as Int?,
     )
 
     /** Accounts the caller can see. */
@@ -105,6 +115,26 @@ class AccountService(
         return workspaces.ensureHolderForUser(ws.workspaceId, userId, ws.actor)
     }
 
+    private data class CardSettings(val settlementAccountId: Long?, val cutoffDay: Int?, val debitDay: Int?)
+
+    private fun cardSettings(ws: Ws, req: AccountRequest, currency: String, self: Long?): CardSettings {
+        if (lists.requireOf(ws.workspaceId, "ACCOUNT_TYPE", req.accountTypeId) != "DEFERRED_CARD") return CardSettings(null, null, null)
+        val days = listOf(req.cardCutoffDay ?: 31, req.cardDebitDay ?: 31)
+        if (days.any { it !in 1..31 }) throw BadRequestException("invalid_card_day", "Choose a day between 1 and 31")
+        val from = req.settlementAccountId
+        if (from != null) {
+            // Naming the paying account moves money from it: WRITE on it, unless it was already set.
+            val unchanged = self != null && get(ws, self).settlementAccountId == from
+            if (!unchanged) permissions.requireWrite(ws, from)
+            val paying = jdbc.sql("$select where a.workspace_id = ? and a.account_id = ?").args(ws.workspaceId, from)
+                .query { rs, _ -> rs.getString("type_code") to rs.getString("currency") }.optional().orElseThrow { NotFoundException("Account") }
+            if (from == self || paying.first == "DEFERRED_CARD" || paying.second != currency) {
+                throw BadRequestException("invalid_settlement_account", "Choose a current account in the card's currency")
+            }
+        }
+        return CardSettings(from, days[0], days[1])
+    }
+
     /** Only a workspace ADMIN can create accounts. */
     private fun feeRate(req: AccountRequest): BigDecimal? = req.managementFeeRate?.also {
         if (it.signum() < 0 || it > MAX_FEE_RATE) throw BadRequestException("invalid_management_fee_rate", "The management fee must be between 0 and 20 %")
@@ -117,10 +147,13 @@ class AccountService(
         val currency = req.currency ?: workspaces.get(ws.workspaceId).defaultCurrency
         lists.requireCurrency(ws.workspaceId, currency)
         val holder = resolveHolder(ws, req)
+        val card = cardSettings(ws, req, currency, null)
         val id = jdbc.sql(
-            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, management_fee_rate, trend_mode, created_by, updated_by)
-               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
-        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name, ws.actor, ws.actor)
+            """insert into account (workspace_id, name, holder_id, institution, account_type_id, currency, opening_date, closed, comment, management_fee_rate, trend_mode,
+               settlement_account_id, card_cutoff_day, card_debit_day, created_by, updated_by)
+               values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning account_id""",
+        ).args(ws.workspaceId, req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name,
+            card.settlementAccountId, card.cutoffDay, card.debitDay, ws.actor, ws.actor)
             .query(Long::class.java).single()
         return get(ws, id)
     }
@@ -135,10 +168,12 @@ class AccountService(
         lists.requireCurrency(ws.workspaceId, currency)
         val holder = if (req.holderId == null && req.ownerUserId == null) current.holderId else resolveHolder(ws, req)
         if (holder != current.holderId && !ws.isAdmin) throw ForbiddenException("Only an administrator can change the owner")
+        val card = cardSettings(ws, req, currency, id)
         jdbc.sql(
             """update account set name = ?, holder_id = ?, institution = ?, account_type_id = ?, currency = ?, opening_date = ?, closed = ?,
-               comment = ?, management_fee_rate = ?, trend_mode = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
-        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name, ws.actor, id, ws.workspaceId).update()
+               comment = ?, management_fee_rate = ?, trend_mode = ?, settlement_account_id = ?, card_cutoff_day = ?, card_debit_day = ?, updated_at = now(), updated_by = ? where account_id = ? and workspace_id = ?""",
+        ).args(req.name.trim(), holder, req.institution?.ifBlank { null }, req.accountTypeId, currency, req.openingDate, req.closed, req.comment, feeRate(req), req.trendMode?.name,
+            card.settlementAccountId, card.cutoffDay, card.debitDay, ws.actor, id, ws.workspaceId).update()
         return get(ws, id)
     }
 
