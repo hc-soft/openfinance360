@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 import traceback
 from itertools import chain
@@ -188,6 +189,31 @@ def _history(backend: Any, account: Any, since: date | None, transaction_type: A
     return [t for t in txs if t["amount"] is not None]
 
 
+def _shape(v: Any) -> Any:
+    """Field names and types of a bank's answer, without any value: no amount, label, name or number."""
+    if isinstance(v, dict):
+        # A key may itself be an account or card number.
+        return {re.sub(r"\d{4,}", "N", str(k)): _shape(x) for k, x in v.items()}
+    if isinstance(v, list):
+        kinds: list = []
+        for x in v[:20]:
+            s = _shape(x)
+            if s not in kinds:
+                kinds.append(s)
+        return [len(v), *kinds]
+    return type(v).__name__
+
+
+def _log_cragr_coming(backend: Any, account: Any) -> None:
+    """
+    Crédit Agricole gives no card accounts. Its "coming operations" of a current account have a section for immediate
+    debit cards; the Woob module skips any other one. Log how that answer is laid out, to read deferred cards from it.
+    """
+    list(backend.iter_coming(account))
+    doc = getattr(backend.browser.page, "doc", None)
+    log.info("CARTES cragr, layout of the coming operations: %s", json.dumps(_shape(doc), ensure_ascii=False))
+
+
 def fetch(req: dict) -> dict:
     """Signs in and returns the accounts, with the history since `since` for the ids in `accounts`."""
     import requests
@@ -241,6 +267,11 @@ def fetch(req: dict) -> dict:
             if a.id in wanted:
                 try:
                     acc["transactions"] = _history(backend, a, since, TransactionType, card=acc["type"] == "CARD")
+                    if name == "cragr" and acc["type"] == "CHECKING":
+                        try:
+                            _log_cragr_coming(backend, a)
+                        except Exception as e:  # only a diagnostic: the sync goes on
+                            log.warning("Layout of the coming operations not read: %s", type(e).__name__)
                 except global_errors:
                     raise
                 except Exception as e:  # the page of this account is not read well: the others still are
