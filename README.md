@@ -95,7 +95,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 ### Since 0.3.0 (not released yet)
 
-- **Deferred debit cards**: one account per card, attached to the current account that pays it once a month, with its statements, the debit recorded or matched with the bank's line in one click, and the current account's forecast balance net of what the cards will take.
+- **Deferred debit cards**: one account per card, attached to the current account that pays it once a month, with its statements, the debit recorded or matched with the bank's line in one click, and the current account's forecast balance net of what the cards will take. With Crédit Agricole, the bank synchronisation brings in each card and its purchases, attached to its current account (not tried yet against the real service).
 - **Synchronisation from Microsoft Money**: a button reads the Money file (`.mny`, password stored encrypted) sent from the browser (deleted once read, or kept encrypted) or placed in a folder of the server, and adds only the new operations, with their categories and splits. The first time, the app shows what it will add; operations already there are recognised, even redated by hand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3.
 
 ### New in 0.3.0
