@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Opening balance offered once**: *Bank connections* offered **Add the opening balance** again after a synchronisation whenever the app and the bank differed, and each click rewrote the opening balance. It is now offered only while the position has none (from the bank or the Money file); a later gap is only shown. Deferred debit cards, for which the bank shows 0, are no longer compared at all.
+- **Opening balance offered once**: *Bank connections* offered **Add the opening balance** again after a synchronisation whenever the app and the bank differed, and each click rewrote the opening balance. It is now offered only while the position has none (from the bank or the Money file); a later gap is only shown. Deferred debit cards, for which the bank shows 0, are no longer compared at all. [#86](https://github.com/hc-soft/openfinance360/pull/86)
 
 ### Added
 
