@@ -309,34 +309,36 @@ export function ImportForm({ positions, onDone }: { positions: Position[]; onDon
             <p className="alert warn">{t('ops.accountMapped', { ref: accountRef, position: mapped ? `${mapped.accountName} › ${mapped.assetCode}` : `#${mappedPositionId}` })}</p>
           )}
           {rows.some((r) => r.matchedOperationId != null) && <p className="muted">{t('ops.linkHint')}</p>}
-          <table className="data num">
-            <thead><tr><th className="left">{t('ops.action')}</th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th>{rows.some((r) => r.category || r.splits?.length) && <th className="left">{t('cat.category')}</th>}{rows.some((r) => r.payee) && <th className="left">{t('ops.payee')}</th>}<th className="left">{t('app.comment')}</th></tr></thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} style={{ opacity: r.action === 'SKIP' ? 0.5 : 1 }}>
-                  <td className="left">
-                    <select value={r.action} aria-label={`${t('ops.action')} ${r.payee ?? r.comment ?? r.date}`}
-                      onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, action: e.target.value as ImportAction } : x)))}>
-                      <option value="IMPORT">{t('ops.actionIMPORT')}</option>
-                      {r.matchedOperationId != null && <option value="LINK">{t('ops.actionLINK')}</option>}
-                      <option value="SKIP">{t('ops.actionSKIP')}</option>
-                    </select>
-                  </td>
-                  <td>{app.fmt.date(r.date, 'short')}{r.match && <span className={`sub ${r.match === 'NEAR_DATE' ? 'muted' : 'loss'}`}>{matchLabel(r)}</span>}</td>
-                  <td className="left">{app.label(r.operationTypeId)}</td>
-                  <td className={tone(r.amount)}>{app.fmt.signedMoney(r.amount, undefined, OP_DIGITS)}</td>
-                  <td>{r.quantity != null ? app.fmt.number(num(r.quantity), 8) : ''}</td>
-                  {rows.some((x) => x.category || x.splits?.length) && (
-                    <td className="left" title={r.splits?.map((s) => `${s.category ?? '—'} : ${s.amount}`).join('\n')}>
-                      {r.splits?.length ? t('cat.splitN', { count: r.splits.length }) : r.category?.replace(':', ' › ')}
+          <div className="table-scroll">
+            <table className="data num">
+              <thead><tr><th className="left">{t('ops.action')}</th><th>{t('app.date')}</th><th className="left">{t('ops.type')}</th><th>{t('ops.amount')}</th><th>{t('ops.quantity')}</th>{rows.some((r) => r.category || r.splits?.length) && <th className="left">{t('cat.category')}</th>}{rows.some((r) => r.payee) && <th className="left">{t('ops.payee')}</th>}<th className="left">{t('app.comment')}</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i} style={{ opacity: r.action === 'SKIP' ? 0.5 : 1 }}>
+                    <td className="left">
+                      <select value={r.action} aria-label={`${t('ops.action')} ${r.payee ?? r.comment ?? r.date}`}
+                        onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, action: e.target.value as ImportAction } : x)))}>
+                        <option value="IMPORT">{t('ops.actionIMPORT')}</option>
+                        {r.matchedOperationId != null && <option value="LINK">{t('ops.actionLINK')}</option>}
+                        <option value="SKIP">{t('ops.actionSKIP')}</option>
+                      </select>
                     </td>
-                  )}
-                  {rows.some((x) => x.payee) && <td className="left">{r.payee}</td>}
-                  <td className="left muted">{r.comment}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <td>{app.fmt.date(r.date, 'short')}{r.match && <span className={`sub ${r.match === 'NEAR_DATE' ? 'muted' : 'loss'}`}>{matchLabel(r)}</span>}</td>
+                    <td className="left">{app.label(r.operationTypeId)}</td>
+                    <td className={tone(r.amount)}>{app.fmt.signedMoney(r.amount, undefined, OP_DIGITS)}</td>
+                    <td>{r.quantity != null ? app.fmt.number(num(r.quantity), 8) : ''}</td>
+                    {rows.some((x) => x.category || x.splits?.length) && (
+                      <td className="left" title={r.splits?.map((s) => `${s.category ?? '—'} : ${s.amount}`).join('\n')}>
+                        {r.splits?.length ? t('cat.splitN', { count: r.splits.length }) : r.category?.replace(':', ' › ')}
+                      </td>
+                    )}
+                    {rows.some((x) => x.payee) && <td className="left">{r.payee}</td>}
+                    <td className="left muted">{r.comment}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <FormActions icon="upload" label={t('ops.importN', { count: kept })} busy={confirm.isPending} disabled={kept + linked === 0 && !(fillCategories && categorisable > 0)} onSave={() => confirm.mutate(undefined)} />
           <div className="form-actions">
             {linked > 0 && <span className="muted">{t('ops.linkN', { count: linked })}</span>}

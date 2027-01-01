@@ -40,23 +40,25 @@ export default function Assets() {
       {run.data && <div className="alert" role="status">{run.data.updated} ✓{run.data.failed.length ? ` · ${t('assets.fetchFailed')}: ${run.data.failed.join(', ')}` : ''}</div>}
       {!q.data ? <Loading /> : (
         <section className="card flush">
-          <table className="data num">
-            <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assetTypes.type')}</th><th className="left">{t('assets.categories')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('assets.priceChange')}<span className="sub">{periodLabel}</span></th><th>{t('accounts.positions')}</th></tr></thead>
-            <tbody>
-              {rows.map((a) => (
-                <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
-                  <td className="name"><Link to={`/assets/${a.assetId}`}>{a.name}</Link><span className="sub">{[a.code, a.isin].filter(Boolean).join(' · ')}</span></td>
-                  <td className="left">{app.label(a.assetClassId)}<span className="sub">{t(`assets.${a.valuationMode}`)}</span></td>
-                  <td className="left">{a.assetTypeId ? <Link to={`/lists/asset-types?open=${a.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{a.assetTypeName}</Link> : <span className="muted">—</span>}</td>
-                  <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
-                  <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
-                  <td>{a.lastPrice != null ? `${app.fmt.price(a.lastPrice)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
-                  <PriceChangeCell change={changeOf.get(a.assetId)} />
-                  <td className="muted">{a.positionCount}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="data num">
+              <thead><tr><th>{t('assets.name')}</th><th className="left">{t('assets.class')}</th><th className="left">{t('assetTypes.type')}</th><th className="left">{t('assets.categories')}</th><th className="left">{t('assets.priceSource')}</th><th>{t('assets.lastPrice')}</th><th>{t('assets.priceChange')}<span className="sub">{periodLabel}</span></th><th>{t('accounts.positions')}</th></tr></thead>
+              <tbody>
+                {rows.map((a) => (
+                  <tr key={a.assetId} className="clickable" onClick={() => nav(`/assets/${a.assetId}`)}>
+                    <td className="name"><Link to={`/assets/${a.assetId}`}>{a.name}</Link><span className="sub">{[a.code, a.isin].filter(Boolean).join(' · ')}</span></td>
+                    <td className="left">{app.label(a.assetClassId)}<span className="sub">{t(`assets.${a.valuationMode}`)}</span></td>
+                    <td className="left">{a.assetTypeId ? <Link to={`/lists/asset-types?open=${a.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{a.assetTypeName}</Link> : <span className="muted">—</span>}</td>
+                    <td className="left">{a.categoryTagIds?.length ? a.categoryTagIds.map((id) => app.label(id)).join(' · ') : <span className="muted">—</span>}</td>
+                    <td className="left">{t(`assets.${a.priceSource}`, { defaultValue: a.priceSource })}<span className="sub">{a.priceKey}</span></td>
+                    <td>{a.lastPrice != null ? `${app.fmt.price(a.lastPrice)} ${a.currency}` : '—'}<span className={`sub${a.lastFetchFailed ? ' loss' : ''}`}>{a.lastFetchFailed ? t('assets.fetchFailed') : app.fmt.date(a.lastPriceDate, 'short')}</span></td>
+                    <PriceChangeCell change={changeOf.get(a.assetId)} />
+                    <td className="muted">{a.positionCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       <PriceHistory />
@@ -91,17 +93,19 @@ function PriceHistory() {
         <Field label={t('app.from')}><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
         <Field label={t('app.to')}><input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field>
       </div>
-      <table className="data num">
-        <thead><tr><th>{t('app.date')}</th><th className="left">{t('assets.code')}</th><th>{t('assets.price')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th></tr></thead>
-        <tbody>
-          {(q.data ?? []).map((p) => (
-            <tr key={p.assetPriceId}>
-              <td>{app.fmt.date(p.priceDate, 'short')}</td><td className="left">{p.assetCode}</td><td>{app.fmt.price(p.price)}</td>
-              <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="data num">
+          <thead><tr><th>{t('app.date')}</th><th className="left">{t('assets.code')}</th><th>{t('assets.price')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th></tr></thead>
+          <tbody>
+            {(q.data ?? []).map((p) => (
+              <tr key={p.assetPriceId}>
+                <td>{app.fmt.date(p.priceDate, 'short')}</td><td className="left">{p.assetCode}</td><td>{app.fmt.price(p.price)}</td>
+                <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

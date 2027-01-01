@@ -142,7 +142,7 @@ export function MoneyPreview({ connection, busy, error, onConfirm }: { connectio
       {plans.data?.length === 0 && <p>{t('money.nothing')}</p>}
       {plans.data?.map((p) => (
         <section key={p.externalAccountId}>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll">
             <table className="data">
               <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('money.readFrom')}</th><th>{t('money.matched')}</th><th>{t('money.leftOut')}</th><th>{t('money.toAdd')}</th></tr></thead>
               <tbody>
@@ -160,14 +160,16 @@ export function MoneyPreview({ connection, busy, error, onConfirm }: { connectio
           {p.newLines.length > 0 && (
             <details open={p.newLines.length <= 15}>
               <summary>{t('money.showLines')}</summary>
-              <table className="data">
-                <tbody>
-                  {/* The latest ones: they are what the user expects to see. */}
-                  {p.newLines.slice(-MAX_LINES).reverse().map((l, i) => (
-                    <tr key={i}><td className="left" style={{ width: '8rem' }}>{app.fmt.date(l.date, 'short')}</td><td className="left">{l.label}</td><td className="num" style={{ width: '9rem' }}>{app.fmt.money(l.amount, p.currency ?? undefined, 2)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table className="data">
+                  <tbody>
+                    {/* The latest ones: they are what the user expects to see. */}
+                    {p.newLines.slice(-MAX_LINES).reverse().map((l, i) => (
+                      <tr key={i}><td className="left" style={{ width: '8rem' }}>{app.fmt.date(l.date, 'short')}</td><td className="left">{l.label}</td><td className="num" style={{ width: '9rem' }}>{app.fmt.money(l.amount, p.currency ?? undefined, 2)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {p.newLines.length > MAX_LINES && <p className="small muted">{t('money.more', { n: p.newLines.length - MAX_LINES })}</p>}
             </details>
           )}

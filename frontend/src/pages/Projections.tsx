@@ -268,7 +268,7 @@ export default function Projections() {
             <div className="card-head" style={{ padding: '18px 22px 0' }}>
               <h2>{t('projection.byPosition', { scenario: t(`projection.${scenarioKey(scenario)}`) })}</h2>
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <div className="table-scroll">
               <table className="data num">
                 <thead>
                   <tr>
@@ -403,7 +403,7 @@ function YearTable({ r, scenario, onScenario, realEstate }: { r: ProjectionResul
           {SCENARIOS.map((s) => <button key={s} type="button" aria-pressed={scenario === s} onClick={() => onScenario(s)}>{t(`projection.${scenarioKey(s)}`)}</button>)}
         </div>
       </div>
-      <div style={{ overflowX: 'auto', maxHeight: 460 }}>
+      <div className="table-scroll" style={{ maxHeight: 460 }}>
         <table className="data num">
           <thead>
             <tr>
@@ -457,7 +457,7 @@ function RealEstateLines({ r, scenario }: { r: ProjectionResult; scenario: Scena
         <h2 id="re-lines">{t('projection.realEstateAndLoans', { scenario: t(`projection.${scenarioKey(scenario)}`) })}</h2>
         <Link className="btn small" to="/real-estate"><Icon.edit />{t('projection.editRealEstate')}</Link>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      <div className="table-scroll">
         <table className="data num">
           <thead>
             <tr>

@@ -27,41 +27,45 @@ export default function Users() {
       <ErrorBox error={update.error ?? delHolder.error} />
       <section className="card flush">
         <div className="card-head"><h2>{t('users.members')}</h2></div>
-        <table className="data">
-          <thead><tr><th>{t('app.name')}</th><th className="left">{t('users.email')}</th><th className="left">{t('users.role')}</th><th>{t('users.lastLogin')}</th><th /></tr></thead>
-          <tbody>
-            {(members.data ?? []).map((m) => (
-              <tr key={m.userId} style={{ opacity: m.active ? 1 : 0.55 }}>
-                <td className="name">{m.name}</td>
-                <td className="left">{m.email}</td>
-                <td className="left">
-                  <select aria-label={t('users.role')} value={m.role} disabled={m.userId === app.me.userId} onChange={(e) => update.mutate({ userId: m.userId, role: e.target.value as Role, active: m.active })}>
-                    {(['ADMIN', 'USER', 'READER'] as Role[]).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-                  </select>
-                </td>
-                <td className="num muted">{m.lastLoginAt ? app.fmt.date(m.lastLoginAt.slice(0, 10), 'short') : t('users.never')}</td>
-                <td>{m.userId !== app.me.userId && <IconButton icon="power" label={m.active ? t('users.deactivate') : t('users.activate')} onClick={() => update.mutate({ userId: m.userId, role: m.role, active: !m.active })} />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data">
+            <thead><tr><th>{t('app.name')}</th><th className="left">{t('users.email')}</th><th className="left">{t('users.role')}</th><th>{t('users.lastLogin')}</th><th /></tr></thead>
+            <tbody>
+              {(members.data ?? []).map((m) => (
+                <tr key={m.userId} style={{ opacity: m.active ? 1 : 0.55 }}>
+                  <td className="name">{m.name}</td>
+                  <td className="left">{m.email}</td>
+                  <td className="left">
+                    <select aria-label={t('users.role')} value={m.role} disabled={m.userId === app.me.userId} onChange={(e) => update.mutate({ userId: m.userId, role: e.target.value as Role, active: m.active })}>
+                      {(['ADMIN', 'USER', 'READER'] as Role[]).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
+                    </select>
+                  </td>
+                  <td className="num muted">{m.lastLoginAt ? app.fmt.date(m.lastLoginAt.slice(0, 10), 'short') : t('users.never')}</td>
+                  <td>{m.userId !== app.me.userId && <IconButton icon="power" label={m.active ? t('users.deactivate') : t('users.activate')} onClick={() => update.mutate({ userId: m.userId, role: m.role, active: !m.active })} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <section className="card flush">
         <div className="card-head"><h2>{t('users.holders')}</h2><Button icon="plus" small onClick={() => setHolder({ name: '', userId: null })}>{t('users.newHolder')}</Button></div>
         <p className="small muted" style={{ margin: '0 20px 8px' }}>{t('users.holdersHint')}</p>
-        <table className="data">
-          <thead><tr><th>{t('app.name')}</th><th className="left">{t('users.linkedUser')}</th><th /></tr></thead>
-          <tbody>
-            {(holders.data ?? []).map((h) => (
-              <tr key={h.holderId}>
-                <td className="name">{h.name}</td>
-                <td className="left">{members.data?.find((m) => m.userId === h.userId)?.name ?? '—'}</td>
-                <td style={{ whiteSpace: 'nowrap' }}><IconButton icon="edit" label={t('app.edit')} onClick={() => setHolder(h)} />
-                  <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delHolder.mutate(h.holderId)} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data">
+            <thead><tr><th>{t('app.name')}</th><th className="left">{t('users.linkedUser')}</th><th /></tr></thead>
+            <tbody>
+              {(holders.data ?? []).map((h) => (
+                <tr key={h.holderId}>
+                  <td className="name">{h.name}</td>
+                  <td className="left">{members.data?.find((m) => m.userId === h.userId)?.name ?? '—'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}><IconButton icon="edit" label={t('app.edit')} onClick={() => setHolder(h)} />
+                    <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delHolder.mutate(h.holderId)} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <Modal title={t('users.invite')} open={invite != null} onClose={() => setInvite(null)}>
         {invite && (

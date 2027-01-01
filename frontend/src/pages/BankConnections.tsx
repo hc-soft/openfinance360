@@ -118,46 +118,48 @@ export default function BankConnections() {
           )}
           {c.status === 'TO_RENEW' && <div className="alert warn" style={{ margin: '0 1rem 1rem' }}>{t('bank.needsYou')}</div>}
           {shown.length > 0 && (
-            <table className="data">
-              <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('bank.kind')}</th><th>{t('bank.bankBalance')}</th><th className="left">{t('bank.appAccount')}</th><th>{t('bank.ignore')}</th></tr></thead>
-              <tbody>
-                {shown.map((a) => (
-                  <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
-                    <td className="name">{a.label}{identity(a.identity).length > 0 && <span className="sub">{identity(a.identity).join(' · ')}</span>}</td>
-                    <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
-                    <td className="num">
-                      {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
-                      {a.accountId != null && Math.abs(gap(a)) >= 0.01 && (
-                        <div className={`small ${a.canReconcile ? 'loss' : 'muted'}`}>
-                          {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />
-                          {a.canReconcile && <>{' '}<Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button></>}
-                        </div>
-                      )}
-                    </td>
-                    <td className="left">
-                      <select aria-label={t('bank.appAccount')} value={a.accountId ?? ''} disabled={a.ignored || link.isPending}
-                        onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: e.target.value ? Number(e.target.value) : null, positionId: null, ignored: a.ignored })}>
-                        <option value="">{t('bank.notLinked')}</option>
-                        {openAccounts.map((x) => <option key={x.accountId} value={x.accountId}>{x.name} · {x.holderName}</option>)}
-                      </select>
-                      {a.accountId == null && !a.ignored && <Button icon="plus" small ghost onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</Button>}
-                      {isSynced(a) && (
-                        <RecordedOn account={a} positions={(positions.data ?? []).filter((p) => p.accountId === a.accountId)} disabled={link.isPending}
-                          onChange={(positionId) => link.mutate({ id: a.externalAccountId, accountId: a.accountId!, positionId, ignored: a.ignored })} />
-                      )}
-                    </td>
-                    <td><input type="checkbox" aria-label={t('bank.ignore')} checked={a.ignored} onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: a.accountId ?? null, positionId: a.positionId ?? null, ignored: e.target.checked })} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-scroll">
+              <table className="data">
+                <thead><tr><th className="left">{t('bank.account')}</th><th className="left">{t('bank.kind')}</th><th>{t('bank.bankBalance')}</th><th className="left">{t('bank.appAccount')}</th><th>{t('bank.ignore')}</th></tr></thead>
+                <tbody>
+                  {shown.map((a) => (
+                    <tr key={a.externalAccountId} style={{ opacity: a.ignored ? 0.55 : 1 }}>
+                      <td className="name">{a.label}{identity(a.identity).length > 0 && <span className="sub">{identity(a.identity).join(' · ')}</span>}</td>
+                      <td className="left muted">{a.kind ? t(`bank.kind${a.kind}`, { defaultValue: a.kind }) : ''}</td>
+                      <td className="num">
+                        {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
+                        {a.accountId != null && Math.abs(gap(a)) >= 0.01 && (
+                          <div className={`small ${a.canReconcile ? 'loss' : 'muted'}`}>
+                            {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />
+                            {a.canReconcile && <>{' '}<Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button></>}
+                          </div>
+                        )}
+                      </td>
+                      <td className="left">
+                        <select aria-label={t('bank.appAccount')} value={a.accountId ?? ''} disabled={a.ignored || link.isPending}
+                          onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: e.target.value ? Number(e.target.value) : null, positionId: null, ignored: a.ignored })}>
+                          <option value="">{t('bank.notLinked')}</option>
+                          {openAccounts.map((x) => <option key={x.accountId} value={x.accountId}>{x.name} · {x.holderName}</option>)}
+                        </select>
+                        {a.accountId == null && !a.ignored && <Button icon="plus" small ghost onClick={() => setCreating({ c, a })}>{t('bank.createAccount')}</Button>}
+                        {isSynced(a) && (
+                          <RecordedOn account={a} positions={(positions.data ?? []).filter((p) => p.accountId === a.accountId)} disabled={link.isPending}
+                            onChange={(positionId) => link.mutate({ id: a.externalAccountId, accountId: a.accountId!, positionId, ignored: a.ignored })} />
+                        )}
+                      </td>
+                      <td><input type="checkbox" aria-label={t('bank.ignore')} checked={a.ignored} onChange={(e) => link.mutate({ id: a.externalAccountId, accountId: a.accountId ?? null, positionId: a.positionId ?? null, ignored: e.target.checked })} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
         )
       })}
       {(runs.data?.length ?? 0) > 0 && (
         <Collapsible id="bank-runs" storageKey="of360.bankRunsOpen" title={t('bank.runs')} defaultOpen>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="table-scroll">
           <table className="data num">
             <thead><tr><th>{t('app.date')}</th><th className="left">{t('bank.kind')}</th><th className="left">{t('bank.position')}</th><th>{t('bank.read')}</th><th>{t('bank.created')}</th><th>{t('bank.linked')}</th><th>{t('bank.skipped')}</th><th className="left" /></tr></thead>
             <tbody>

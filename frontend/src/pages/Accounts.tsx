@@ -35,16 +35,18 @@ export default function Accounts() {
         <div className="card empty">{t('accounts.empty')} {!app.permissions?.canCreateAccounts && t('accounts.onlyAdmin')}</div>
       ) : (
         <section className="card flush">
-          <table className="data num">
-            <thead>
-              <tr><th>{t('accounts.name')}</th><th>{t('accounts.value')}</th><th>{t('accounts.netDeposits')}</th><th>{t('accounts.gain')}</th><th>{t('dash.gainPeriod', { period })}</th><th>{t('accounts.perf')}</th></tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => (
-                <GroupRows key={g} label={app.label(g)} rows={rows.filter((r) => r.account.accountTypeId === g)} onOpen={(id) => nav(`/accounts/${id}`)} />
-              ))}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="data num">
+              <thead>
+                <tr><th>{t('accounts.name')}</th><th>{t('accounts.value')}</th><th>{t('accounts.netDeposits')}</th><th>{t('accounts.gain')}</th><th>{t('dash.gainPeriod', { period })}</th><th>{t('accounts.perf')}</th></tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <GroupRows key={g} label={app.label(g)} rows={rows.filter((r) => r.account.accountTypeId === g)} onOpen={(id) => nav(`/accounts/${id}`)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       <label className="check small muted"><input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />{t('accounts.showClosed')}</label>

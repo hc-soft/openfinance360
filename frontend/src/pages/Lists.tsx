@@ -51,25 +51,27 @@ function ListEditor({ type, admin }: { type: string; admin: boolean }) {
   return (
     <section className="card flush">
       <ErrorBox error={del.error} />
-      <table className="data">
-        <thead><tr><th>{t('app.code')}</th>{isTag && <th className="left">{t('lists.dimension')}</th>}{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}{type === 'ACCOUNT_TYPE' && <th>{t('cat.title')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
-        <tbody>
-          {(isTag ? sortByDimension(values, dimensions) : values).map((v) => (
-            <tr key={v.listValueId}>
-              <td className="name" title={v.system ? t('lists.system') : undefined}>{v.code}</td>
-              {isTag && <td className="left">{v.parentId ? app.label(v.parentId) : '—'}</td>}
-              {LANGUAGES.map((l) => <td key={l} className="left">{v.labels[l] ?? ''}</td>)}
-              {type === 'ASSET_CLASS' && <td>{v.attributes.unit_linked ? '✓' : ''}</td>}
-              {type === 'ACCOUNT_TYPE' && <td>{v.attributes.categories ? '✓' : ''}</td>}
-              <td>{v.active ? '✓' : ''}</td>
-              <td style={{ whiteSpace: 'nowrap' }}>{admin && <>
-                <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(v)} />
-                {!v.system && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.listValueId)} />}</>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="data">
+          <thead><tr><th>{t('app.code')}</th>{isTag && <th className="left">{t('lists.dimension')}</th>}{LANGUAGES.map((l) => <th key={l} className="left">{t(`lang.${l}`)}</th>)}{type === 'ASSET_CLASS' && <th>{t('assets.unitLinked')}</th>}{type === 'ACCOUNT_TYPE' && <th>{t('cat.title')}</th>}<th>{t('app.active')}</th><th /></tr></thead>
+          <tbody>
+            {(isTag ? sortByDimension(values, dimensions) : values).map((v) => (
+              <tr key={v.listValueId}>
+                <td className="name" title={v.system ? t('lists.system') : undefined}>{v.code}</td>
+                {isTag && <td className="left">{v.parentId ? app.label(v.parentId) : '—'}</td>}
+                {LANGUAGES.map((l) => <td key={l} className="left">{v.labels[l] ?? ''}</td>)}
+                {type === 'ASSET_CLASS' && <td>{v.attributes.unit_linked ? '✓' : ''}</td>}
+                {type === 'ACCOUNT_TYPE' && <td>{v.attributes.categories ? '✓' : ''}</td>}
+                <td>{v.active ? '✓' : ''}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{admin && <>
+                  <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(v)} />
+                  {!v.system && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.listValueId)} />}</>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {admin && <div style={{ padding: '12px 20px' }}><Button icon="plus" small onClick={() => setEditing({ code: '', labels: {}, attributes: {}, active: true, sortOrder: (values.length + 1) * 10, parentId: isTag ? dimensions[0]?.listValueId : null })}>{t('lists.new')}</Button></div>}
       <Modal title={t(`lists.${type}`)} open={editing != null} onClose={() => setEditing(null)}>
         {editing && (
@@ -122,15 +124,17 @@ function Currencies({ admin }: { admin: boolean }) {
   const save = useWrite(() => (editing!.currencyId ? api('PUT', `/currencies/${editing!.currencyId}`, editing) : api('POST', '/currencies', editing)), () => setEditing(null))
   return (
     <section className="card flush">
-      <table className="data">
-        <thead><tr><th>{t('app.code')}</th><th>{t('lists.symbol')}</th><th>{t('lists.decimals')}</th><th>{t('app.active')}</th><th /></tr></thead>
-        <tbody>
-          {(q.data ?? []).map((c) => (
-            <tr key={c.currencyId}><td className="name">{c.code}</td><td>{c.symbol}</td><td>{c.decimals}</td><td>{c.active ? '✓' : ''}</td>
-              <td>{admin && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(c)} />}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="data">
+          <thead><tr><th>{t('app.code')}</th><th>{t('lists.symbol')}</th><th>{t('lists.decimals')}</th><th>{t('app.active')}</th><th /></tr></thead>
+          <tbody>
+            {(q.data ?? []).map((c) => (
+              <tr key={c.currencyId}><td className="name">{c.code}</td><td>{c.symbol}</td><td>{c.decimals}</td><td>{c.active ? '✓' : ''}</td>
+                <td>{admin && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(c)} />}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {admin && <div style={{ padding: '12px 20px' }}><Button icon="plus" small onClick={() => setEditing({ code: '', symbol: '', decimals: 2, active: true })}>{t('lists.new')}</Button></div>}
       <Modal title={t('lists.CURRENCY')} open={editing != null} onClose={() => setEditing(null)}>
         {editing && (

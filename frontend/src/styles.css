@@ -285,7 +285,11 @@ table.data .op-badge { margin: -3px 0; }
 [data-theme='dark'] .op-badge[data-type='TAX'] { --c: #d59a78; }
 /* Detailed dashboard: per-asset performance table; the user picks its columns (the dropdown must not be clipped, so only the table scrolls). */
 .card.flush.perf-wrap { overflow: visible; }
-.table-scroll { overflow-x: auto; }
+/* Long tables scroll inside their own box, so the card title and the column headers stay in view. */
+.table-scroll { position: relative; overflow: auto; max-height: max(320px, calc(100vh - 180px)); }
+dialog .table-scroll { max-height: max(220px, 55vh); }
+table.data thead { position: sticky; top: 0; z-index: 2; }
+table.data thead th { background: var(--surface); box-shadow: inset 0 -1px 0 var(--line-soft); }
 table.data.perf-table :is(th, td) { padding-left: 8px; padding-right: 8px; }
 table.data.perf-table :is(th, td):first-child { padding-left: 20px; }
 table.data.perf-table :is(th, td):last-child { padding-right: 20px; }
@@ -474,7 +478,7 @@ table.data.report tr.total td { font-weight: 600; background: var(--chip); }
   main.content > * { margin-bottom: 10px; }
   .card { box-shadow: none; }
   .report-card { border: 0; padding: 0; }
-  .report-card .table-scroll { overflow: visible; }
+  .table-scroll { max-height: none !important; overflow: visible !important; }
   table.data.report th, table.data.report td, table.data.report tr.line td { padding: 4px 5px; font-size: 9.5px; }
   table.data.report td.name { min-width: 0; }
   table.data.report td.name, table.data.report th:first-child { padding-left: 4px; }

@@ -106,10 +106,12 @@ export default function Categories() {
               {write && <Button icon="plus" small onClick={() => setEditing(blank(kind))}>{t('cat.new')}</Button>}
             </div>
             {tops.length === 0 ? <div className="empty">{t('cat.empty')}</div> : (
-              <table className="data">
-                <thead><tr><th className="left">{t('cat.name')}</th><th className="left">{t('cat.family')}</th><th>{t('cat.usage')}</th><th>{t('app.active')}</th><th><span className="sr-only">{t('app.actions')}</span></th></tr></thead>
-                <tbody>{tops.flatMap((c) => [row(c, false), ...list.filter((s) => s.parentId === c.categoryId).map((s) => row(s, true))])}</tbody>
-              </table>
+              <div className="table-scroll">
+                <table className="data">
+                  <thead><tr><th className="left">{t('cat.name')}</th><th className="left">{t('cat.family')}</th><th>{t('cat.usage')}</th><th>{t('app.active')}</th><th><span className="sr-only">{t('app.actions')}</span></th></tr></thead>
+                  <tbody>{tops.flatMap((c) => [row(c, false), ...list.filter((s) => s.parentId === c.categoryId).map((s) => row(s, true))])}</tbody>
+                </table>
+              </div>
             )}
           </section>
         )
