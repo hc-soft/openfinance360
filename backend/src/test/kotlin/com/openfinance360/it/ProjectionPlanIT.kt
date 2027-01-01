@@ -65,9 +65,14 @@ class ProjectionPlanIT : IntegrationTest() {
         // Cash earns nothing: the total is the start plus what was paid in.
         assertEquals(40000 + expected, dec(pts[years]["total"]).toDouble(), 1.0)
         val bLine = r["positions"].first { it["positionId"].asLong() == b }
-        // B: 10 000, its quarter of the car (about 10 000 / 40 900 of it), then the inheritance.
-        val bEnd = dec(bLine["atHorizons"]["CENTRAL"].last()).toDouble()
-        assertTrue(bEnd > 10000 + 15000 - 5500 && bEnd < 10000 + 15000 - 4500, "B at the end $bEnd")
+        // B: 10 000, its share of the car (pro rata to the wealth when it is bought), then the inheritance. That wealth
+        // depends on the day of the run: what is left of this year's monthly plan, and the quarters paid before the car.
+        val monthlyLeft = generateSequence(today.plusDays(3)) { it.plusMonths(1) }.takeWhile { it.year == today.year }.count()
+        // The projection moves month by month from today: the car is shared out at the end of the month that holds it.
+        val bought = (1..years * 12).map { today.plusMonths(it.toLong()) }.first { !it.isBefore(LocalDate.of(y1, 6, 15)) }
+        val quarters = generateSequence(LocalDate.of(y1, 1, minOf(today.dayOfMonth, 28))) { it.plusMonths(3) }.takeWhile { !it.isAfter(bought) }.count()
+        val wealth = 40000.0 + 100 * monthlyLeft + 1500 * quarters
+        assertEquals(10000 + 15000 - 20000 * 10000 / wealth, dec(bLine["atHorizons"]["CENTRAL"].last()).toDouble(), 1.0)
 
         val reader = memberOf(admin, Role.READER)
         get(reader, "/api/v1/projection-plan")

@@ -30,7 +30,8 @@ class DomainIT : IntegrationTest() {
         assertEquals(BigDecimal("11100").stripTrailingZeros(), dec(s["value"]))
         assertEquals(BigDecimal("11000").stripTrailingZeros(), dec(s["netDeposits"]))
         assertEquals(BigDecimal("100").stripTrailingZeros(), dec(s["periodGain"]["gain"]))
-        val g = get(admin, "/api/v1/dashboard/global?period=YTD")
+        // ALL, not YTD: on the first days of January the year holds fewer points than the history.
+        val g = get(admin, "/api/v1/dashboard/global?period=ALL")
         assertEquals(2, g["positions"].size())
         assertTrue(g["series"].size() > 5)
     }
