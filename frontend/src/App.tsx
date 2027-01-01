@@ -10,6 +10,7 @@ import Login from './pages/Login'
 
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Detailed = lazy(() => import('./pages/Detailed'))
+const Reports = lazy(() => import('./pages/Reports'))
 const Projections = lazy(() => import('./pages/Projections'))
 const CompoundSimulator = lazy(() => import('./pages/CompoundSimulator'))
 const Accounts = lazy(() => import('./pages/Accounts'))
@@ -73,6 +74,7 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route index element={<Home />} />
                 <Route path="detailed" element={<Detailed />} />
+                <Route path="reports/:type?" element={<Reports />} />
                 {/* Custom dashboards are chosen on the dashboard. */}
                 <Route path="custom" element={<Navigate to="/" replace />} />
                 <Route path="projections" element={<Projections />} />

@@ -444,3 +444,40 @@ fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, i
 .plan-chips .chip-x { border: 0; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; padding: 3px 4px; }
 .plan-chips .chip-x svg { width: 12px; height: 12px; }
 .plan-chips .chip-x:hover { color: var(--loss); }
+
+/* Wealth report: its options, its table and its printed form. */
+.report-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 16px 20px; }
+.report-options label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.report-options label.check { flex-direction: row; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: var(--text-2); }
+.report-options input[type='date'], .report-options select { min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; }
+.report-dates { margin: 4px 0 0; }
+.report-card .table-scroll { overflow-x: auto; }
+table.data.report th { vertical-align: bottom; white-space: normal; }
+table.data.report td { white-space: nowrap; }
+table.data.report td.name { white-space: normal; min-width: 160px; }
+table.data.report tr.line td { font-size: 13px; color: var(--text-2); }
+table.data.report tr.line td.name { padding-left: 36px; font-weight: 400; }
+table.data.report tr.group td { font-weight: 600; }
+table.data.report tr.total td { font-weight: 600; background: var(--chip); }
+
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  :root, [data-theme='dark'] {
+    --bg: #fff; --surface: #fff; --chip: #ecece7; --line: #ccc; --line-soft: #e4e4df;
+    --text: #15171a; --text-2: #3f444b; --muted: #4a4f57; --gain: #13724a; --loss: #b4410f;
+    color-scheme: light;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sidebar, .no-print { display: none !important; }
+  .shell { display: block; }
+  main.content { display: block; max-width: none; padding: 0; }
+  main.content > * { margin-bottom: 10px; }
+  .card { box-shadow: none; }
+  .report-card { border: 0; padding: 0; }
+  .report-card .table-scroll { overflow: visible; }
+  table.data.report th, table.data.report td, table.data.report tr.line td { padding: 4px 5px; font-size: 9.5px; }
+  table.data.report td.name { min-width: 0; }
+  table.data.report td.name, table.data.report th:first-child { padding-left: 4px; }
+  table.data.report tr.line td.name { padding-left: 16px; }
+  table.data.report tr { break-inside: avoid; }
+}

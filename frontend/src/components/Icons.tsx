@@ -6,6 +6,7 @@ export const S = ({ children }: { children: React.ReactNode }) => (
 export const Icon = {
   dashboard: () => <S><path {...P} d="M2.5 15.5h13M4 12.5l3.5-4 3 2.5 4-6" /></S>,
   detail: () => <S><path {...P} d="M3 3.5h12M3 7.5h12M3 11.5h7M3 15h5" /></S>,
+  report: () => <S><path {...P} d="M4 2.5h7l3 3v10H4zM11 2.5v3h3M6.5 12.5v-2M9 12.5V8M11.5 12.5v-3" /></S>,
   custom: () => <S><rect {...P} x="2.5" y="2.5" width="5.5" height="5.5" rx="1" /><rect {...P} x="10" y="2.5" width="5.5" height="5.5" rx="1" /><rect {...P} x="2.5" y="10" width="13" height="5.5" rx="1" /></S>,
   projection: () => <S><path {...P} d="M2.5 15.5h13M3.5 12l3.5-3 2.5 1.5L12 8" /><path {...P} strokeDasharray="1.6 1.8" d="M12 8l3.5-4.5M12 8l3.5-1.5" /></S>,
   accounts: () => <S><rect {...P} x="2" y="4" width="14" height="10.5" rx="1.5" /><path {...P} d="M2 7.5h14" /></S>,
