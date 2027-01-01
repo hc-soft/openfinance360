@@ -198,7 +198,7 @@ class ReportService(
 }
 
 @RestController
-@RequestMapping("/api/v1/report")
+@RequestMapping("/api/v1/reports/wealth")
 class ReportController(private val reports: ReportService) {
     /** The wealth on [to] compared with [from]; filters as on the dashboard. */
     @GetMapping

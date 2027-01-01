@@ -41,7 +41,7 @@
     "estimated": "estimado"
   },
   "nav": {
-    "report": "Informe",
+    "reports": "Informes",
     "bankConnections": "Conexiones bancarias",
     "workspace": "Espacio",
     "dashboard": "Panel",
@@ -1208,5 +1208,8 @@
     "notes": "Importes al final del día. Variación = aportaciones − retiradas + intereses y dividendos (devengados estimados incluidos) + plusvalías/minusvalías + comisiones e impuestos. Rentabilidad = ganancia del periodo ÷ saldo medio, no anualizada; las cuentas corrientes y las tarjetas no tienen, y los totales se calculan sin ellas.",
     "from": "Primera fecha",
     "return": "Rentabilidad"
+  },
+  "reports": {
+    "types": { "wealth": "Patrimonio comparado" }
   }
 }

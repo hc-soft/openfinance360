@@ -29,7 +29,7 @@ function useStored(key: string, fallback: string): [string, (v: string) => void]
   return [value, (v) => { localStorage.setItem(key, v); set(v) }]
 }
 
-export default function ReportPage() {
+export default function WealthReport() {
   const app = useApp()
   const { t } = useTranslation()
   const periods = reportPeriods(new Date())
@@ -58,7 +58,7 @@ export default function ReportPage() {
   if (positions.length) params.set('positions', positions.join(','))
   if (tags.length) params.set('tags', tags.join(','))
   const valid = from !== '' && to !== '' && from < to
-  const q = useGet<Report>(valid ? `/report?${params}` : null)
+  const q = useGet<Report>(valid ? `/reports/wealth?${params}` : null)
   const r = valid ? q.data : undefined
 
   const name = (s: ReportSection) => {

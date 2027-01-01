@@ -41,7 +41,7 @@
     "estimated": "geschätzt"
   },
   "nav": {
-    "report": "Bericht",
+    "reports": "Berichte",
     "bankConnections": "Bankverbindungen",
     "workspace": "Bereich",
     "dashboard": "Übersicht",
@@ -1208,5 +1208,8 @@
     "notes": "Beträge jeweils zum Tagesende. Veränderung = Ein- − Auszahlungen + Zinsen und Dividenden (geschätzte aufgelaufene Zinsen inbegriffen) + Kursgewinne/-verluste + Gebühren und Steuern. Rendite = Gewinn des Zeitraums ÷ Durchschnittssaldo, nicht annualisiert; Girokonten und Karten haben keine, und die Summen werden ohne sie berechnet.",
     "from": "Erstes Datum",
     "return": "Rendite"
+  },
+  "reports": {
+    "types": { "wealth": "Vermögensvergleich" }
   }
 }

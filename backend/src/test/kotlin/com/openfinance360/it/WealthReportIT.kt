@@ -41,7 +41,7 @@ class WealthReportIT : IntegrationTest() {
         ), 201)
         history.processQueue()
 
-        val r = get(admin, "/api/v1/report?from=$from&to=$today")
+        val r = get(admin, "/api/v1/reports/wealth?from=$from&to=$today")
         val sections = r["sections"].associateBy { it["name"].asString() }
         assertEquals(setOf("Livret", "Compte chèque"), sections.keys)
 
@@ -70,11 +70,11 @@ class WealthReportIT : IntegrationTest() {
         assertEquals(eur("7850"), money(r["totalTo"]))
 
         // Financial view: no loan; by class, one section for the two accounts.
-        val financial = get(admin, "/api/v1/report?from=$from&to=$today&view=FINANCIAL&group=class")
+        val financial = get(admin, "/api/v1/reports/wealth?from=$from&to=$today&view=FINANCIAL&group=class")
         assertEquals(0, financial["loans"].size())
         assertEquals(1, financial["sections"].size())
         assertEquals(2, financial["sections"][0]["lines"].size())
 
-        get(admin, "/api/v1/report?from=$today&to=$from", 400)
+        get(admin, "/api/v1/reports/wealth?from=$today&to=$from", 400)
     }
 }

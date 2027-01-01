@@ -41,7 +41,7 @@
     "estimated": "estimé"
   },
   "nav": {
-    "report": "Rapport",
+    "reports": "Rapports",
     "bankConnections": "Connexions bancaires",
     "workspace": "Espace",
     "dashboard": "Tableau de bord",
@@ -1208,5 +1208,8 @@
     "notes": "Montants en fin de journée. Évolution = versements − retraits + intérêts et dividendes (courus estimés compris) + plus/moins-values + frais et impôts. Rendement = gain de la période ÷ solde moyen, non annualisé ; pas de rendement pour les comptes courants (DAV) ni les cartes, et les totaux sont calculés sans eux.",
     "from": "Première date",
     "return": "Rendement"
+  },
+  "reports": {
+    "types": { "wealth": "Patrimoine comparé" }
   }
 }
