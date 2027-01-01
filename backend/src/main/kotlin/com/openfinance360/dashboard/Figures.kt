@@ -10,7 +10,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.time.LocalDate
 
-/** Latest figures of one position, from its stored daily history. */
+/** Latest figures of one position (or the latest up to a date), from its stored daily history. */
 data class PositionFigures(
     val positionId: Long,
     val date: LocalDate,
@@ -63,12 +63,12 @@ data class PeriodGain(val gain: BigDecimal, val pct: BigDecimal?, val twr: BigDe
 class Figures(private val jdbc: JdbcClient) {
     private val mc = MathContext.DECIMAL64
 
-    fun latest(workspaceId: Long, positionIds: Collection<Long>): Map<Long, PositionFigures> {
+    fun latest(workspaceId: Long, positionIds: Collection<Long>, asOf: LocalDate? = null): Map<Long, PositionFigures> {
         if (positionIds.isEmpty()) return emptyMap()
         return jdbc.sql(
             """select distinct on (position_id) * from daily_position_value
-               where workspace_id = ? and position_id = any(?) order by position_id, value_date desc""",
-        ).args(workspaceId, positionIds.toTypedArray()).query { rs, _ ->
+               where workspace_id = ? and position_id = any(?) and (?::date is null or value_date <= ?) order by position_id, value_date desc""",
+        ).args(workspaceId, positionIds.toTypedArray(), asOf, asOf).query { rs, _ ->
             PositionFigures(
                 rs.getLong("position_id"), rs.date("value_date"), rs.getBigDecimal("value"), rs.getBigDecimal("cumulative_net_deposits"),
                 rs.getBigDecimal("cumulative_gain"), rs.getBigDecimal("accrued_interest"), rs.getBigDecimal("quantity"),

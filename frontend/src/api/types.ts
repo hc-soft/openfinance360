@@ -338,3 +338,13 @@ export interface MoneyAccountPlan {
   /** First sync: older lines missing from the app are left out. */ since?: string | null
   read: number; newLines: MoneyPreviewLine[]; matched: number; leftOut: number; changed: MoneyPreviewLine[]
 }
+
+export interface ReportFigures { fromValue: Dec; toValue: Dec; change: Dec; flows: Dec; gain: Dec; income: Dec; fees: Dec; capital: Dec; pct?: Dec | null }
+export interface ReportLine { positionId: number; accountId: number; accountName: string; assetName: string; figures: ReportFigures }
+export interface ReportSection { id?: number | null; name?: string | null; figures: ReportFigures; lines: ReportLine[] }
+export interface ReportItem { id: number; name: string; kind: string; fromValue: Dec; toValue: Dec }
+export interface Report {
+  from: string; to: string; currency: string; view: WealthView
+  sections: ReportSection[]; cards?: ReportSection | null; financial: ReportFigures; properties: ReportItem[]; loans: ReportItem[]
+  totalFrom: Dec; totalTo: Dec; realEstateAvailable: boolean; realEstateIncluded: boolean; otherCurrencies: string[]; pendingRecompute: number
+}

@@ -41,6 +41,7 @@
     "estimated": "estimado"
   },
   "nav": {
+    "report": "Informe",
     "bankConnections": "Conexiones bancarias",
     "workspace": "Espacio",
     "dashboard": "Panel",
@@ -1170,5 +1171,42 @@
     "eventsSummary_other": "{{count}} eventos",
     "none": "Ninguno"
   },
-  "rib": { "button": "Datos bancarios", "title": "Datos bancarios", "none": "Esta cuenta aún no tiene IBAN: el banco no lo transmite a la sincronización, o la cuenta no está vinculada a un banco. Puede introducirlo.", "enter": "Introducir el IBAN", "edit": "Editar IBAN y BIC", "bicMissing": "El banco no transmite el BIC; puede añadirlo.", "holder": "Titular", "bank": "Banco", "bankCode": "Código de banco", "branchCode": "Código de sucursal", "accountNumber": "N.º de cuenta", "key": "Clave", "copy": "Copiar", "copyItem": "Copiar: {{item}}", "copied": "Copiado", "copyAll": "Copiar todo", "copyFailed": "No se pudo copiar: seleccione el texto", "source_MANUAL": "IBAN introducido a mano", "source_BANK": "IBAN transmitido por el banco", "ibanFromBankHint": "Déjelo vacío para mantener el IBAN del banco.", "invalidIban": "Este IBAN no es válido: compruebe los caracteres.", "invalidBic": "Un BIC tiene 8 u 11 caracteres." }
+  "rib": { "button": "Datos bancarios", "title": "Datos bancarios", "none": "Esta cuenta aún no tiene IBAN: el banco no lo transmite a la sincronización, o la cuenta no está vinculada a un banco. Puede introducirlo.", "enter": "Introducir el IBAN", "edit": "Editar IBAN y BIC", "bicMissing": "El banco no transmite el BIC; puede añadirlo.", "holder": "Titular", "bank": "Banco", "bankCode": "Código de banco", "branchCode": "Código de sucursal", "accountNumber": "N.º de cuenta", "key": "Clave", "copy": "Copiar", "copyItem": "Copiar: {{item}}", "copied": "Copiado", "copyAll": "Copiar todo", "copyFailed": "No se pudo copiar: seleccione el texto", "source_MANUAL": "IBAN introducido a mano", "source_BANK": "IBAN transmitido por el banco", "ibanFromBankHint": "Déjelo vacío para mantener el IBAN del banco.", "invalidIban": "Este IBAN no es válido: compruebe los caracteres.", "invalidBic": "Un BIC tiene 8 u 11 caracteres." },
+  "report": {
+    "title": "Informe de patrimonio",
+    "subtitle": "A {{to}}, comparado con {{from}}",
+    "to": "Segunda fecha",
+    "periods": "Periodos",
+    "lastYear": "Año pasado",
+    "thisYear": "Año en curso",
+    "group": "Agrupar por",
+    "byAccount": "Cuenta",
+    "byClass": "Clase de activo",
+    "unclassified": "Sin clasificar",
+    "showDetail": "Detalle por soporte",
+    "section": "Sección",
+    "detail": "Detalle",
+    "change": "Variación",
+    "changePct": "Variación %",
+    "flows": "Aportaciones − retiradas",
+    "income": "Intereses y dividendos",
+    "capital": "Plusvalías/minusvalías",
+    "fees": "Comisiones e impuestos",
+    "cards": "Tarjetas de débito diferido",
+    "financialTotal": "Total financiero",
+    "properties": "Inmuebles",
+    "loans": "Préstamos (capital pendiente)",
+    "total": {
+      "FINANCIAL": "Total financiero",
+      "GROSS": "Patrimonio bruto",
+      "NET": "Patrimonio neto"
+    },
+    "pdf": "Imprimir / PDF",
+    "excel": "Excel / Sheets",
+    "fileName": "informe-patrimonio",
+    "badDates": "La primera fecha debe ser anterior a la segunda.",
+    "notes": "Importes al final del día. Variación = aportaciones − retiradas + intereses y dividendos (devengados estimados incluidos) + plusvalías/minusvalías + comisiones e impuestos. Rentabilidad = ganancia del periodo ÷ saldo medio, no anualizada; las cuentas corrientes y las tarjetas no tienen, y los totales se calculan sin ellas.",
+    "from": "Primera fecha",
+    "return": "Rentabilidad"
+  }
 }

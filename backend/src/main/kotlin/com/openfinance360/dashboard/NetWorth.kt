@@ -52,6 +52,29 @@ class NetWorthService(
     private val mc = MathContext.DECIMAL64
     private fun money(d: Double) = BigDecimal(d).setScale(2, RoundingMode.HALF_EVEN)
 
+    /** Share held of every property and share borne of every loan, on any past date. */
+    internal inner class HoldingsHistory(
+        private val held: RealEstateService.Holdings,
+        today: LocalDate,
+        lineValues: Map<Long, BigDecimal>,
+    ) {
+        // The purchase price counts as the first valuation until the next one entered.
+        private val valuations = held.properties.associate { p ->
+            val entered = realEstate.valuations(p, today, lineValues)
+            val purchase = if (p.acquisitionDate != null && p.acquisitionPrice != null && entered.none { !it.date.isAfter(p.acquisitionDate) })
+                listOf(Valuation(p.acquisitionDate, p.acquisitionPrice.toDouble())) else emptyList()
+            p.id to (purchase + entered).distinct()
+        }
+
+        private fun propertyOn(p: RealEstateService.PropertyRow, d: LocalDate) = historicalValue(d, p.acquisitionDate, valuations.getValue(p.id)) * p.share
+        private fun loanOn(l: RealEstateService.LoanRow, d: LocalDate) = l.balanceOn(d).toDouble() * l.share
+
+        fun realEstateOn(d: LocalDate) = held.properties.sumOf { propertyOn(it, d) }
+        fun debtOn(d: LocalDate) = held.loans.sumOf { loanOn(it, d) }
+        fun properties(d: LocalDate) = held.properties.map { NetWorthItem(it.id, it.name, it.usage.name, money(propertyOn(it, d))) }
+        fun loans(d: LocalDate) = held.loans.map { NetWorthItem(it.id, it.name, it.kind.name, money(loanOn(it, d))) }
+    }
+
     /** Real estate and loans apply to the whole workspace: any filter on accounts, holders, classes… leaves them out. */
     fun applies(ws: Ws, s: Scope) =
         s.accountIds.isEmpty() && s.positionIds.isEmpty() && s.holderIds.isEmpty() && s.classIds.isEmpty() && s.familyIds.isEmpty() &&
@@ -68,17 +91,7 @@ class NetWorthService(
         if (!available || !applies(ws, s)) return financialOnly.copy(included = !available && applies(ws, s))
 
         val today = history.today(ws.workspaceId)
-        val lineValues = lines.associate { it.positionId to it.value }
-        // The purchase price counts as the first valuation until the next one entered.
-        val valuations = held.properties.associate { p ->
-            val entered = realEstate.valuations(p, today, lineValues)
-            val purchase = if (p.acquisitionDate != null && p.acquisitionPrice != null && entered.none { !it.date.isAfter(p.acquisitionDate) })
-                listOf(Valuation(p.acquisitionDate, p.acquisitionPrice.toDouble())) else emptyList()
-            p.id to (purchase + entered).distinct()
-        }
-        fun propertyOn(p: RealEstateService.PropertyRow, d: LocalDate) = historicalValue(d, p.acquisitionDate, valuations.getValue(p.id)) * p.share
-        fun realEstateOn(d: LocalDate) = held.properties.sumOf { propertyOn(it, d) }
-        fun debtOn(d: LocalDate) = held.loans.sumOf { it.balanceOn(d).toDouble() * it.share }
+        val onDate = HoldingsHistory(held, today, lines.associate { it.positionId to it.value })
 
         // Positions standing for a property: their value moves from financial to real estate.
         val visible = lines.map { it.positionId }.toSet()
@@ -88,14 +101,13 @@ class NetWorthService(
         var lastReplaced = BigDecimal.ZERO
         val points = series.map { p ->
             replacedByDate[p.date]?.let { lastReplaced = it }
-            NetWorthPoint(p.date, p.value - lastReplaced, money(realEstateOn(p.date)), money(debtOn(p.date)))
+            NetWorthPoint(p.date, p.value - lastReplaced, money(onDate.realEstateOn(p.date)), money(onDate.debtOn(p.date)))
         }
 
         val financialLines = lines.filter { it.positionId !in replaced }
         val financial = summary.value - lines.filter { it.positionId in replaced }.fold(BigDecimal.ZERO) { a, l -> a + l.value }
-        val properties = held.properties.map { NetWorthItem(it.id, it.name, it.usage.name, money(propertyOn(it, today))) }.sortedByDescending { it.value }
-        val loans = held.loans.map { NetWorthItem(it.id, it.name, it.kind.name, money(it.balanceOn(today).toDouble() * it.share)) }
-            .filter { it.value.signum() > 0 }.sortedByDescending { it.value }
+        val properties = onDate.properties(today).sortedByDescending { it.value }
+        val loans = onDate.loans(today).filter { it.value.signum() > 0 }.sortedByDescending { it.value }
         val re = properties.fold(BigDecimal.ZERO) { a, i -> a + i.value }
         val debt = loans.fold(BigDecimal.ZERO) { a, i -> a + i.value }
         val gross = financial + re
