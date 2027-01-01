@@ -99,31 +99,33 @@ export default function AssetTypes() {
       <ErrorBox error={q.error ?? del.error} />
       {!q.data ? <Loading /> : q.data.length === 0 ? <div className="card empty">{t('assetTypes.empty')}</div> : (
         <section className="card flush">
-          <table className="data num">
-            <thead><tr><th>{t('assetTypes.name')}</th><th className="left">{t('assets.class')}</th><th>{t('projection.assumption')}</th><th className="left">{t('assetTypes.assets')}</th><th /></tr></thead>
-            <tbody>
-              {q.data.map((x) => {
-                const now = rateToday(x)
-                const g = central(x.growth), y = central(x.yield)
-                return (
-                  <tr key={x.assetTypeId} className="clickable" onClick={() => setOpen(x.assetTypeId)}>
-                    <td className="name"><Link to={`/lists/asset-types?open=${x.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{x.name}</Link>
-                      <span className="sub">{t(x.kind === 'MARKET' ? 'projection.kindMarket' : 'projection.kindRate')}</span></td>
-                    <td className="left">{app.label(x.assetClassId)}</td>
-                    <td>
-                      {x.kind === 'RATE'
-                        ? (now ? `${app.fmt.pct(now.annualRate, false)} ${t('projection.today').toLowerCase()}` : g != null ? app.fmt.pct(g, false) : <span className="muted">{t('projection.defaults')}</span>)
-                        : (g != null ? app.fmt.pct(g, true) : <span className="muted">{t('projection.defaults')}</span>)}
-                      {y != null && Number(y) > 0 && <span className="sub">{t('projection.yieldShort', { rate: app.fmt.pct(y, false) })}</span>}
-                      {x.rates.length > 0 && <span className="sub">{t('assetTypes.ratesCount', { count: x.rates.length })}</span>}
-                    </td>
-                    <td className="left">{x.assets.length ? x.assets.map((a) => a.name).join(' · ') : <span className="muted">—</span>}</td>
-                    <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={(e) => { e.stopPropagation(); setDeleting(x) }} />}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table className="data num">
+              <thead><tr><th>{t('assetTypes.name')}</th><th className="left">{t('assets.class')}</th><th>{t('projection.assumption')}</th><th className="left">{t('assetTypes.assets')}</th><th /></tr></thead>
+              <tbody>
+                {q.data.map((x) => {
+                  const now = rateToday(x)
+                  const g = central(x.growth), y = central(x.yield)
+                  return (
+                    <tr key={x.assetTypeId} className="clickable" onClick={() => setOpen(x.assetTypeId)}>
+                      <td className="name"><Link to={`/lists/asset-types?open=${x.assetTypeId}`} onClick={(e) => e.stopPropagation()}>{x.name}</Link>
+                        <span className="sub">{t(x.kind === 'MARKET' ? 'projection.kindMarket' : 'projection.kindRate')}</span></td>
+                      <td className="left">{app.label(x.assetClassId)}</td>
+                      <td>
+                        {x.kind === 'RATE'
+                          ? (now ? `${app.fmt.pct(now.annualRate, false)} ${t('projection.today').toLowerCase()}` : g != null ? app.fmt.pct(g, false) : <span className="muted">{t('projection.defaults')}</span>)
+                          : (g != null ? app.fmt.pct(g, true) : <span className="muted">{t('projection.defaults')}</span>)}
+                        {y != null && Number(y) > 0 && <span className="sub">{t('projection.yieldShort', { rate: app.fmt.pct(y, false) })}</span>}
+                        {x.rates.length > 0 && <span className="sub">{t('assetTypes.ratesCount', { count: x.rates.length })}</span>}
+                      </td>
+                      <td className="left">{x.assets.length ? x.assets.map((a) => a.name).join(' · ') : <span className="muted">—</span>}</td>
+                      <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={(e) => { e.stopPropagation(); setDeleting(x) }} />}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
       <Modal title={t('assetTypes.new')} open={creating} onClose={() => setCreating(false)} wide>

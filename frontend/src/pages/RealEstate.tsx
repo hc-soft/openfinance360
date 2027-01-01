@@ -136,24 +136,26 @@ function Valuations({ property, onChange }: { property: Property; onChange: () =
       <p className="small muted" style={{ margin: 0 }}>{t('realEstate.valuesHint')}</p>
       <ErrorBox error={add.error ?? del.error} />
       {sorted.length === 0 ? <p className="muted small">{t('realEstate.noValues')}</p> : (
-        <table className="data num">
-          <thead><tr><th className="left">{t('app.date')}</th><th>{t('realEstate.value')}</th><th>{t('realEstate.change')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>
-          <tbody>
-            {sorted.map((v, i) => {
-              const prev = sorted[i + 1]
-              const ch = prev && num(prev.value) > 0 ? num(v.value) / num(prev.value) - 1 : null
-              return (
-                <tr key={v.propertyValueId}>
-                  <td className="left">{app.fmt.date(v.valueDate)}</td>
-                  <td>{app.fmt.money(v.value)}</td>
-                  <td className={ch == null ? 'muted' : ch >= 0 ? 'gain' : 'loss'}>{ch == null ? '—' : app.fmt.pct(ch, true)}</td>
-                  <td className="left muted">{v.comment}</td>
-                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.propertyValueId)} />}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num">
+            <thead><tr><th className="left">{t('app.date')}</th><th>{t('realEstate.value')}</th><th>{t('realEstate.change')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>
+            <tbody>
+              {sorted.map((v, i) => {
+                const prev = sorted[i + 1]
+                const ch = prev && num(prev.value) > 0 ? num(v.value) / num(prev.value) - 1 : null
+                return (
+                  <tr key={v.propertyValueId}>
+                    <td className="left">{app.fmt.date(v.valueDate)}</td>
+                    <td>{app.fmt.money(v.value)}</td>
+                    <td className={ch == null ? 'muted' : ch >= 0 ? 'gain' : 'loss'}>{ch == null ? '—' : app.fmt.pct(ch, true)}</td>
+                    <td className="left muted">{v.comment}</td>
+                    <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(v.propertyValueId)} />}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {canEdit && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined) }}>
@@ -266,18 +268,20 @@ function Prepayments({ loan, onChange }: { loan: Loan; onChange: () => void }) {
       <p className="small muted" style={{ margin: 0 }}>{t('loans.prepaymentsHint')}</p>
       <ErrorBox error={add.error ?? del.error} />
       {loan.prepayments.length > 0 && (
-        <table className="data num">
-          <thead><tr><th className="left">{t('app.date')}</th><th>{t('loans.amount')}</th><th className="left">{t('loans.mode')}</th><th>{t('loans.fees')}</th><th /></tr></thead>
-          <tbody>
-            {loan.prepayments.map((p) => (
-              <tr key={p.loanPrepaymentId}>
-                <td className="left">{app.fmt.date(p.prepaymentDate)}</td><td>{app.fmt.money(p.amount)}</td>
-                <td className="left">{t(`loans.modes.${p.mode}`)}</td><td>{app.fmt.money(p.fees)}</td>
-                <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(p.loanPrepaymentId)} />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num">
+            <thead><tr><th className="left">{t('app.date')}</th><th>{t('loans.amount')}</th><th className="left">{t('loans.mode')}</th><th>{t('loans.fees')}</th><th /></tr></thead>
+            <tbody>
+              {loan.prepayments.map((p) => (
+                <tr key={p.loanPrepaymentId}>
+                  <td className="left">{app.fmt.date(p.prepaymentDate)}</td><td>{app.fmt.money(p.amount)}</td>
+                  <td className="left">{t(`loans.modes.${p.mode}`)}</td><td>{app.fmt.money(p.fees)}</td>
+                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(p.loanPrepaymentId)} />}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {canEdit && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined) }}>
@@ -322,7 +326,7 @@ function LoanChanges({ loan, onChange }: { loan: Loan; onChange: () => void }) {
       <p className="small muted" style={{ margin: 0 }}>{t('loans.changesHint')}</p>
       <ErrorBox error={add.error ?? del.error} />
       {loan.changes.length > 0 && (
-        <div style={{ overflowX: 'auto' }}>
+        <div className="table-scroll">
           <table className="data num">
             <thead><tr>
               <th className="left">{t('loans.from')}</th><th>{t('loans.newRate')}</th><th className="left">{t('loans.effect')}</th>
@@ -404,7 +408,7 @@ function Schedule({ rows }: { rows: ScheduleRow[] }) {
           <button type="button" aria-pressed={monthly} onClick={() => setMonthly(true)}>{t('loans.byMonth')}</button>
         </div>
       </div>
-      <div style={{ overflowX: 'auto', maxHeight: 420 }}>
+      <div className="table-scroll" style={{ maxHeight: 420 }}>
         <table className="data num">
           <thead><tr>
             <th className="left">{monthly ? t('app.date') : t('compound.year')}</th><th>{t('loans.rate')}</th><th>{t('loans.instalment')}</th><th>{t('loans.interest')}</th>
@@ -501,7 +505,7 @@ export default function RealEstate() {
           <section className="card flush">
             <div className="card-head" style={{ padding: '18px 22px 0' }}><h2>{t('realEstate.properties')}</h2></div>
             {props.data.length === 0 ? <p className="empty">{t('realEstate.empty')}</p> : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll">
                 <table className="data num">
                   <thead><tr>
                     <th className="left">{t('realEstate.name')}</th><th>{t('realEstate.currentValue')}</th><th>{t('realEstate.heldValue')}</th>
@@ -529,7 +533,7 @@ export default function RealEstate() {
           <section className="card flush">
             <div className="card-head" style={{ padding: '18px 22px 0' }}><h2>{t('loans.title')}</h2></div>
             {loans.data.length === 0 ? <p className="empty">{t('loans.empty')}</p> : (
-              <div style={{ overflowX: 'auto' }}>
+              <div className="table-scroll">
                 <table className="data num">
                   <thead><tr>
                     <th className="left">{t('realEstate.name')}</th><th>{t('loans.principal')}</th><th>{t('loans.annualRate')}</th>

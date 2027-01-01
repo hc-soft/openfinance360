@@ -99,23 +99,25 @@ export function OneOffEvents({ positions, currency }: { positions: PositionProje
       <p className="small muted" style={{ marginTop: 0 }}>{t('plan.eventsIntro')}</p>
       <ErrorBox error={q.error ?? add.error ?? del.error} />
       {events.length > 0 && (
-        <table className="data num" style={{ marginBottom: 12 }}>
-          <thead><tr><th className="left">{t('app.date')}</th><th className="left">{t('plan.label')}</th><th>{t('ops.amount')}</th><th className="left">{t('plan.where')}</th><th /></tr></thead>
-          <tbody>
-            {events.map((e) => {
-              const p = pos(e.positionId)
-              return (
-                <tr key={e.eventId}>
-                  <td className="left">{app.fmt.date(e.eventDate)}</td>
-                  <td className="left">{e.label}</td>
-                  <td className={num(e.amount) >= 0 ? 'gain' : 'loss'}>{app.fmt.signedMoney(e.amount, currency)}</td>
-                  <td className="left muted">{p ? `${p.accountName} › ${p.assetCode}` : e.positionId ? t('plan.notInSelection') : t('plan.prorata')}</td>
-                  <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(e.eventId)} />}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num" style={{ marginBottom: 12 }}>
+            <thead><tr><th className="left">{t('app.date')}</th><th className="left">{t('plan.label')}</th><th>{t('ops.amount')}</th><th className="left">{t('plan.where')}</th><th /></tr></thead>
+            <tbody>
+              {events.map((e) => {
+                const p = pos(e.positionId)
+                return (
+                  <tr key={e.eventId}>
+                    <td className="left">{app.fmt.date(e.eventDate)}</td>
+                    <td className="left">{e.label}</td>
+                    <td className={num(e.amount) >= 0 ? 'gain' : 'loss'}>{app.fmt.signedMoney(e.amount, currency)}</td>
+                    <td className="left muted">{p ? `${p.accountName} › ${p.assetCode}` : e.positionId ? t('plan.notInSelection') : t('plan.prorata')}</td>
+                    <td>{canEdit && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => del.mutate(e.eventId)} />}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {canEdit && (
         <form className="row sim-row" onSubmit={(e) => { e.preventDefault(); add.mutate(undefined) }}>

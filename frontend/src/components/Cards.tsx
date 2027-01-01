@@ -39,19 +39,21 @@ export function CardStatements({ card, write, onSetup }: { card: CardOverview; w
       </div>
       <div style={{ padding: '0 20px' }}><ErrorBox error={record.error} /></div>
       {card.statements.length === 0 ? <div className="empty">{t('card.empty')}</div> : (
-        <table className="data num">
-          <thead><tr><th>{t('card.cutoff')}</th><th>{t('card.debitDate')}</th><th>{t('card.purchases')}</th><th>{t('card.status')}</th></tr></thead>
-          <tbody>
-            {card.statements.map((s) => (
-              <tr key={s.cutoff}>
-                <td>{app.fmt.date(s.cutoff, 'short')}</td>
-                <td>{app.fmt.date(s.debitDate, 'short')}</td>
-                <td>{app.fmt.money(s.total, card.currency, 2)}{num(s.remaining) > 0 && num(s.remaining) !== num(s.total) && <span className="sub">{t('card.remaining', { amount: app.fmt.money(s.remaining, card.currency, 2) })}</span>}</td>
-                <td>{action(s)}{num(s.remaining) > 0 && s.bankOperationId && <span className="sub">{t('card.onAccount')}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num">
+            <thead><tr><th>{t('card.cutoff')}</th><th>{t('card.debitDate')}</th><th>{t('card.purchases')}</th><th>{t('card.status')}</th></tr></thead>
+            <tbody>
+              {card.statements.map((s) => (
+                <tr key={s.cutoff}>
+                  <td>{app.fmt.date(s.cutoff, 'short')}</td>
+                  <td>{app.fmt.date(s.debitDate, 'short')}</td>
+                  <td>{app.fmt.money(s.total, card.currency, 2)}{num(s.remaining) > 0 && num(s.remaining) !== num(s.total) && <span className="sub">{t('card.remaining', { amount: app.fmt.money(s.remaining, card.currency, 2) })}</span>}</td>
+                  <td>{action(s)}{num(s.remaining) > 0 && s.bankOperationId && <span className="sub">{t('card.onAccount')}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )

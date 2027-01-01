@@ -31,15 +31,17 @@ export default function Server() {
       <section className="card flush">
         <div className="card-head"><h2>{t('params.workspaces')}</h2><Button icon="plus" small onClick={() => setCreating({ name: '', adminEmail: '', currency: 'EUR', locale: 'fr' })}>{t('params.newWorkspace')}</Button></div>
         <ErrorBox error={del.error} />
-        <table className="data">
-          <thead><tr><th>{t('app.name')}</th><th className="left">{t('params.defaultCurrency')}</th><th className="left">{t('params.defaultLocale')}</th><th /></tr></thead>
-          <tbody>
-            {(ws.data ?? []).map((w) => (
-              <tr key={w.workspaceId}><td className="name">{w.name}</td><td className="left">{w.defaultCurrency}</td><td className="left">{w.defaultLocale}</td>
-                <td><IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(w)} /></td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data">
+            <thead><tr><th>{t('app.name')}</th><th className="left">{t('params.defaultCurrency')}</th><th className="left">{t('params.defaultLocale')}</th><th /></tr></thead>
+            <tbody>
+              {(ws.data ?? []).map((w) => (
+                <tr key={w.workspaceId}><td className="name">{w.name}</td><td className="left">{w.defaultCurrency}</td><td className="left">{w.defaultLocale}</td>
+                  <td><IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(w)} /></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <section className="card">
         <h2 style={{ marginBottom: 16 }}>{t('params.server')}</h2>

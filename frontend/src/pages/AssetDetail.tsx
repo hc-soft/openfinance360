@@ -84,21 +84,23 @@ export default function AssetDetail() {
         </section>
       </ChartZoom>
       <section className="card flush">
-        <table className="data num">
-          <thead><tr><th>{t('app.date')}</th><th>{t('assets.price')}</th><th>{t('assets.subscriptionPrice')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>
-          <tbody>
-            {rows.map((p) => (
-              <tr key={p.assetPriceId}>
-                <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.price(p.price)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.price(p.subscriptionPrice) : ''}</td>
-                <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{canEdit && <>
-                  <IconButton icon="edit" label={t('app.edit')} onClick={() => setPrice({ id: p.assetPriceId, priceDate: p.priceDate, price: String(p.price), subscriptionPrice: p.subscriptionPrice != null ? String(p.subscriptionPrice) : '', comment: p.comment ?? '' })} />
-                  <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delPrice.mutate(p.assetPriceId)} /></>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num">
+            <thead><tr><th>{t('app.date')}</th><th>{t('assets.price')}</th><th>{t('assets.subscriptionPrice')}</th><th className="left">{t('assets.priceSource')}</th><th className="left">{t('app.comment')}</th><th /></tr></thead>
+            <tbody>
+              {rows.map((p) => (
+                <tr key={p.assetPriceId}>
+                  <td>{app.fmt.date(p.priceDate, 'short')}</td><td style={{ fontWeight: 500 }}>{app.fmt.price(p.price)}</td><td className="muted">{p.subscriptionPrice != null ? app.fmt.price(p.subscriptionPrice) : ''}</td>
+                  <td className="left muted">{t(`assets.${p.source}`, { defaultValue: p.source })}</td><td className="left muted">{p.comment}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{canEdit && <>
+                    <IconButton icon="edit" label={t('app.edit')} onClick={() => setPrice({ id: p.assetPriceId, priceDate: p.priceDate, price: String(p.price), subscriptionPrice: p.subscriptionPrice != null ? String(p.subscriptionPrice) : '', comment: p.comment ?? '' })} />
+                    <IconButton icon="trash" label={t('app.delete')} danger onClick={() => delPrice.mutate(p.assetPriceId)} /></>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <ProjectionSettings asset={asset} />
       {app.permissions?.role === 'ADMIN' && asset.positionCount === 0 && <div><Button icon="trash" danger onClick={() => setDeleting(true)}>{t('app.delete')}</Button></div>}

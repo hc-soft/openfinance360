@@ -139,7 +139,7 @@ export default function CompoundSimulator() {
 
       <section className="card flush">
         <div className="card-head" style={{ padding: '18px 22px 0' }}><h2>{t('compound.byYear')}</h2></div>
-        <div style={{ overflowX: 'auto' }}>
+        <div className="table-scroll">
           <table className="data num">
             <thead>
               <tr>

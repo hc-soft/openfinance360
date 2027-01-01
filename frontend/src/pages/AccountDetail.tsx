@@ -71,24 +71,26 @@ export default function AccountDetail() {
   const positionList = (
     <section className="card flush wide">
       {visiblePositions.length === 0 ? !sole && <div className="empty">{t('positions.noPositions')}</div> : (
-        <table className="data num" style={{ minWidth: plain ? undefined : 640 }}>
-          <thead><tr><th>{t('positions.support')}</th>{!plain && <th>{t('positions.qtyPrice')}</th>}<th>{plain ? t('accounts.balance') : t('positions.value')}</th>{!plain && <><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th></>}<th>{t('positions.weight')}</th></tr></thead>
-          <tbody>
-            {visiblePositions.map((p) => {
-              const l = lineById.get(p.positionId)
-              return (
-                <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
-                  <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
-                  {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.price(l.price)}` : '—'}</td>}
-                  <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
-                  {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
-                  {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub" title={t('dash.totalGainPctHint')}>{app.fmt.pct(l?.totalGainPct)}</span></td>}
-                  <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="data num" style={{ minWidth: plain ? undefined : 640 }}>
+            <thead><tr><th>{t('positions.support')}</th>{!plain && <th>{t('positions.qtyPrice')}</th>}<th>{plain ? t('accounts.balance') : t('positions.value')}</th>{!plain && <><th>{t('positions.deposits')}</th><th>{t('positions.gain')}</th></>}<th>{t('positions.weight')}</th></tr></thead>
+            <tbody>
+              {visiblePositions.map((p) => {
+                const l = lineById.get(p.positionId)
+                return (
+                  <tr key={p.positionId} className="clickable" onClick={() => nav(`/positions/${p.positionId}`)}>
+                    <td className="name"><Link to={`/positions/${p.positionId}`}>{p.assetName}</Link><span className="sub">{app.label(p.assetClassId)}{p.interestMethod !== 'NONE' ? ` · ${t(`assets.${p.interestMethod}`)}` : ''}{p.closed ? ` · ${t('positions.closed')}` : ''}</span></td>
+                    {!plain && <td className="muted">{l?.quantity != null ? `${app.fmt.number(l.quantity, 3)} · ${app.fmt.price(l.price)}` : '—'}</td>}
+                    <td style={{ fontWeight: 500 }}>{app.fmt.money(l?.value, p.currency)}{l?.estimated && <span className="sub">{t('app.estimated')}</span>}</td>
+                    {!plain && <td className="muted">{app.fmt.money(l?.netDeposits, p.currency)}</td>}
+                    {!plain && <td className={tone(l?.totalGain)}>{app.fmt.signedMoney(l?.totalGain, p.currency)}<span className="sub" title={t('dash.totalGainPctHint')}>{app.fmt.pct(l?.totalGainPct)}</span></td>}
+                    <td className="muted">{app.fmt.pct(l?.weight, false)}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       <div className="toolbar" style={{ padding: '12px 20px' }}>
         {write && !sole && <Button icon="plus" small onClick={() => setModal('position')}>{t('accounts.addPosition')}</Button>}

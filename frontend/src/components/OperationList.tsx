@@ -31,39 +31,41 @@ export function OperationTable({ ops, positions, showAccount = true }: { ops: Op
   const day = today()
   return (
     <>
-      <table className="data num">
-        <thead>
-          <tr>
-            <th>{t('app.date')}</th><th className="left">{t('ops.type')}</th>{showAccount && <th className="left">{t('ops.position')}</th>}
-            {showPayee && <th className="left">{t('ops.payee')}</th>}{showCategory && <th className="left">{t('cat.category')}</th>}<th className="left">{t('app.comment')}</th>
-            {showQuantity && <th>{t('ops.quantity')}</th>}<th>{t('ops.amount')}</th>{showBalance && <th>{t('ops.runningBalance')}</th>}<th><span className="sr-only">{t('app.actions')}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {ops.map((o) => {
-            const write = app.canWrite(o.accountId)
-            return (
-              <tr key={o.operationId} className={o.operationDate > day ? 'planned' : undefined}>
-                <td>{app.fmt.date(o.operationDate, 'short')}{o.operationDate > day && <span className="sub">{t('ops.planned')}</span>}{o.valueDate !== o.operationDate && <span className="sub">{t('ops.valueDate')} {app.fmt.date(o.valueDate, 'short')}</span>}</td>
-                <td className="left"><OperationTypeIcon op={o} /></td>
-                {showAccount && <td className="left">{o.accountName} › {o.assetCode}</td>}
-                {showPayee && <td className="left op-text">{o.payee}</td>}
-                {showCategory && <td className="left"><OperationCategoryLabel op={o} /></td>}
-                <td className="left muted op-text">{o.comment}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
-                {showQuantity && <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity, 8) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, UNIT_PRICE_DIGITS)}</span>}</td>}
-                <td className={`op-money ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`}>
-                  {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, OP_DIGITS) : app.fmt.signedMoney(o.amount, undefined, OP_DIGITS)}
-                </td>
-                {showBalance && <td className={`op-money ${num(o.balance) < 0 ? 'overdrawn' : 'muted'}`}>{o.balance != null ? app.fmt.money(o.balance, undefined, OP_DIGITS) : ''}</td>}
-                <td style={{ whiteSpace: 'nowrap' }}>
-                  {write && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(o)} />}
-                  {write && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(o)} />}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table className="data num">
+          <thead>
+            <tr>
+              <th>{t('app.date')}</th><th className="left">{t('ops.type')}</th>{showAccount && <th className="left">{t('ops.position')}</th>}
+              {showPayee && <th className="left">{t('ops.payee')}</th>}{showCategory && <th className="left">{t('cat.category')}</th>}<th className="left">{t('app.comment')}</th>
+              {showQuantity && <th>{t('ops.quantity')}</th>}<th>{t('ops.amount')}</th>{showBalance && <th>{t('ops.runningBalance')}</th>}<th><span className="sr-only">{t('app.actions')}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {ops.map((o) => {
+              const write = app.canWrite(o.accountId)
+              return (
+                <tr key={o.operationId} className={o.operationDate > day ? 'planned' : undefined}>
+                  <td>{app.fmt.date(o.operationDate, 'short')}{o.operationDate > day && <span className="sub">{t('ops.planned')}</span>}{o.valueDate !== o.operationDate && <span className="sub">{t('ops.valueDate')} {app.fmt.date(o.valueDate, 'short')}</span>}</td>
+                  <td className="left"><OperationTypeIcon op={o} /></td>
+                  {showAccount && <td className="left">{o.accountName} › {o.assetCode}</td>}
+                  {showPayee && <td className="left op-text">{o.payee}</td>}
+                  {showCategory && <td className="left"><OperationCategoryLabel op={o} /></td>}
+                  <td className="left muted op-text">{o.comment}{o.source === 'IMPORT' && <span className="sub">{o.sourceFile}</span>}</td>
+                  {showQuantity && <td className="muted">{o.quantity != null ? app.fmt.number(o.quantity, 8) : ''}{o.unitPrice != null && <span className="sub">@ {app.fmt.number(o.unitPrice, UNIT_PRICE_DIGITS)}</span>}</td>}
+                  <td className={`op-money ${o.operationTypeCode === 'VALUATION' ? '' : tone(o.amount)}`}>
+                    {o.operationTypeCode === 'VALUATION' ? app.fmt.money(o.amount, undefined, OP_DIGITS) : app.fmt.signedMoney(o.amount, undefined, OP_DIGITS)}
+                  </td>
+                  {showBalance && <td className={`op-money ${num(o.balance) < 0 ? 'overdrawn' : 'muted'}`}>{o.balance != null ? app.fmt.money(o.balance, undefined, OP_DIGITS) : ''}</td>}
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    {write && <IconButton icon="edit" label={t('app.edit')} onClick={() => setEditing(o)} />}
+                    {write && <IconButton icon="trash" label={t('app.delete')} danger onClick={() => setDeleting(o)} />}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
       <Modal title={t('ops.edit')} open={editing != null} onClose={() => setEditing(null)}>
         {editing && <OperationForm positions={positions} operation={editing} onDone={() => setEditing(null)} />}
       </Modal>
