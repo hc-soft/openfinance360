@@ -128,9 +128,9 @@ export default function BankConnections() {
                     <td className="num">
                       {a.lastBalance != null ? <Money v={a.lastBalance} currency={a.currency ?? undefined} /> : '—'}
                       {a.accountId != null && Math.abs(gap(a)) >= 0.01 && (
-                        <div className={`small ${a.canReconcile ? 'loss' : 'muted'}`}>
+                        <div className={`small ${a.offerOpeningBalance ? 'loss' : 'muted'}`} title={a.canReconcile && !a.offerOpeningBalance ? t('bank.gapHint') : undefined}>
                           {t('bank.appBalance')} <Money v={a.appBalance!} currency={a.currency ?? undefined} />
-                          {a.canReconcile && <>{' '}<Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button></>}
+                          {a.offerOpeningBalance && <>{' '}<Button icon="balance" small ghost title={t('bank.reconcileHint')} disabled={reconcile.isPending} onClick={() => reconcile.mutate(a.externalAccountId)}>{t('bank.reconcile')}</Button></>}
                         </div>
                       )}
                     </td>

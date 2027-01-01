@@ -14,7 +14,7 @@ vi.mock('./Ui', async (original) => ({ ...(await original<object>()), Money: ({ 
 
 const account = (syncedUntil: string | null): ExternalAccount => ({
   externalAccountId: 5, label: 'Savings (Money)', kind: 'SAVINGS', currency: 'EUR', ignored: false, accountId: 2, positionId: 3, lastBalance: '10', lastBalanceDate: null,
-  syncedUntil, appBalance: '10', canReconcile: true, suggestedAccountType: 'SAVINGS', suggestedAssetClass: 'SAVINGS',
+  syncedUntil, appBalance: '10', canReconcile: true, offerOpeningBalance: false, suggestedAccountType: 'SAVINGS', suggestedAssetClass: 'SAVINGS',
   identity: { iban: null, number: null, owner: null, ownership: null, openingDate: null },
 })
 let connections: BankConnection[]

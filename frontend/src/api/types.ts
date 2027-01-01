@@ -307,6 +307,8 @@ export interface ExternalAccount {
   appBalance: Dec | null
   /** An opening balance can bring the account to the bank's balance (single balance position). */
   canReconcile: boolean
+  /** No opening balance yet: offered once. */
+  offerOpeningBalance: boolean
   suggestedAccountType: string; suggestedAssetClass: string
   identity: BankAccountIdentity
 }
