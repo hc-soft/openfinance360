@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Opening balance offered once**: *Bank connections* offered **Add the opening balance** again after a synchronisation whenever the app and the bank differed, and each click rewrote the opening balance. It is now offered only while the position has none (from the bank or the Money file); a later gap is only shown. Deferred debit cards, for which the bank shows 0, are no longer compared at all. [#86](https://github.com/hc-soft/openfinance360/pull/86)
+
 ### Added
 
 - **Reports**: a new *Reports* menu, made to hold several kinds of reports. The first one, the wealth report, compares every account between two dates (end of 31 December against the year before by default): amount at each date, change, deposits minus withdrawals, interest and dividends apart from capital gains and losses, fees and taxes, and return (gain over average balance; none for current accounts and cards). Accounts can be grouped by account, asset class or category, with or without the detail of each holding, and with deferred debit cards, real estate and loans as on the dashboard (financial, gross, net). The report prints (or saves as PDF) on landscape A4 and exports to an Excel file (also opened by Google Sheets) or CSV. API: `GET /api/v1/reports/wealth`. [#84](https://github.com/hc-soft/openfinance360/pull/84)

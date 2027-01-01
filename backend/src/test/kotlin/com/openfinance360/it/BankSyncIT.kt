@@ -198,15 +198,38 @@ class BankSyncIT : IntegrationTest() {
         assertEquals(0, BigDecimal("2").compareTo(reconcile()))
         assertEquals(0, openings().size)
 
+        assertTrue(livret()["offerOpeningBalance"].asBoolean())
         // A real gap: one opening balance, changed by later corrections.
         jdbc.sql("update external_account set last_balance = 1262.34 where external_account_id = ?").param(ext).update()
         assertEquals(0, BigDecimal("100").compareTo(reconcile()))
+        // Offered once: a later gap is shown, without asking for an opening balance again.
+        assertTrue(!livret()["offerOpeningBalance"].asBoolean())
+        assertTrue(livret()["canReconcile"].asBoolean())
         jdbc.sql("update external_account set last_balance = 1112.34 where external_account_id = ?").param(ext).update()
         assertEquals(0, BigDecimal("-150").compareTo(reconcile()))
         val opening = openings().single()
         assertEquals(0, BigDecimal("-50").compareTo(BigDecimal(opening["amount"].asString())))
         assertEquals("WITHDRAWAL", opening["operationTypeCode"].asString())
         assertEquals(d(201).toString(), opening["operationDate"].asString())
+    }
+
+    @Test
+    fun `a deferred card is not compared with the bank, which shows 0 for it`() {
+        val admin = newWorkspace()
+        val current = account(admin, "Compte courant", "CASH")
+        val card = post(
+            admin, "/api/v1/accounts",
+            mapOf("name" to "Carte", "accountTypeId" to listId(admin, "ACCOUNT_TYPE", "DEFERRED_CARD"), "settlementAccountId" to current, "cardDebitDay" to 4), 201,
+        )["accountId"].asLong()
+        val pos = get(admin, "/api/v1/accounts/$card/positions")[0]["positionId"].asLong()
+        op(admin, pos, LocalDate.now().minusDays(3).toString(), "WITHDRAWAL", "-40")
+        val id = connect(admin)
+        val ext = bankAccount(admin, "Livret A")["externalAccountId"].asLong()
+        put(admin, "/api/v1/bank-sync/accounts/$ext", mapOf("accountId" to card), 204)
+        val linked = get(admin, "/api/v1/bank-sync/connections").single { it["bankConnectionId"].asLong() == id }["accounts"].first { it["externalAccountId"].asLong() == ext }
+        assertTrue(!linked["offerOpeningBalance"].asBoolean())
+        assertTrue(linked["appBalance"]?.isNull != false)
+        post(admin, "/api/v1/bank-sync/accounts/$ext/reconcile", null, 400)
     }
 
     /** A connection signed in to the fake bank; returns its id. */

@@ -917,6 +917,7 @@
     "appBalance": "Dans l'appli :",
     "reconcile": "Ajouter le solde initial",
     "reconcileHint": "Ajoute une opération datée de la veille de la première, pour que l'appli affiche le solde de la banque (la banque n'envoie que les derniers mois).",
+    "gapHint": "Le solde initial est déjà enregistré : l'écart vient d'une opération manquante, en double ou pas encore reçue de la banque.",
     "iban": "IBAN",
     "number": "N°",
     "ownership_co-owner": "Co-titulaire",

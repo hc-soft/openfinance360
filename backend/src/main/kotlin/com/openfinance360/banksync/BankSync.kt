@@ -46,6 +46,8 @@ data class ExternalAccountView(
     val appBalance: BigDecimal?,
     /** The account comes down to its balance position, so an opening balance can bring it to the bank's balance. */
     val canReconcile: Boolean,
+    /** [canReconcile], and the position has no opening balance yet: it is offered once. Never for a deferred card. */
+    val offerOpeningBalance: Boolean,
     /** What to create for it in the app, from the bank's account type: ACCOUNT_TYPE and ASSET_CLASS codes. */
     val suggestedAccountType: String, val suggestedAssetClass: String,
     val identity: BankAccountIdentity,
@@ -153,6 +155,8 @@ class BankSyncService(
     fun connections(ws: Ws): List<ConnectionView> {
         ws.requireAdmin()
         val byAccount = openPositions(ws.workspaceId)
+        val opened = openedPositions(ws.workspaceId)
+        val cards = cardAccounts(ws.workspaceId)
         val accounts = jdbc.sql(
             """select external_account_id, bank_connection_id, label, kind, currency, position_id, ignored, last_balance, last_balance_date, synced_until,
                iban, number, owner_name, ownership, opening_date, account_id
@@ -162,11 +166,15 @@ class BankSyncService(
             val positionId = rs.getObject(6) as Long?
             val accountId = rs.getObject(16) as Long?
             val open = accountId?.let { byAccount[it] }.orEmpty()
+            val follows = positionId != null && solePosition(open)?.positionId == positionId
+            val card = accountId in cards
             rs.getLong(2) to ExternalAccountView(
                 rs.getLong(1), rs.getString(3), kind, rs.getString(5), accountId, positionId, rs.getBoolean(7),
                 rs.getBigDecimal(8), rs.getObject(9, LocalDate::class.java), rs.getObject(10, LocalDate::class.java),
-                accountId?.let { appBalance(ws.workspaceId, open) },
-                positionId != null && solePosition(open)?.positionId == positionId,
+                // The bank shows 0 for a deferred card, with the month's purchases apart: nothing to compare.
+                accountId?.takeUnless { card }?.let { appBalance(ws.workspaceId, open) },
+                follows,
+                follows && !card && positionId !in opened,
                 suggestAccountType(kind), suggestAssetClass(kind), identity(rs, 11),
             )
         }.list().groupBy({ it.first }, { it.second })
@@ -183,6 +191,17 @@ class BankSyncService(
             )
         }.list()
     }
+
+    /** Positions that already have their opening balance, from the bank or from the Money file. */
+    private fun openedPositions(workspaceId: Long): Set<Long> =
+        jdbc.sql(
+            """select position_id from operation where workspace_id = ? and source = 'SYNC' and comment = ?
+               union select o.position_id from money_line l join operation o on o.operation_id = l.operation_id where o.workspace_id = ? and l.line_id = ?""",
+        ).args(workspaceId, OPENING_LABEL, workspaceId, MoneyLine.OPENING).query(Long::class.java).list().filterNotNull().toSet()
+
+    private fun cardAccounts(workspaceId: Long): Set<Long> =
+        jdbc.sql("select a.account_id from account a join list_value v on v.list_value_id = a.account_type_id where a.workspace_id = ? and v.code = 'DEFERRED_CARD'")
+            .args(workspaceId).query(Long::class.java).list().filterNotNull().toSet()
 
     private fun identity(rs: java.sql.ResultSet, from: Int) = BankAccountIdentity(
         BankAccountIdentity.maskIban(rs.getString(from)), rs.getString(from + 1), rs.getString(from + 2), rs.getString(from + 3),
@@ -347,6 +366,9 @@ class BankSyncService(
             .orElseThrow { NotFoundException("Bank account") }
         if (positionId == null || balance == null) throw BadRequestException("not_linked", "The bank account is not linked or has no balance")
         permissions.requireWritePosition(ws, positionId)
+        if (positions.find(ws.workspaceId, positionId).accountId in cardAccounts(ws.workspaceId)) {
+            throw BadRequestException("deferred_card", "A deferred card has no opening balance: the bank's balance does not include its purchases")
+        }
         if (!followsBank(ws.workspaceId, positionId)) {
             throw BadRequestException("several_positions", "The bank's balance covers the whole account, which has several positions")
         }

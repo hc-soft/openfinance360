@@ -917,6 +917,7 @@
     "appBalance": "In der App:",
     "reconcile": "Anfangssaldo hinzufügen",
     "reconcileHint": "Fügt eine Buchung vor der ersten hinzu, damit die App den Saldo der Bank zeigt (die Bank liefert nur die letzten Monate).",
+    "gapHint": "Der Anfangssaldo ist schon erfasst: Die Differenz kommt von einer Buchung, die fehlt, doppelt ist oder von der Bank noch nicht geliefert wurde.",
     "iban": "IBAN",
     "number": "Nr.",
     "ownership_co-owner": "Mitinhaber",
