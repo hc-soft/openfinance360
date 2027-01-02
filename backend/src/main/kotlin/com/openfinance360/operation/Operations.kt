@@ -75,6 +75,9 @@ data class OperationRequest(
     val payee: String? = null,
 )
 
+/** Several operations recorded together, e.g. a contract fee spread over the holdings of an account. */
+data class BatchRequest(val operations: List<OperationRequest>)
+
 data class TransferRequest(
     val fromPositionId: Long,
     val toPositionId: Long,
@@ -282,6 +285,13 @@ class OperationService(
         req.splits?.let { saveSplits(ws, ids.first(), req.positionId, amount, it) }
         if (cp != null) ids += insert(ws, cp, req.operationDate, valueDate, req.operationTypeId, amount.negate(), null, null, null, transferId, req.comment, source, sourceFile, req.payee)
         return ids.map { get(ws, it) }
+    }
+
+    /** Records independent operations all at once: if one is refused, none is recorded. */
+    @Transactional
+    fun createAll(ws: Ws, req: BatchRequest): List<Operation> {
+        if (req.operations.size !in 1..100) throw BadRequestException("invalid_batch", "Record between 1 and 100 operations at once")
+        return req.operations.flatMap { create(ws, it) }
     }
 
     /** Transfer between two positions of the workspace: two operations sharing a transfer id; fees reduce what arrives. */
