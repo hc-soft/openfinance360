@@ -131,6 +131,33 @@ class DomainIT : IntegrationTest() {
     }
 
     @Test
+    fun `an asset without its own tax rate follows its type, else the workspace`() {
+        val admin = newWorkspace()
+        val types = get(admin, "/api/v1/asset-types").associateBy { it["name"].asString() }
+        fun rate(name: String) = types.getValue(name)["socialChargesRate"]?.takeUnless { it.isNull }?.let { dec(it) }
+        assertEquals(BigDecimal("0.314"), rate("Livret bancaire"))
+        assertEquals(BigDecimal("0.172"), rate("Fonds euros"))
+        assertEquals(0, rate("Livret A")!!.signum())
+        assertEquals(null, rate("ETF MSCI World"))
+
+        val acc = account(admin, "Bank", "SAVINGS")
+        val taxed = position(admin, acc, "SUPER", "SAVINGS", "DAILY")
+        val own = position(admin, acc, "OWN", "SAVINGS", "DAILY", socialChargesRate = "0.1")
+        val assetOf = { p: Long -> get(admin, "/api/v1/positions/$p")["position"]["assetId"].asLong() }
+        val type = types.getValue("Livret bancaire")
+        val id = type["assetTypeId"].asLong()
+        fun save(rate: String?, expect: Int = 200) = put(admin, "/api/v1/asset-types/$id", mapOf("name" to "Livret bancaire",
+            "assetClassId" to type["assetClassId"].asLong(), "assetIds" to listOf(assetOf(taxed), assetOf(own)), "socialChargesRate" to rate), expect)
+        fun effective(p: Long) = dec(get(admin, "/api/v1/positions/$p")["position"]["socialChargesRate"])
+        save("0.314")
+        assertEquals(BigDecimal("0.314"), effective(taxed))
+        assertEquals(BigDecimal("0.1"), effective(own))
+        save(null)
+        assertEquals(BigDecimal("0.172"), effective(taxed))
+        save("2", 400)
+    }
+
+    @Test
     fun `transfer is neutral on workspace net deposits`() {
         val admin = newWorkspace()
         val a = position(admin, account(admin, "Livret", "SAVINGS"), "LA", "SAVINGS")

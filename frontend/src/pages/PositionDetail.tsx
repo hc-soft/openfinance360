@@ -68,8 +68,8 @@ export default function PositionDetail() {
         <div><p className="k">{t('positions.totalGain')}</p><p className={`v num ${tone(s.totalGain)}`}>{app.fmt.signedMoney(s.totalGain, p.currency)}</p><p className={`s num ${tone(s.totalGainPct)}`} title={t('dash.totalGainPctHint')}>{app.fmt.pct(s.totalGainPct)}</p></div>
         <div><p className="k">TWR</p><p className={`v num ${tone(s.twr)}`}>{app.fmt.pct(s.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(s.xirr)}</p></div>
         <PositionExtraFigures position={p} summary={s} />
-        {!market && p.interestMethod !== 'NONE' && <Figure k={t('positions.accrued')} v={app.fmt.money(s.accruedInterest, p.currency, 2)}
-          sub={t('dash.interestNet', { amount: app.fmt.money(num(s.accruedInterest) * (1 - num(p.socialChargesRate)), p.currency, 2) })} />}
+        {!market && p.interestMethod !== 'NONE' && <Figure k={t('positions.accrued')} v={app.fmt.money(num(s.accruedInterest) * (1 - num(p.socialChargesRate)), p.currency, 2)}
+          sub={t('positions.accruedGross', { amount: app.fmt.money(s.accruedInterest, p.currency, 2), rate: app.fmt.number(num(p.socialChargesRate) * 100, 1) + ' %' })} />}
       </section>
       )}
       <PositionPanels detail={q.data} sources={writable} write={write} />

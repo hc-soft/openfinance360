@@ -38,7 +38,7 @@ data class Asset(
     val url: String?,
     val interestMethod: InterestMethod,
     val capitalisation: String,
-    /** Social charges rate on interest (0.172 = 17.2 %); null = the workspace rate. */
+    /** Social charges rate on interest (0.172 = 17.2 %); null = the rate of its type, else the workspace rate. */
     val socialChargesRate: BigDecimal?,
     /** Yearly ongoing charges of a fund or ETF (0.002 = 0.20 %), deducted in projections; null = none. */
     val ongoingChargesRate: BigDecimal?,
@@ -69,7 +69,7 @@ data class AssetRequest(
     val url: String? = null,
     val interestMethod: InterestMethod = InterestMethod.NONE,
     val capitalisation: String = "YEAR_END",
-    /** Social charges rate on interest, 0 to 1; null = the workspace rate. */
+    /** Social charges rate on interest, 0 to 1; null = the rate of its type, else the workspace rate. */
     val socialChargesRate: BigDecimal? = null,
     /** Yearly ongoing charges (TER), 0 to 0.2; null = none. */
     val ongoingChargesRate: BigDecimal? = null,

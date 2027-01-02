@@ -77,6 +77,7 @@ class WorkspaceService(private val jdbc: JdbcClient) {
         }
         jdbc.sql("insert into email_settings (workspace_id, created_by, updated_by) values (?, ?, ?)").args(id, actor, actor).update()
         AssetTypeCatalog.seed(jdbc, id, actor)
+        AssetTypeCatalog.applyTaxRates(jdbc, id)
         if (adminUserId != null) addMember(id, adminUserId, Role.ADMIN, actor)
         return get(id)
     }

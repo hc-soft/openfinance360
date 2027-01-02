@@ -76,7 +76,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 **Prices and interest**
 - Price history per asset, manual entry, and a pluggable **price connector** interface. v1 ships a **Yahoo Finance** connector, with a daily job and backfill.
 - **Interest method configurable per asset** (overridable per position): `DAILY` (rate / 365 from the value date, euro funds), `FORTNIGHT` (French regulated savings rule), `NONE`.
-- Rate history per position, estimated interest gross and net of social charges until the real interest is credited.
+- Rate history per position, estimated interest net of tax and social charges (and gross) until the real interest is credited.
 
 **Calculations and dashboards**
 - Value, net deposits, realised and unrealised gain (weighted average cost), total gain.
@@ -95,6 +95,7 @@ The application itself replaces a personal Excel workbook and a few Python scrip
 
 ### Since 0.3.0 (not released yet)
 
+- **Interest net of tax**: tax rate per asset type or asset (exempt, social charges, flat tax…), estimated interest shown net, gross for information.
 - **Reports**: a menu for reports, starting with the wealth report: every account, card, property and loan compared between two dates, with interest and dividends apart from capital gains, returns, and printing, PDF, Excel/Sheets and CSV export.
 - **Deferred debit cards**: one account per card, attached to the current account that pays it once a month, with its statements, the debit recorded or matched with the bank's line in one click, and the current account's forecast balance net of what the cards will take.
 - **Synchronisation from Microsoft Money**: a button reads the Money file (`.mny`, password stored encrypted) sent from the browser (deleted once read, or kept encrypted) or placed in a folder of the server, and adds only the new operations, with their categories and splits. The first time, the app shows what it will add; operations already there are recognised, even redated by hand. Setup: [deploy/INSTALL.md](deploy/INSTALL.md), section 9.3.

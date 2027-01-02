@@ -138,7 +138,7 @@ class Figures(private val jdbc: JdbcClient) {
     }
 }
 
-/** Accrued interest net of social charges: each position at its own rate (asset's, else workspace's). */
+/** Accrued interest net of social charges: each position at its own rate (asset's, else type's, else workspace's). */
 fun netAccruedInterest(positions: Collection<Position>, latest: Map<Long, PositionFigures>): BigDecimal =
     positions.fold(BigDecimal.ZERO) { a, p ->
         val accrued = latest[p.positionId]?.accruedInterest ?: BigDecimal.ZERO

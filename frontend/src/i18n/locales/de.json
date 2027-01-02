@@ -167,8 +167,8 @@
     "gainTitle": "Positionen · Gesamtgewinn",
     "current": "Aktueller Stand",
     "barsHint": "Dicker Balken: Wert · dünner Balken: Nettoeinzahlungen",
-    "interest": "Geschätzte Zinsen",
-    "interestNet": "{{amount}} nach Sozialabgaben und Steuern",
+    "interest": "Geschätzte Nettozinsen",
+    "interestGross": "{{amount}} brutto",
     "otherCurrencies": "Nicht enthalten (andere Währungen): {{list}}",
     "priceWarnings": "Kursaktualisierung fehlgeschlagen: {{list}}",
     "recomputing": "Zahlen werden neu berechnet…",
@@ -277,7 +277,7 @@
     "newOperation": "Neue Buchung",
     "twrSinceOpening": "TWR seit Eröffnung",
     "xirr": "Geldgewichtete Rendite (XIRR)",
-    "estimatedInterest": "Geschätzte Zinsen",
+    "estimatedInterest": "Geschätzte Nettozinsen",
     "holderLabel": "Inhaber: {{name}}",
     "openedOn": "Eröffnet am {{date}}",
     "addPosition": "Position hinzufügen",
@@ -324,7 +324,7 @@
     "totalGain": "Gesamtgewinn",
     "withdrawalGain": "Gewinnanteil der Entnahmen",
     "withdrawalGainHint": "Anteilig zum Gewinn bei jeder Entnahme (Steuerregel der Lebensversicherung)",
-    "accrued": "Geschätzte Zinsen",
+    "accrued": "Geschätzte Nettozinsen", "accruedGross": "{{amount}} brutto · Abgaben und Steuern {{rate}}",
     "assetInfo": "Anlage",
     "openLink": "Anlageseite öffnen",
     "incomeAction": "Ertrag auf andere Position",
@@ -453,11 +453,8 @@
     "FORTNIGHT": "Halbmonatlich (regulierte Sparbücher)",
     "NONE": "Keine",
     "capitalisation": "Zinsgutschrift",
-    "socialCharges": "Sozialabgaben und Steuern (%)",
-    "socialChargesDefault": "Satz des Bereichs ({{rate}})",
     "ongoingCharges": "Laufende Kosten pro Jahr (%)",
     "ongoingChargesHint": "Verwaltungskosten des Fonds oder ETF (TER, z. B. 0,2). In vergangenen Kursen bereits enthalten; in den Projektionen von der Rendite abgezogen.",
-    "socialChargesHint": "Auf Zinsen. 0 für Livret A, LDDS und LEP; 31,4 mit der französischen Flat Tax. Leer: der Satz des Bereichs.",
     "YEAR_END": "Am 31. Dezember",
     "ANNIVERSARY": "Am Jahrestag",
     "lastPrice": "Letzter Kurs",
@@ -1211,5 +1208,6 @@
   },
   "reports": {
     "types": { "wealth": "Vermögensvergleich" }
-  }
+  },
+  "tax": {"kind": "Abgaben und Steuern auf Zinsen", "hint": "Wird von den geschätzten Zinsen abgezogen; der Bruttobetrag bleibt sichtbar.", "rate": "Satz (%)", "fromType": "Wie der Typ ({{rate}})", "fromWorkspace": "Satz des Arbeitsbereichs ({{rate}})", "exempt": "Steuerfrei (Livret A, LDDS, LEP)", "lifeInsurance": "Sozialabgaben, Euro-Fonds ({{rate}})", "homeSavings": "PEL, CEL ({{rate}})", "flatTax": "Flat tax ({{rate}})", "custom": "Anderer Satz", "short": "Abgaben {{rate}}"}
 }

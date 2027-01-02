@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Estimated interest shown net of tax** (migration V27): the dashboard, the account and position pages and the weekly e-mail now lead with the interest after tax and social charges, with the gross amount for information. The rate can be set on an asset type as well as on an asset (own rate, else the type's, else the workspace's), chosen from the French rates (exempt, 17.2 % social charges, 30 % PEL and CEL, 31.4 % flat tax) or typed. The predefined types get their rate: 0 for Livret A, LDDS, LEP and Livret Jeune, 30 % for PEL and CEL, 31.4 % for bank livrets and term deposits, 17.2 % for euro funds.
 - **Default workspace for server administrators**: an e-mail listed in `SERVER_ADMIN_EMAILS` that belongs to no workspace gets one of its own at sign-in, as its administrator, instead of the *No workspace yet* page. Until now only the first administrator of an empty server did. Existing workspaces and their members do not change. [#79](https://github.com/hc-soft/openfinance360/pull/79)
 
 ## [0.3.0] - 2026-12-24

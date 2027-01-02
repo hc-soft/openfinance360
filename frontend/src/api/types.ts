@@ -206,6 +206,8 @@ export interface AssetType {
   assetTypeId: number; name: string; assetClassId: number; assetClassCode: string; kind: ProjectionKind
   growth: ScenarioRates; yield: ScenarioRates; comment: string | null; rates: ProjectionRate[]
   assets: { assetId: number; name: string; code: string }[]
+  /** Tax and social charges on interest (0.314 = 31.4 %); null = the workspace rate. */
+  socialChargesRate: Dec | null
 }
 export type Frequency = 'MONTHLY' | 'QUARTERLY' | 'SEMIANNUAL' | 'YEARLY'
 /** A DCA simulation of the Projections page: a yearly amount on an asset class or an asset. */

@@ -145,8 +145,8 @@ export default function AccountDetail() {
         <div><p className="k">{t('accounts.twrSinceOpening')}</p><p className={`v num ${tone(f.twr)}`}>{app.fmt.pct(f.twr)}</p><p className="s muted num">{t('accounts.xirr')} {app.fmt.pct(f.xirr)}</p></div>
         {sole && summary && <PositionExtraFigures position={sole} summary={summary} />}
         {num(f.accruedInterest) > 0 && (
-          <div><p className="k">{t('accounts.estimatedInterest')}</p><p className="v num">{app.fmt.money(f.accruedInterest, a.currency)}</p>
-            <p className="s muted num">{t('dash.interestNet', { amount: app.fmt.money(f.accruedInterestNet, a.currency) })}</p></div>
+          <div><p className="k">{t('accounts.estimatedInterest')}</p><p className="v num">{app.fmt.money(f.accruedInterestNet, a.currency)}</p>
+            <p className="s muted num">{t('dash.interestGross', { amount: app.fmt.money(f.accruedInterest, a.currency) })}</p></div>
         )}
       </section>
       )}
