@@ -80,8 +80,8 @@ export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView 
       </Figure>
       {num(s.estimatedInterest) > 0 && (
         <Figure id="interest" label={t('dash.interest')}>
-          <p className="v num">{fmt.money(s.estimatedInterest, s.currency)}</p>
-          <p className="s muted num">{t('dash.interestNet', { amount: fmt.money(s.estimatedInterestNet, s.currency) })}</p>
+          <p className="v num">{fmt.money(s.estimatedInterestNet, s.currency)}</p>
+          <p className="s muted num">{t('dash.interestGross', { amount: fmt.money(s.estimatedInterest, s.currency) })}</p>
         </Figure>
       )}
       <HiddenRows keys={figures.map((id) => rowKey('keyFigures', id))} />

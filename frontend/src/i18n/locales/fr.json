@@ -167,8 +167,8 @@
     "gainTitle": "Lignes · gain total",
     "current": "Situation actuelle",
     "barsHint": "Barre épaisse : valeur · barre fine : versements nets",
-    "interest": "Intérêts estimés",
-    "interestNet": "{{amount}} nets de prélèvements et d'impôt",
+    "interest": "Intérêts estimés nets",
+    "interestGross": "{{amount}} bruts",
     "otherCurrencies": "Non inclus (autres devises) : {{list}}",
     "priceWarnings": "Échec de mise à jour des cours : {{list}}",
     "recomputing": "Recalcul des chiffres en cours…",
@@ -277,7 +277,7 @@
     "newOperation": "Nouvelle opération",
     "twrSinceOpening": "TWR depuis l'ouverture",
     "xirr": "Rendement actuariel (XIRR)",
-    "estimatedInterest": "Intérêts estimés",
+    "estimatedInterest": "Intérêts estimés nets",
     "holderLabel": "Titulaire : {{name}}",
     "openedOn": "Ouvert le {{date}}",
     "addPosition": "Ajouter une ligne",
@@ -324,7 +324,7 @@
     "totalGain": "Gain total",
     "withdrawalGain": "Part de gain des retraits",
     "withdrawalGainHint": "Au prorata du gain à chaque retrait (règle fiscale de l'assurance vie)",
-    "accrued": "Intérêts estimés",
+    "accrued": "Intérêts estimés nets", "accruedGross": "{{amount}} bruts · prélèvements et impôt {{rate}}",
     "assetInfo": "Support",
     "openLink": "Ouvrir la page du support",
     "incomeAction": "Revenu vers une autre ligne",
@@ -453,11 +453,8 @@
     "FORTNIGHT": "Par quinzaine (livrets réglementés)",
     "NONE": "Aucun",
     "capitalisation": "Versement des intérêts",
-    "socialCharges": "Prélèvements et impôt (%)",
-    "socialChargesDefault": "Taux de l'espace ({{rate}})",
     "ongoingCharges": "Frais courants annuels (%)",
     "ongoingChargesHint": "Frais de gestion du fonds ou de l'ETF (TER, ex. 0,2). Déjà inclus dans les cours passés ; déduits du rendement dans les projections.",
-    "socialChargesHint": "Sur les intérêts. 0 pour Livret A, LDDS et LEP ; 31,4 avec la flat tax. Vide : le taux de l'espace.",
     "YEAR_END": "Au 31 décembre",
     "ANNIVERSARY": "À la date anniversaire",
     "lastPrice": "Dernier cours",
@@ -1211,5 +1208,6 @@
   },
   "reports": {
     "types": { "wealth": "Patrimoine comparé" }
-  }
+  },
+  "tax": {"kind": "Prélèvements et impôt sur les intérêts", "hint": "Déduits des intérêts estimés ; le brut reste affiché.", "rate": "Taux (%)", "fromType": "Comme le type ({{rate}})", "fromWorkspace": "Taux de l'espace ({{rate}})", "exempt": "Exonéré (Livret A, LDDS, LEP)", "lifeInsurance": "Prélèvements sociaux, fonds euros ({{rate}})", "homeSavings": "PEL, CEL ({{rate}})", "flatTax": "Flat tax ({{rate}})", "custom": "Autre taux", "short": "Prélèvements {{rate}}"}
 }

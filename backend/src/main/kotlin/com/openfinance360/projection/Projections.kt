@@ -86,6 +86,8 @@ data class AssetType(
     val comment: String?,
     val rates: List<ProjectionRate>,
     val assets: List<AssetRef>,
+    /** Tax and social charges withheld on interest (0.314 = 31.4 %); null = the workspace rate. An asset's own rate wins. */
+    val socialChargesRate: BigDecimal?,
 )
 
 data class AssetTypeRequest(
@@ -93,6 +95,7 @@ data class AssetTypeRequest(
     val assetClassId: Long,
     /** The assets that follow this type; null keeps the current ones. */
     val assetIds: List<Long>? = null,
+    val socialChargesRate: BigDecimal? = null,
 )
 
 /** Annualised price change over the available history (up to 30 years). */
@@ -259,7 +262,7 @@ class ProjectionService(
             )
         }.list().groupBy { it.ownerId }
 
-    private data class TypeRow(val id: Long, val name: String, val classId: Long, val classCode: String, val mode: ValuationMode, val values: Stored)
+    private data class TypeRow(val id: Long, val name: String, val classId: Long, val classCode: String, val mode: ValuationMode, val values: Stored, val socialChargesRate: BigDecimal?)
 
     private fun typeRows(workspaceId: Long): Map<Long, TypeRow> =
         jdbc.sql(
@@ -268,7 +271,7 @@ class ProjectionService(
         ).param(workspaceId).query { rs, _ ->
             TypeRow(
                 rs.getLong("asset_type_id"), rs.getString("name"), rs.getLong("asset_class_id"), rs.getString("class_code"),
-                ValuationMode.valueOf(rs.getString("mode") ?: "BALANCE"), storedOf(rs),
+                ValuationMode.valueOf(rs.getString("mode") ?: "BALANCE"), storedOf(rs), rs.getBigDecimal("social_charges_rate"),
             )
         }.list().associateBy { it.id }
 
@@ -370,7 +373,7 @@ class ProjectionService(
         return typeRows(ws.workspaceId).values.map { t ->
             AssetType(
                 t.id, t.name, t.classId, t.classCode, kindOf(t.mode), t.values.growth, t.values.yield, t.values.comment,
-                rates[t.id].orEmpty(), members[t.id].orEmpty().map { AssetRef(it.assetId, it.name, it.code) },
+                rates[t.id].orEmpty(), members[t.id].orEmpty().map { AssetRef(it.assetId, it.name, it.code) }, t.socialChargesRate,
             )
         }
     }
@@ -385,13 +388,16 @@ class ProjectionService(
         if (typeRows(ws.workspaceId).values.any { it.name.equals(name, ignoreCase = true) && it.id != id }) {
             throw BadRequestException("duplicate_name", "An asset type already has this name")
         }
+        req.socialChargesRate?.let {
+            if (it.signum() < 0 || it > BigDecimal.ONE) throw BadRequestException("invalid_social_charges_rate", "The social charges rate is between 0 and 1")
+        }
         val typeId = if (id == null) {
-            jdbc.sql("insert into asset_type (workspace_id, name, asset_class_id, created_by, updated_by) values (?, ?, ?, ?, ?) returning asset_type_id")
-                .args(ws.workspaceId, name, req.assetClassId, ws.actor, ws.actor).query(Long::class.java).single()
+            jdbc.sql("insert into asset_type (workspace_id, name, asset_class_id, social_charges_rate, created_by, updated_by) values (?, ?, ?, ?, ?, ?) returning asset_type_id")
+                .args(ws.workspaceId, name, req.assetClassId, req.socialChargesRate, ws.actor, ws.actor).query(Long::class.java).single()
         } else {
             typeRow(ws.workspaceId, id)
-            jdbc.sql("update asset_type set name = ?, asset_class_id = ?, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?")
-                .args(name, req.assetClassId, ws.actor, id, ws.workspaceId).update()
+            jdbc.sql("update asset_type set name = ?, asset_class_id = ?, social_charges_rate = ?, updated_at = now(), updated_by = ? where asset_type_id = ? and workspace_id = ?")
+                .args(name, req.assetClassId, req.socialChargesRate, ws.actor, id, ws.workspaceId).update()
             id
         }
         req.assetIds?.let { ids ->

@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Asset, AssetType, ScenarioRates } from '../api/types'
 import { ProjectionSettings } from '../components/ProjectionSettings'
+import { TaxRateField } from '../components/TaxRate'
 import { Confirm, ErrorBox, Field, FormActions, Loading, Modal } from '../components/Ui'
 import { useApp } from '../lib/app'
 import { today } from '../lib/format'
@@ -22,7 +23,7 @@ function TypeForm({ type, assumptions, onDone }: { type?: AssetType; assumptions
   const { t } = useTranslation()
   const assets = useGet<Asset[]>('/assets')
   const types = useGet<AssetType[]>('/asset-types')
-  const [f, setF] = useState({ name: type?.name ?? '', assetClassId: type?.assetClassId ?? app.lists.ASSET_CLASS?.[0]?.listValueId ?? 0, assetIds: type?.assets.map((a) => a.assetId) ?? [] })
+  const [f, setF] = useState({ name: type?.name ?? '', assetClassId: type?.assetClassId ?? app.lists.ASSET_CLASS?.[0]?.listValueId ?? 0, assetIds: type?.assets.map((a) => a.assetId) ?? [], socialChargesRate: type?.socialChargesRate ?? null })
   const save = useWrite(async () => {
     if (!type) return api<AssetType>('POST', '/asset-types', f)
     const saveAssumptions = assumptions?.current
@@ -44,6 +45,9 @@ function TypeForm({ type, assumptions, onDone }: { type?: AssetType; assumptions
           </select>
         </Field>
       </div>
+      {(!type || type.kind === 'RATE') && (
+        <TaxRateField value={f.socialChargesRate} disabled={!canEdit} onChange={(socialChargesRate) => setF({ ...f, socialChargesRate })} />
+      )}
       <fieldset className="scenario-row">
         <legend>{t('assetTypes.assets')}</legend>
         {candidates.length === 0 && <p className="small muted" style={{ margin: 0 }}>{t('assetTypes.noCandidates')}</p>}
@@ -115,6 +119,7 @@ export default function AssetTypes() {
                         ? (now ? `${app.fmt.pct(now.annualRate, false)} ${t('projection.today').toLowerCase()}` : g != null ? app.fmt.pct(g, false) : <span className="muted">{t('projection.defaults')}</span>)
                         : (g != null ? app.fmt.pct(g, true) : <span className="muted">{t('projection.defaults')}</span>)}
                       {y != null && Number(y) > 0 && <span className="sub">{t('projection.yieldShort', { rate: app.fmt.pct(y, false) })}</span>}
+                      {x.kind === 'RATE' && x.socialChargesRate != null && <span className="sub">{t('tax.short', { rate: app.fmt.number(Number(x.socialChargesRate) * 100, 1) + ' %' })}</span>}
                       {x.rates.length > 0 && <span className="sub">{t('assetTypes.ratesCount', { count: x.rates.length })}</span>}
                     </td>
                     <td className="left">{x.assets.length ? x.assets.map((a) => a.name).join(' · ') : <span className="muted">—</span>}</td>

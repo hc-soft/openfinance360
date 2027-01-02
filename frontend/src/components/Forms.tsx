@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Account, AccountWithFigures, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, PositionDetail, TrendMode } from '../api/types'
+import { TaxRateField } from './TaxRate'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
 import { TREND_MODES } from '../lib/trend'
@@ -245,6 +246,7 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
   const mode = value.valuationMode ?? (cls?.attributes.valuation_mode as string) ?? 'BALANCE'
   const set = (p: Partial<AssetDraft>) => onChange({ ...value, ...p })
   const types = useGet<AssetType[]>('/asset-types')
+  const type = types.data?.find((x) => x.assetTypeId === value.assetTypeId)
   return (
     <>
       <div className="row">
@@ -305,14 +307,8 @@ export function AssetFields({ value, onChange }: { value: AssetDraft; onChange: 
         </div>
       )}
       {mode !== 'MARKET_PRICE' && value.interestMethod !== 'NONE' && (
-        <div className="row">
-          <Field label={t('assets.socialCharges')} hint={t('assets.socialChargesHint')}>
-            <input type="number" step="any" min={0} max={100}
-              value={value.socialChargesRate == null ? '' : +(num(value.socialChargesRate) * 100).toFixed(4)}
-              placeholder={t('assets.socialChargesDefault', { rate: app.fmt.number(num(app.workspace?.socialChargesRate ?? 0.172) * 100, 1) + ' %' })}
-              onChange={(e) => set({ socialChargesRate: e.target.value === '' ? null : Number(e.target.value) / 100 })} />
-          </Field>
-        </div>
+        <TaxRateField value={value.socialChargesRate} fallback={type?.socialChargesRate} fromType={type?.socialChargesRate != null}
+          onChange={(socialChargesRate) => set({ socialChargesRate })} />
       )}
       <div className="row">
         <Field label={t('assets.family')}>

@@ -31,6 +31,11 @@ object AssetTypeCatalog {
         val comment: String,
         /** Other spellings of the same support: a workspace that has a type named so keeps it and gets no duplicate. */
         val aliases: List<String> = emptyList(),
+        /**
+         * Tax and social charges withheld on the interest, in %: 0 exempt, 31.4 flat tax, 30 home savings (PEL, CEL),
+         * 17.2 life insurance. Null: the workspace rate. Rates since the social security financing act for 2026.
+         */
+        val tax: Double? = null,
     )
 
     private fun d(s: String) = LocalDate.parse(s)
@@ -48,11 +53,13 @@ object AssetTypeCatalog {
             "Livret A", "SAVINGS", growth = pct(1.0, 1.25, 1.75, 2.5), rates = livretARates,
             comment = "Taux réglementé, revu le 1er février et le 1er août. Taux net (exonéré d'impôt et de prélèvements sociaux).",
             aliases = listOf("Livret-A", "Livret Bleu"),
+            tax = 0.0,
         ),
         Entry(
             "LDDS", "SAVINGS", growth = pct(1.0, 1.25, 1.75, 2.5), rates = livretARates,
             comment = "Livret de développement durable et solidaire : même taux que le Livret A. Taux net (exonéré).",
             aliases = listOf("LDD", "Livret de développement durable", "Livret de développement durable et solidaire"),
+            tax = 0.0,
         ),
         Entry(
             "LEP", "SAVINGS", growth = pct(1.5, 2.0, 2.5, 3.5),
@@ -62,26 +69,31 @@ object AssetTypeCatalog {
             ),
             comment = "Livret d'épargne populaire (sous conditions de revenus). Taux réglementé revu en février et en août. Taux net (exonéré).",
             aliases = listOf("Livret d'épargne populaire"),
+            tax = 0.0,
         ),
         Entry(
             "Livret Jeune", "SAVINGS", growth = pct(1.5, 2.0, 2.5, 3.0),
             comment = "12-25 ans. Taux libre fixé par la banque, au moins égal au Livret A : saisir le taux de la banque en taux daté. Net (exonéré).",
+            tax = 0.0,
         ),
         Entry(
             "CEL", "SAVINGS", growth = pct(0.75, 1.0, 1.25, 1.75), rates = listOf(Rate(d("2026-08-01"), 1.25)),
             comment = "Compte épargne logement : environ 2/3 du taux du Livret A, arrondi au quart de point. Intérêts soumis au prélèvement forfaitaire.",
             aliases = listOf("Compte épargne logement"),
+            tax = 30.0,
         ),
         Entry(
             "PEL", "SAVINGS", growth = pct(2.0, 2.0, 2.0, 2.0),
             comment = "Plan épargne logement : taux fixé à l'ouverture pour toute la durée du plan (2 % pour un PEL ouvert en 2026). " +
                 "Saisir le taux de sa génération de PEL en taux daté sur l'actif. Intérêts soumis au prélèvement forfaitaire.",
             aliases = listOf("Plan épargne logement"),
+            tax = 30.0,
         ),
         Entry(
             "Livret bancaire", "SAVINGS", growth = pct(0.5, 0.75, 1.0, 1.5),
             comment = "Livret fiscalisé (super livret) : taux libre de la banque, souvent bonifié quelques mois. Saisir les taux en taux datés.",
             aliases = listOf("Super livret", "Livret fiscalisé"),
+            tax = 31.4,
         ),
         Entry(
             "Compte courant", "CASH", growth = pct(0.0, 0.0, 0.0, 0.0),
@@ -91,6 +103,7 @@ object AssetTypeCatalog {
             "Compte à terme", "TERM_DEPOSIT", growth = pct(1.5, 2.0, 2.5, 3.0),
             comment = "Taux fixé à la souscription pour la durée du placement : le saisir en taux daté sur l'actif.",
             aliases = listOf("CAT", "DAT", "Dépôt à terme"),
+            tax = 31.4,
         ),
         // Life insurance.
         Entry(
@@ -98,6 +111,7 @@ object AssetTypeCatalog {
             comment = "Rendement moyen servi en 2025 : 2,6 % (ACPR, France Assureurs), avant prélèvements sociaux. " +
                 "Saisir le taux servi chaque année par l'assureur en taux daté.",
             aliases = listOf("Fonds euro", "Fonds en euros", "Fonds général"),
+            tax = 17.2,
         ),
         Entry(
             "Unités de compte diversifiées", "FUND", growth = pct(0.5, 2.0, 4.5, 6.5),
@@ -193,6 +207,19 @@ object AssetTypeCatalog {
         Normalizer.normalize(name, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase().replace(Regex("[^a-z0-9]"), "")
 
     private fun frac(v: Double?) = v?.let { BigDecimal.valueOf(it).movePointLeft(2) }
+
+    /**
+     * Gives the types of [workspaceId] named like a catalog entry its tax rate, unless they have one already.
+     * Apart from [seed], which also runs in a migration older than the column.
+     */
+    fun applyTaxRates(jdbc: JdbcClient, workspaceId: Long) {
+        val rates = entries.filter { it.tax != null }.flatMap { e -> (listOf(e.name) + e.aliases).map { key(it) to frac(e.tax) } }.toMap()
+        jdbc.sql("select asset_type_id, name from asset_type where workspace_id = ? and social_charges_rate is null")
+            .param(workspaceId).query { rs, _ -> rs.getLong(1) to rs.getString(2) }.list()
+            .forEach { (id, name) ->
+                rates[key(name!!)]?.let { jdbc.sql("update asset_type set social_charges_rate = ? where asset_type_id = ?").args(it, id).update() }
+            }
+    }
 
     /**
      * Adds to [workspaceId] the catalog types it does not have yet, by name or alias; an existing type, its values

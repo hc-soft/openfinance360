@@ -167,8 +167,8 @@
     "gainTitle": "Posiciones · ganancia total",
     "current": "Situación actual",
     "barsHint": "Barra gruesa: valor · barra fina: aportaciones netas",
-    "interest": "Intereses estimados",
-    "interestNet": "{{amount}} netos de cargas sociales e impuestos",
+    "interest": "Intereses estimados netos",
+    "interestGross": "{{amount}} brutos",
     "otherCurrencies": "No incluido (otras divisas): {{list}}",
     "priceWarnings": "Error al actualizar cotizaciones: {{list}}",
     "recomputing": "Recalculando las cifras…",
@@ -277,7 +277,7 @@
     "newOperation": "Nueva operación",
     "twrSinceOpening": "TWR desde la apertura",
     "xirr": "Rentabilidad ponderada por capital (TIR)",
-    "estimatedInterest": "Intereses estimados",
+    "estimatedInterest": "Intereses estimados netos",
     "holderLabel": "Titular: {{name}}",
     "openedOn": "Abierta el {{date}}",
     "addPosition": "Añadir una posición",
@@ -324,7 +324,7 @@
     "totalGain": "Ganancia total",
     "withdrawalGain": "Parte de ganancia de los reembolsos",
     "withdrawalGainHint": "Proporcional a la ganancia en cada reembolso (regla fiscal del seguro de vida)",
-    "accrued": "Intereses estimados",
+    "accrued": "Intereses estimados netos", "accruedGross": "{{amount}} brutos · cargas e impuestos {{rate}}",
     "assetInfo": "Activo",
     "openLink": "Abrir la página del activo",
     "incomeAction": "Rendimiento a otra posición",
@@ -453,11 +453,8 @@
     "FORTNIGHT": "Por quincena (ahorro regulado)",
     "NONE": "Ninguno",
     "capitalisation": "Abono de intereses",
-    "socialCharges": "Cargas sociales e impuestos (%)",
-    "socialChargesDefault": "Tipo del espacio ({{rate}})",
     "ongoingCharges": "Gastos corrientes anuales (%)",
     "ongoingChargesHint": "Comisión de gestión del fondo o ETF (TER, p. ej. 0,2). Ya incluida en los precios pasados; se descuenta del rendimiento en las proyecciones.",
-    "socialChargesHint": "Sobre los intereses. 0 para Livret A, LDDS y LEP; 31,4 con la flat tax francesa. Vacío: el tipo del espacio.",
     "YEAR_END": "El 31 de diciembre",
     "ANNIVERSARY": "En el aniversario",
     "lastPrice": "Último precio",
@@ -1211,5 +1208,6 @@
   },
   "reports": {
     "types": { "wealth": "Patrimonio comparado" }
-  }
+  },
+  "tax": {"kind": "Cargas sociales e impuestos sobre los intereses", "hint": "Se descuentan de los intereses estimados; el importe bruto sigue visible.", "rate": "Tipo (%)", "fromType": "Como el tipo ({{rate}})", "fromWorkspace": "Tipo del espacio ({{rate}})", "exempt": "Exento (Livret A, LDDS, LEP)", "lifeInsurance": "Cargas sociales, fondos en euros ({{rate}})", "homeSavings": "PEL, CEL ({{rate}})", "flatTax": "Flat tax ({{rate}})", "custom": "Otro tipo", "short": "Impuestos {{rate}}"}
 }
