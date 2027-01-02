@@ -60,13 +60,13 @@ export default function Dashboard() {
     <>
       <header className="page-head">
         <div>
-          <p className="crumb">{now.replace(/^./, (c) => c.toUpperCase())}</p>
+          <p className="crumb">{app.endDate ? t('dash.situationAt', { date: app.fmt.date(app.endDate) }) : now.replace(/^./, (c) => c.toUpperCase())}</p>
           <h1>{t('dash.title')}</h1>
           <DashboardPicker dashboards={choice.dashboards} current={custom} onSelect={choice.select}>
             <HidingPicker blocks={blocks} hiding={hiding} />
           </DashboardPicker>
         </div>
-        <PeriodBar>
+        <PeriodBar withEndDate>
           <SelectionFilter accounts={accounts} positions={positions} onChange={(a, p) => { setAccounts(a); setPositions(p) }} />
           <CategoryFilter value={tags} onChange={setTags} />
         </PeriodBar>

@@ -82,7 +82,7 @@ export const DEFAULT_BLOCKS = ['keyFigures', 'valueChart', 'gainByClass', 'gains
 export function useDashboardBlocks(d: GlobalDashboard | undefined, view: WealthView, ids: string[]): DashboardBlock[] {
   const { t } = useTranslation()
   const app = useApp()
-  const period = usePeriodLabel()
+  const period = usePeriodLabel(true)
   if (!d) return []
   const nw = view === 'FINANCIAL' ? undefined : d.netWorth
   const positions = d.positions.map((p) => ({ id: p.positionId, label: `${p.accountName} › ${p.assetName}` }))

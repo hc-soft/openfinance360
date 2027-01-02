@@ -209,5 +209,5 @@ class ReportController(private val reports: ReportService) {
         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) to: LocalDate,
         @RequestParam(defaultValue = "NET") view: ReportView,
         @RequestParam(defaultValue = "account") group: String,
-    ) = reports.report(ws, p.scope().copy(from = null), from, to, view, group)
+    ) = reports.report(ws, p.scope().copy(from = null, to = null), from, to, view, group)
 }

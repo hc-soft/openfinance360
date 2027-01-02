@@ -15,6 +15,9 @@ interface AppState {
   setPeriod: (p: PeriodCode | 'custom') => void
   customFrom: string
   setCustomFrom: (d: string) => void
+  /** Date the dashboards stop at; empty = today. */
+  endDate: string
+  setEndDate: (d: string) => void
   hidden: boolean
   setHidden: (h: boolean) => void
   fmt: Fmt
@@ -47,6 +50,7 @@ export function AppProvider({ me, children, onMeChange }: { me: Me; children: Re
   setWorkspace(workspaceId)
   const [period, setPeriodState] = useState<PeriodCode | 'custom'>(stored('of360.period', 'YTD'))
   const [customFrom, setCustomFrom] = useState<string>(stored('of360.from', `${new Date().getFullYear()}-01-01`))
+  const [endDate, setEndDateState] = useState<string>(stored('of360.to', ''))
   const [hidden, setHiddenState] = useState(localStorage.getItem('of360.hidden') === '1')
 
   useEffect(() => {
@@ -89,6 +93,11 @@ export function AppProvider({ me, children, onMeChange }: { me: Me; children: Re
         localStorage.setItem('of360.from', d)
         setCustomFrom(d)
       },
+      endDate,
+      setEndDate: (d) => {
+        localStorage.setItem('of360.to', d)
+        setEndDateState(d)
+      },
       hidden,
       setHidden: (h) => {
         localStorage.setItem('of360.hidden', h ? '1' : '0')
@@ -102,7 +111,7 @@ export function AppProvider({ me, children, onMeChange }: { me: Me; children: Re
       canWrite: (accountId) => permissions.data?.accounts[accountId] === 'WRITE',
       refreshMe: onMeChange,
     }
-  }, [me, workspaceId, workspace.data, permissions.data, period, customFrom, hidden, lists.data, i18n.language, qc, onMeChange])
+  }, [me, workspaceId, workspace.data, permissions.data, period, customFrom, endDate, hidden, lists.data, i18n.language, qc, onMeChange])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
@@ -114,6 +123,7 @@ export function scopeQuery(app: AppState, extra: Record<string, string | number[
     p.set('period', 'ALL')
     p.set('from', app.customFrom)
   } else p.set('period', app.period)
+  if (app.endDate) p.set('to', app.endDate)
   for (const [k, v] of Object.entries(extra)) {
     if (v == null) continue
     if (Array.isArray(v)) {

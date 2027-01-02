@@ -111,15 +111,15 @@ class Figures(private val jdbc: JdbcClient) {
         Returns.onAverageBalance(gain, series.map { Returns.balanceAtWork(it.value, it.dailyGain, it.flow) })
 
     /** Total gain ÷ average balance since the first operation, per position. */
-    fun totalGainPcts(workspaceId: Long, latest: Collection<PositionFigures>): Map<Long, BigDecimal> {
+    fun totalGainPcts(workspaceId: Long, latest: Collection<PositionFigures>, asOf: LocalDate? = null): Map<Long, BigDecimal> {
         if (latest.isEmpty()) return emptyMap()
         // Same daily balance as Returns.balanceAtWork, averaged by the database: the whole history of every position is read.
         val averages = jdbc.sql(
             """select position_id, avg(balance) average from (
                  select position_id, value - daily_gain - least(net_deposits, 0) balance
-                 from daily_position_value where workspace_id = ? and position_id = any(?)) d
+                 from daily_position_value where workspace_id = ? and position_id = any(?) and (?::date is null or value_date <= ?)) d
                where balance >= ? group by position_id""",
-        ).args(workspaceId, latest.map { it.positionId }.toTypedArray(), Returns.EMPTY)
+        ).args(workspaceId, latest.map { it.positionId }.toTypedArray(), asOf, asOf, Returns.EMPTY)
             .query { rs, _ -> rs.getLong("position_id") to rs.getBigDecimal("average") }.list().toMap()
         return latest.mapNotNull { f -> averages[f.positionId]?.let { f.positionId to f.totalGain.divide(it, mc) } }.toMap()
     }
