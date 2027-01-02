@@ -44,7 +44,7 @@ function Figure({ id, label, children }: { id: string; label: string; children: 
 export function KeyFigures({ d, view }: { d: GlobalDashboard; view?: WealthView }) {
   const { t } = useTranslation()
   const { fmt } = useApp()
-  const period = usePeriodLabel()
+  const period = usePeriodLabel(true)
   const s = d.summary
   const v = shownView(d, view)
   const nw = d.netWorth
@@ -174,7 +174,7 @@ export function GainsStrip({ d }: { d: GlobalDashboard }) {
 export function GainByClassCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const app = useApp()
-  const period = usePeriodLabel()
+  const period = usePeriodLabel(true)
   const labelOf = (k: string) => app.label(app.byCode('ASSET_CLASS', k)) || k
   return (
     <ChartZoom>
@@ -290,12 +290,20 @@ export function CategoryAllocationCard({ d }: { d: GlobalDashboard }) {
   )
 }
 
+/** What the per-position cards show: today's situation, or the one at the end date. */
+function useSituationLabel() {
+  const app = useApp()
+  const { t } = useTranslation()
+  return app.endDate ? t('dash.situationAt', { date: app.fmt.date(app.endDate) }) : t('dash.current')
+}
+
 export function PositionsValueCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
   const nav = useNavigate()
+  const situation = useSituationLabel()
   return (
     <section className="card wide">
-      <div className="card-head"><h2>{t('dash.positionsTitle')}</h2><div className="card-tools"><span className="small muted">{t('dash.current')}</span><HideButton id="positionsValue" label={t('dash.positionsTitle')} /></div></div>
+      <div className="card-head"><h2>{t('dash.positionsTitle')}</h2><div className="card-tools"><span className="small muted">{situation}</span><HideButton id="positionsValue" label={t('dash.positionsTitle')} /></div></div>
       <PositionBars block="positionsValue" lines={d.positions} onOpen={(id) => nav(`/positions/${id}`)} />
       <HiddenRows keys={d.positions.map((p) => rowKey('positionsValue', p.positionId))} />
       <p className="small muted" style={{ margin: '14px 0 0' }}>{t('dash.barsHint')}</p>
@@ -305,9 +313,10 @@ export function PositionsValueCard({ d }: { d: GlobalDashboard }) {
 
 export function PositionsGainCard({ d }: { d: GlobalDashboard }) {
   const { t } = useTranslation()
+  const situation = useSituationLabel()
   return (
     <section className="card wide">
-      <div className="card-head"><h2>{t('dash.gainTitle')}</h2><div className="card-tools"><span className="small muted">{t('dash.current')}</span><HideButton id="positionsGain" label={t('dash.gainTitle')} /></div></div>
+      <div className="card-head"><h2>{t('dash.gainTitle')}</h2><div className="card-tools"><span className="small muted">{situation}</span><HideButton id="positionsGain" label={t('dash.gainTitle')} /></div></div>
       <GainBars block="positionsGain" lines={d.positions} />
       <HiddenRows keys={d.positions.map((p) => rowKey('positionsGain', p.positionId))} />
     </section>

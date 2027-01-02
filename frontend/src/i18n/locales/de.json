@@ -113,6 +113,9 @@
     "10Y": "10J",
     "ALL": "Alles",
     "custom": "Seit…",
+    "endDate": "Enddatum", 
+    "today": "Heute", 
+    "until": "bis {{date}}", 
     "long": {
       "1D": "1 Tag",
       "1W": "1 Woche",
@@ -147,6 +150,7 @@
   "dash": {
     "title": "Übersicht",
     "asOf": "{{date}}",
+    "situationAt": "Stand {{date}}",
     "totalValue": "Gesamtwert",
     "totalShort": "Gesamt",
     "netDeposits": "Nettoeinzahlungen",

@@ -113,6 +113,9 @@
     "10Y": "10A",
     "ALL": "Tout",
     "custom": "Depuis…",
+    "endDate": "Date de fin", 
+    "today": "Aujourd'hui", 
+    "until": "au {{date}}", 
     "long": {
       "1D": "1 jour",
       "1W": "1 semaine",
@@ -147,6 +150,7 @@
   "dash": {
     "title": "Tableau de bord",
     "asOf": "{{date}}",
+    "situationAt": "Situation au {{date}}",
     "totalValue": "Valeur totale",
     "totalShort": "Total",
     "netDeposits": "Versements nets",

@@ -25,6 +25,8 @@ data class Scope(
     val from: LocalDate? = null,
     /** Category values: a position must match one of the chosen values of each dimension concerned. */
     val tagIds: Set<Long> = emptySet(),
+    /** Figures as they stood at the end of this day; null or a later date = today. */
+    val to: LocalDate? = null,
 )
 
 data class Summary(
@@ -127,23 +129,26 @@ class DashboardService(
 
     private fun inCurrency(ws: Ws, s: Scope) = selected(ws, s).filter { it.currency == currency(ws, s) }
 
-    private fun start(ws: Ws, s: Scope): LocalDate? = s.from?.minusDays(1) ?: Period.of(s.period).start(history.today(ws.workspaceId))
+    /** Last day of the figures: the scope's end date, never later than today. */
+    fun end(ws: Ws, s: Scope): LocalDate = history.today(ws.workspaceId).let { today -> s.to?.let { minOf(it, today) } ?: today }
+
+    private fun start(ws: Ws, s: Scope): LocalDate? = s.from?.minusDays(1) ?: Period.of(s.period).start(end(ws, s))
 
     fun summary(ws: Ws, s: Scope): Summary {
         val all = selected(ws, s)
         val cur = currency(ws, s)
         val ps = all.filter { it.currency == cur }
         val ids = ps.map { it.positionId }
-        val series = figures.totals(ws.workspaceId, ids, null, null)
+        val end = end(ws, s)
+        val series = figures.totals(ws.workspaceId, ids, null, end)
         val last = series.lastOrNull()
-        val today = history.today(ws.workspaceId)
-        val latest = figures.latest(ws.workspaceId, ids)
+        val latest = figures.latest(ws.workspaceId, ids, end)
         val accrued = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.accruedInterest }
         val value = last?.value ?: BigDecimal.ZERO
         val deposits = last?.cumulativeNetDeposits ?: BigDecimal.ZERO
         val gain = value - deposits
         return Summary(
-            asOf = last?.date ?: today,
+            asOf = last?.date ?: end,
             currency = cur,
             periodStart = start(ws, s),
             value = value,
@@ -151,7 +156,7 @@ class DashboardService(
             totalGain = gain,
             totalGainPct = figures.returnOnAverage(gain, series),
             periodGain = figures.periodGain(series, start(ws, s)),
-            gainsByPeriod = Period.entries.associate { it.code to figures.periodGain(series, it.start(today)) },
+            gainsByPeriod = Period.entries.associate { it.code to figures.periodGain(series, it.start(end)) },
             estimatedInterest = accrued,
             estimatedInterestNet = netAccruedInterest(ps, latest),
             otherCurrencies = all.map { it.currency }.filter { it != cur }.distinct().sorted(),
@@ -164,7 +169,7 @@ class DashboardService(
     fun series(ws: Ws, s: Scope): List<SeriesPoint> {
         val ids = inCurrency(ws, s).map { it.positionId }
         val start = start(ws, s)
-        val rows = figures.totals(ws.workspaceId, ids, start, null)
+        val rows = figures.totals(ws.workspaceId, ids, start, end(ws, s))
         return downsample(rows).map { SeriesPoint(it.date, it.value, it.cumulativeNetDeposits, it.cumulativeGain) }
     }
 
@@ -178,7 +183,7 @@ class DashboardService(
     fun gainBy(ws: Ws, s: Scope, group: (Position) -> String): List<GroupSeries> {
         val start = start(ws, s)
         val groups = inCurrency(ws, s).associate { it.positionId to group(it) }
-        return figures.totalsBy(ws.workspaceId, groups, start, null).map { (key, rows) ->
+        return figures.totalsBy(ws.workspaceId, groups, start, end(ws, s)).map { (key, rows) ->
             var acc = BigDecimal.ZERO
             val pts = rows.filter { start == null || it.date.isAfter(start) }.map { acc += it.dailyGain; it.date to acc }
             GroupSeries(key, null, downsample(pts))
@@ -188,18 +193,26 @@ class DashboardService(
     fun valueBy(ws: Ws, s: Scope, group: (Position) -> String): List<GroupSeries> {
         val start = start(ws, s)
         val groups = inCurrency(ws, s).associate { it.positionId to group(it) }
-        return figures.totalsBy(ws.workspaceId, groups, start, null).map { (key, rows) ->
+        return figures.totalsBy(ws.workspaceId, groups, start, end(ws, s)).map { (key, rows) ->
             GroupSeries(key, null, downsample(rows.map { it.date to it.value }))
         }
     }
 
-    /** Current situation per position (not filtered by period). */
+    /** Situation per position at the end date (not filtered by period). */
     fun positionLines(ws: Ws, s: Scope, includeClosed: Boolean = false): List<PositionLine> {
         val ps = inCurrency(ws, s)
-        val latest = figures.latest(ws.workspaceId, ps.map { it.positionId })
-        val returns = figures.totalGainPcts(ws.workspaceId, latest.values)
+        val end = end(ws, s)
+        val past = end.isBefore(history.today(ws.workspaceId))
+        val latest = figures.latest(ws.workspaceId, ps.map { it.positionId }, end)
+        val returns = figures.totalGainPcts(ws.workspaceId, latest.values, end)
         val total = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.value }
-        return ps.filter { includeClosed || !it.closed }.map { p ->
+        // "Closed" is today's state: on a past date, a position shows if it existed then and was not closed and empty.
+        fun shown(p: Position): Boolean {
+            if (!past) return includeClosed || !p.closed
+            val f = latest[p.positionId] ?: return false
+            return includeClosed || !p.closed || f.value.signum() != 0
+        }
+        return ps.filter(::shown).map { p ->
             val f = latest[p.positionId]
             val v = f?.value ?: BigDecimal.ZERO
             PositionLine(
@@ -230,18 +243,21 @@ class DashboardService(
     /** Detailed dashboard table: one row per asset, grouping the same asset held in several accounts. */
     fun assetRows(ws: Ws, s: Scope): List<AssetRow> {
         val ps = inCurrency(ws, s)
-        val today = history.today(ws.workspaceId)
-        val latest = figures.latest(ws.workspaceId, ps.map { it.positionId })
+        val end = end(ws, s)
+        val past = end.isBefore(history.today(ws.workspaceId))
+        val latest = figures.latest(ws.workspaceId, ps.map { it.positionId }, end)
         val total = latest.values.fold(BigDecimal.ZERO) { a, f -> a + f.value }
-        return ps.groupBy { it.assetId }.map { (assetId, group) ->
+        // On a past date, the assets not held yet are left out.
+        val held = if (past) ps.filter { it.positionId in latest } else ps
+        return held.groupBy { it.assetId }.map { (assetId, group) ->
             val ids = group.map { it.positionId }
-            val series = figures.totals(ws.workspaceId, ids, null, null)
+            val series = figures.totals(ws.workspaceId, ids, null, end)
             val v = ids.mapNotNull { latest[it]?.value }.fold(BigDecimal.ZERO, BigDecimal::add)
             val d = ids.mapNotNull { latest[it]?.netDeposits }.fold(BigDecimal.ZERO, BigDecimal::add)
             AssetRow(
                 assetId, group.first().assetName, group.first().assetCode, group.first().familyId, ids, v,
                 if (total.signum() > 0) v.divide(total, mc) else null, d,
-                Period.entries.associate { it.code to figures.periodGain(series, it.start(today)) },
+                Period.entries.associate { it.code to figures.periodGain(series, it.start(end)) },
                 v - d, figures.returnOnAverage(v - d, series), figures.twr(series, start(ws, s)),
             )
         }.sortedByDescending { it.value }

@@ -20,7 +20,7 @@ const COLUMNS = ['value', 'weight', 'netDeposits', ...TABLE_PERIODS, 'totalGain'
 export default function Detailed() {
   const app = useApp()
   const { t } = useTranslation()
-  const period = usePeriodLabel()
+  const period = usePeriodLabel(true)
   const [assets, setAssets] = useState<number[]>([])
   const [families, setFamilies] = useState<number[]>([])
   const [tags, setTags] = useState<number[]>([])
@@ -41,7 +41,7 @@ export default function Detailed() {
     <>
       <header className="page-head">
         <h1>{t('dash.detailedTitle')}</h1>
-        <PeriodBar>
+        <PeriodBar withEndDate>
           <MultiSelect label={sel ? t('filter.nAccounts', { count: sel }) : t('filter.allAssets')} options={[...famOpts, ...assetOpts]}
             value={[...families.map((f) => -f), ...assets]}
             onChange={(v) => { setFamilies(v.filter((x) => x < 0).map((x) => -x)); setAssets(v.filter((x) => x > 0)) }} />

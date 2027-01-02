@@ -113,6 +113,9 @@
     "10Y": "10A",
     "ALL": "Todo",
     "custom": "Desde…",
+    "endDate": "Fecha final", 
+    "today": "Hoy", 
+    "until": "hasta el {{date}}", 
     "long": {
       "1D": "1 día",
       "1W": "1 semana",
@@ -147,6 +150,7 @@
   "dash": {
     "title": "Panel",
     "asOf": "{{date}}",
+    "situationAt": "Situación a {{date}}",
     "totalValue": "Valor total",
     "totalShort": "Total",
     "netDeposits": "Aportaciones netas",

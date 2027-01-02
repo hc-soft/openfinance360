@@ -24,6 +24,8 @@ import java.time.LocalDate
 class ScopeParams {
     var period: String? = null
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) var from: LocalDate? = null
+    /** End date of the figures; today when absent or later. */
+    @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) var to: LocalDate? = null
     var currency: String? = null
     var accounts: List<Long>? = null
     var positions: List<Long>? = null
@@ -35,7 +37,7 @@ class ScopeParams {
 
     fun scope() = Scope(
         currency, accounts.orEmpty().toSet(), positions.orEmpty().toSet(), holders.orEmpty().toSet(), classes.orEmpty().toSet(),
-        families.orEmpty().toSet(), assets.orEmpty().toSet(), period, from, tags.orEmpty().toSet(),
+        families.orEmpty().toSet(), assets.orEmpty().toSet(), period, from, tags.orEmpty().toSet(), to,
     )
 }
 

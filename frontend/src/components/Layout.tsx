@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { api, logout } from '../api/client'
@@ -130,8 +130,35 @@ export function AppVersion() {
   )
 }
 
+const DATE_STYLE = { minHeight: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 8px', background: 'var(--surface)' }
+
+/** End date of the dashboards, today unless one is picked; kept until the user returns to today. */
+function EndDate() {
+  const app = useApp()
+  const { t } = useTranslation()
+  // What is being typed: a year typed digit by digit must not reach the server before it is complete.
+  const [draft, setDraft] = useState(app.endDate)
+  useEffect(() => setDraft(app.endDate), [app.endDate])
+  // The browser's own day: toISOString() would give yesterday just after midnight.
+  const now = new Date().toLocaleDateString('en-CA')
+  const pick = (v: string) => {
+    setDraft(v)
+    if (v === '') app.setEndDate('')
+    else if (v >= '1900-01-01') app.setEndDate(v < now ? v : '')
+  }
+  return (
+    <>
+      <label className="end-date small muted">
+        {t('period.endDate')}
+        <input type="date" value={draft || now} max={now} onChange={(e) => pick(e.target.value)} onBlur={() => setDraft(app.endDate)} style={DATE_STYLE} />
+      </label>
+      {app.endDate && <Button icon="refresh" small type="button" onClick={() => pick('')}>{t('period.today')}</Button>}
+    </>
+  )
+}
+
 /** Global period selector and privacy toggle (top bar of dashboards and lists). */
-export function PeriodBar({ children }: { children?: ReactNode }) {
+export function PeriodBar({ children, withEndDate }: { children?: ReactNode; withEndDate?: boolean }) {
   const app = useApp()
   const { t } = useTranslation()
   return (
@@ -144,8 +171,9 @@ export function PeriodBar({ children }: { children?: ReactNode }) {
       </div>
       {app.period === 'custom' && (
         <input type="date" aria-label={t('period.custom')} value={app.customFrom} onChange={(e) => app.setCustomFrom(e.target.value)}
-          style={{ minHeight: 36, border: '1px solid var(--line)', borderRadius: 8, padding: '0 8px', background: 'var(--surface)' }} />
+          style={DATE_STYLE} />
       )}
+      {withEndDate && <EndDate />}
       {children}
       <PrivacyToggle />
     </div>
@@ -163,8 +191,10 @@ export function PrivacyToggle() {
   )
 }
 
-export function usePeriodLabel() {
+/** [toEndDate]: on a dashboard, whose period stops at the chosen end date. */
+export function usePeriodLabel(toEndDate?: boolean) {
   const app = useApp()
   const { t } = useTranslation()
-  return app.period === 'custom' ? t('period.long.custom', { date: app.fmt.date(app.customFrom) }) : t(`period.long.${app.period}`)
+  const label = app.period === 'custom' ? t('period.long.custom', { date: app.fmt.date(app.customFrom) }) : t(`period.long.${app.period}`)
+  return toEndDate && app.endDate ? `${label} ${t('period.until', { date: app.fmt.date(app.endDate) })}` : label
 }

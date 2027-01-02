@@ -92,6 +92,7 @@ class NetWorthService(
 
         val today = history.today(ws.workspaceId)
         val onDate = HoldingsHistory(held, today, lines.associate { it.positionId to it.value })
+        val end = dashboards.end(ws, s)
 
         // Positions standing for a property: their value moves from financial to real estate.
         val visible = lines.map { it.positionId }.toSet()
@@ -106,8 +107,9 @@ class NetWorthService(
 
         val financialLines = lines.filter { it.positionId !in replaced }
         val financial = summary.value - lines.filter { it.positionId in replaced }.fold(BigDecimal.ZERO) { a, l -> a + l.value }
-        val properties = onDate.properties(today).sortedByDescending { it.value }
-        val loans = onDate.loans(today).filter { it.value.signum() > 0 }.sortedByDescending { it.value }
+        // A property bought after the end date is not listed.
+        val properties = onDate.properties(end).filter { end == today || it.value.signum() != 0 }.sortedByDescending { it.value }
+        val loans = onDate.loans(end).filter { it.value.signum() > 0 }.sortedByDescending { it.value }
         val re = properties.fold(BigDecimal.ZERO) { a, i -> a + i.value }
         val debt = loans.fold(BigDecimal.ZERO) { a, i -> a + i.value }
         val gross = financial + re
