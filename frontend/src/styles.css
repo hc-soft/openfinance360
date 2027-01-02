@@ -431,6 +431,8 @@ fieldset.readonly input[readonly] { background: var(--bg); color: var(--muted, i
 .combo-panel .combo-empty { color: var(--muted); cursor: default; }
 .next-operation { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .next-operation kbd { margin-left: 6px; font: inherit; font-size: 11px; color: var(--muted); }
+.spread-line { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px; }
+.spread-line .sub { display: block; }
 .split-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 @media (max-width: 640px) {
   .split-line { grid-template-columns: minmax(0, 1fr) 96px auto; }

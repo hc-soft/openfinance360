@@ -37,6 +37,11 @@ class OperationController(private val operations: OperationService) {
     @ResponseStatus(HttpStatus.CREATED)
     fun create(ws: Ws, @RequestBody req: OperationRequest) = operations.create(ws, req)
 
+    /** Several operations at once (a fee spread over holdings). Atomic. */
+    @PostMapping("/batch")
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createAll(ws: Ws, @RequestBody req: BatchRequest) = operations.createAll(ws, req)
+
     /** One action, two linked operations (arbitrage or move between accounts). Atomic. */
     @PostMapping("/transfer")
     @ResponseStatus(HttpStatus.CREATED)

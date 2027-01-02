@@ -17,7 +17,7 @@ const categories = [food, cat(2, 'Courses', food), home, cat(4, 'Électricité',
 const api = vi.hoisted(() => vi.fn())
 vi.mock('../api/client', async (original) => ({ ...(await original<object>()), api, currentWorkspace: () => 1 }))
 vi.mock('../lib/app', () => {
-  const types = [{ listValueId: 10, code: 'DEPOSIT', active: true }, { listValueId: 11, code: 'WITHDRAWAL', active: true }]
+  const types = [{ listValueId: 10, code: 'DEPOSIT', active: true }, { listValueId: 11, code: 'WITHDRAWAL', active: true }, { listValueId: 12, code: 'FEE', active: true }]
   return { useApp: () => ({ lists: { OPERATION_TYPE: types }, label: (v: { code: string }) => v.code, fmt: makeFmt('en', 'EUR', false) }) }
 })
 
@@ -118,5 +118,35 @@ describe('units sold', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('244 TTE')
     await user.click(screen.getByRole('button', { name: /In/ }))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+})
+
+describe('a fee spread over the holdings of a contract', () => {
+  const holding = (positionId: number, assetName: string, valuationMode = 'MARKET_PRICE') =>
+    ({ positionId, accountId: 3, accountName: 'Vie', assetName, assetCode: assetName, valuationMode, currency: 'EUR', closed: false }) as Position
+  const held = [holding(1, 'Fonds euros', 'BALANCE'), holding(2, 'Stoxx'), holding(4, 'World')]
+  const summaries: Record<string, object> = { 1: { value: 69000, price: null }, 2: { value: 4128, price: 163.38 }, 4: { value: 5200, price: 435.33 } }
+
+  it('records one operation per unit of account, with the units removed', async () => {
+    api.mockImplementation(async (method: string, path: string) => {
+      if (method !== 'GET') return []
+      const position = /^\/positions\/(\d+)\?asOf=/.exec(path)
+      if (position) return { summary: summaries[position[1]] }
+      if (path === '/accounts/3') return { account: { managementFeeRate: 0.0075 } }
+      return []
+    })
+    const onDone = vi.fn()
+    render(<QueryClientProvider client={new QueryClient()}><OperationForm positions={held} positionId={2} onDone={onDone} /></QueryClientProvider>)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Type'), 'FEE')
+    await user.click(screen.getByRole('checkbox', { name: 'Spread over the holdings of the account' }))
+    await user.click(await screen.findByRole('button', { name: 'Compute the quarter' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    const [body] = posted() as { operations: object[] }[]
+    expect(body.operations).toMatchObject([
+      { positionId: 2, operationTypeId: 12, amount: -7.74, quantity: -0.0474, unitPrice: 163.38 },
+      { positionId: 4, operationTypeId: 12, amount: -9.75, quantity: -0.0224, unitPrice: 435.33 },
+    ])
   })
 })

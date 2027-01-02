@@ -1,13 +1,15 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { api } from '../api/client'
+import { ApiError, api } from '../api/client'
 import { useGet, useWrite } from '../api/hooks'
 import type { Account, AccountWithFigures, Asset, AssetType, BankAccountIdentity, Currency, Dec, Holder, LinkedBankAccount, Member, Operation, Position, PositionDetail, TrendMode } from '../api/types'
 import { useApp } from '../lib/app'
 import { num, today } from '../lib/format'
+import type { Spread } from '../lib/spread'
 import { TREND_MODES } from '../lib/trend'
 import { AmountInput } from './AmountInput'
 import { ErrorBox, Field, FormActions, InOut } from './Ui'
+import { emptySpread, FeeSpread, useSpread } from './FeeSpread'
 import { SplitEditor, splitLines, splitsBody, type SplitLine } from './CategorySplits'
 import { Button } from './Button'
 
@@ -470,6 +472,11 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
   const pos = positions.find((p) => p.positionId === f.positionId)
   const market = pos?.valuationMode === 'MARKET_PRICE'
   const isValuation = code === 'VALUATION'
+  // A contract's fee or tax can be spread over the holdings of the account, one operation each.
+  const spreadable = !operation && (code === 'FEE' || code === 'TAX') && positions.filter((p) => p.accountId === pos?.accountId && !p.closed).length > 1
+  const [spread, setSpread] = useState<Spread | null>(null)
+  const spreading = spreadable && spread != null
+  const spreadData = useSpread(positions, pos?.accountId, f.operationDate, spreadable ? spread : null)
   // A negative amount means money out, whatever the direction shown.
   const sign = !isValuation && num(f.amount) < 0 ? -1 : direction
   const unsigned = (v: typeof f) => (num(v.amount) < 0 ? { ...v, amount: String(Math.abs(num(v.amount))) } : v)
@@ -484,6 +491,18 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
   // `next`: stay in the dialog for another operation, with the same position, type, date and direction.
   const save = useWrite(async (next: boolean) => {
     setRecorded(false)
+    if (spreading) {
+      const lines = (spreadData.lines ?? []).filter((l) => l.on && Number(l.amount) > 0)
+      if (lines.length === 0) throw new ApiError(400, 'spread_empty', 'Enter the amount of at least one holding')
+      await api('POST', '/operations/batch', {
+        operations: lines.map((l) => ({
+          positionId: l.positionId, operationTypeId: f.operationTypeId, operationDate: f.operationDate, valueDate: f.valueDate || null,
+          amount: Number(l.amount) * sign, quantity: l.quantity ? Number(l.quantity) * sign : null, unitPrice: l.quantity && l.price ? Number(l.price) : null,
+          comment: f.comment || null,
+        })),
+      })
+      return false
+    }
     const amount = f.amount ? (isValuation ? Number(f.amount) : Math.abs(Number(f.amount)) * sign) : computed.amount ? Number(computed.amount) * sign : null
     const body = {
       positionId: f.positionId, operationTypeId: f.operationTypeId, operationDate: f.operationDate, valueDate: f.valueDate || null,
@@ -503,7 +522,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
     setRecorded(true)
     form.current?.querySelector<HTMLInputElement>('input[type="date"]')?.focus()
   })
-  const submit = (next: boolean) => { if (!save.isPending && form.current?.reportValidity()) save.mutate(next) }
+  const submit = (next: boolean) => { if (!save.isPending && form.current?.reportValidity()) save.mutate(next && !spreading) }
   // Ctrl+Enter from any field: save and enter the next one (when editing, just save). It runs after the field has taken its value.
   const latestSubmit = useRef(submit)
   latestSubmit.current = submit
@@ -514,7 +533,7 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
   }
   return (
     <form ref={form} className="form" onKeyDown={onKeyDown} onSubmit={(e) => { e.preventDefault(); if (!save.isPending) save.mutate(false) }}>
-      <ErrorBox error={save.error} />
+      <ErrorBox error={save.error ?? spreadData.error} />
       <div className="row">
         <Field label={t('ops.type')}>
           <select data-autofocus={operation ? undefined : true} value={f.operationTypeId} onChange={(e) => {
@@ -526,37 +545,43 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
             {types.map((v) => <option key={v.listValueId} value={v.listValueId}>{app.label(v)}</option>)}
           </select>
         </Field>
-        <Field label={t('ops.position')}>
-          <select value={f.positionId} onChange={(e) => setF({ ...f, positionId: Number(e.target.value) })}>
-            {positions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
-          </select>
-        </Field>
+        {!spreading && (
+          <Field label={t('ops.position')}>
+            <select value={f.positionId} onChange={(e) => setF({ ...f, positionId: Number(e.target.value) })}>
+              {positions.map((p) => <option key={p.positionId} value={p.positionId}>{p.accountName} › {p.assetCode}</option>)}
+            </select>
+          </Field>
+        )}
       </div>
+      {spreadable && <label className="check"><input type="checkbox" checked={spread != null} onChange={(e) => setSpread(e.target.checked ? emptySpread : null)} />{t('ops.spread')}</label>}
       <div className="row">
         <Field label={t('ops.operationDate')}><input type="date" required value={f.operationDate} onChange={(e) => setF({ ...f, operationDate: e.target.value })} /></Field>
         {!isValuation && <InOut sign={sign} onChange={(s) => { setDirection(s); setF(unsigned) }} />}
       </div>
+      {spreading && <FeeSpread data={spreadData} onChange={setSpread} />}
       <div className="row">
-        {pos?.categoriesEnabled && !isValuation && (
+        {!spreading && pos?.categoriesEnabled && !isValuation && (
           <Field label={t('ops.payee')}><input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} /></Field>
         )}
         <Field label={t('app.comment')} error={code === 'ADJUSTMENT' && !f.comment ? t('ops.commentRequired') : undefined}>
           <input value={f.comment} required={code === 'ADJUSTMENT'} onChange={(e) => setF({ ...f, comment: e.target.value })} />
         </Field>
       </div>
-      <div className="row">
-        <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>
-          <AmountInput data-autofocus={operation ? true : undefined} allowNegative={!isValuation} value={f.amount} placeholder={computed.amount} onChange={(v) => setF({ ...f, amount: v })}
-            onBlur={() => { if (!isValuation) { setDirection(sign); setF(unsigned) } }} />
-        </Field>
-        {market && !isValuation && <Field label={t('ops.quantity')}><AmountInput digits={8} value={f.quantity} onChange={(v) => setF({ ...f, quantity: v })} /></Field>}
-        {market && !isValuation && <Field label={t('ops.unitPrice')}><AmountInput digits={6} value={f.unitPrice} placeholder={computed.unitPrice} onChange={(v) => setF({ ...f, unitPrice: v })} /></Field>}
-      </div>
-      {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
-      {sign < 0 && !isValuation && <HeldWarning position={pos} quantity={Math.abs(num(f.quantity))} given={operation?.positionId === f.positionId ? -num(operation.quantity) : 0} />}
-      {pos?.categoriesEnabled && !isValuation && (
-        <SplitEditor lines={lines} onChange={setLines} total={Math.abs(parseFloat(f.amount)) || 0} currency={pos.currency} />
-      )}
+      {!spreading && <>
+        <div className="row">
+          <Field label={isValuation ? t('ops.balance') : t('ops.amount')}>
+            <AmountInput data-autofocus={operation ? true : undefined} allowNegative={!isValuation} value={f.amount} placeholder={computed.amount} onChange={(v) => setF({ ...f, amount: v })}
+              onBlur={() => { if (!isValuation) { setDirection(sign); setF(unsigned) } }} />
+          </Field>
+          {market && !isValuation && <Field label={t('ops.quantity')}><AmountInput digits={8} value={f.quantity} onChange={(v) => setF({ ...f, quantity: v })} /></Field>}
+          {market && !isValuation && <Field label={t('ops.unitPrice')}><AmountInput digits={6} value={f.unitPrice} placeholder={computed.unitPrice} onChange={(v) => setF({ ...f, unitPrice: v })} /></Field>}
+        </div>
+        {market && !isValuation && <p className="small muted" style={{ margin: 0 }}>{t('ops.computeHint')}</p>}
+        {sign < 0 && !isValuation && <HeldWarning position={pos} quantity={Math.abs(num(f.quantity))} given={operation?.positionId === f.positionId ? -num(operation.quantity) : 0} />}
+        {pos?.categoriesEnabled && !isValuation && (
+          <SplitEditor lines={lines} onChange={setLines} total={Math.abs(parseFloat(f.amount)) || 0} currency={pos.currency} />
+        )}
+      </>}
       {!operation && ['BUY', 'SELL', 'TRANSFER'].includes(code) && (
         <Field label={t('ops.counterpart')}>
           <select value={f.counterpartPositionId || ''} onChange={(e) => setF({ ...f, counterpartPositionId: Number(e.target.value) })}>
@@ -567,16 +592,16 @@ export function OperationForm({ positions, positionId, operation, onDone }: { po
       )}
       <div className="row">
         <Field label={t('ops.valueDate')}><input type="date" value={f.valueDate} placeholder={f.operationDate} onChange={(e) => setF({ ...f, valueDate: e.target.value })} /></Field>
-        <Field label={t('ops.fees')}><AmountInput value={f.fees} onChange={(v) => setF({ ...f, fees: v })} /></Field>
+        {!spreading && <Field label={t('ops.fees')}><AmountInput value={f.fees} onChange={(v) => setF({ ...f, fees: v })} /></Field>}
       </div>
-      {!operation && (
+      {!operation && !spreading && (
         <div className="next-operation">
           <Button icon="next" small type="button" aria-keyshortcuts="Control+Enter" disabled={save.isPending} onClick={() => submit(true)}>{t('ops.saveAndNext')} <kbd>Ctrl+↵</kbd></Button>
           <span className="small muted" role="status">{recorded ? t('ops.recordedNext') : ''}</span>
         </div>
       )}
       {operation?.transferId && <p className="small muted" style={{ margin: 0 }}>{t('ops.linked')}</p>}
-      <FormActions busy={save.isPending} />
+      <FormActions busy={save.isPending} disabled={spreading && !spreadData.lines} />
     </form>
   )
 }
